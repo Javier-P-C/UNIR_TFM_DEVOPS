@@ -1,0 +1,42 @@
+[
+  {
+    "exercise_count": 0,
+    "name": "Abdomen"
+  },
+  {
+    "exercise_count": 12,
+    "name": "Bíceps"
+  },
+  {
+    "exercise_count": 9,
+    "name": "Cuadríceps"
+  },
+  {
+    "exercise_count": 14,
+    "name": "Espalda"
+  },
+  {
+    "exercise_count": 0,
+    "name": "Gemelos"
+  },
+  {
+    "exercise_count": 14,
+    "name": "Glúteos"
+  },
+  {
+    "exercise_count": 14,
+    "name": "Hombros"
+  },
+  {
+    "exercise_count": 0,
+    "name": "Isquiotibiales"
+  },
+  {
+    "exercise_count": 12,
+    "name": "Pectorales"
+  },
+  {
+    "exercise_count": 12,
+    "name": "Tríceps"
+  }
+]

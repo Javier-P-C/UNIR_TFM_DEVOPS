@@ -1,5 +1,7 @@
 # Runbook: despliegue de prueba en AKS
 
+> Documento histórico: válido en el commit `038a836`, no en HEAD, donde el overlay `k8s/overlays/dev` que usa ya no existe.
+
 Este procedimiento despliega la aplicación (frontend, backend y migraciones) en un clúster AKS del entorno de desarrollo (`dev`), para probar las imágenes de `docker/` y los manifiestos de `k8s/` antes de que exista la capa de entorno en Terraform. Es manual y queda fuera de las mediciones. Cada paso indica cómo verificarlo y, cuando aplica, cómo deshacerlo.
 
 Alcance:

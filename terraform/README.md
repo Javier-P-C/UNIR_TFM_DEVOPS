@@ -5,17 +5,17 @@ La infraestructura se divide en dos capas, cada una con sus propias configuracio
 | Capa | Ciclo de vida | Configuraciones |
 |---|---|---|
 | Base | Se crea una sola vez y no se destruye con los entornos | `base/azure/`, `base/aws/` |
-| Entorno | Se crea y se destruye en cada ciclo | `entorno/azure/infraestructura/` (y, más adelante, la de aplicación y las de `entorno/aws/`) |
+| Entorno | Se crea y se destruye en cada ciclo | `entorno/azure/infraestructura/`, `entorno/azure/aplicacion/` (y, más adelante, las de `entorno/aws/`) |
 
 La capa de entorno lee las salidas de la capa base con `terraform_remote_state` y no modifica sus recursos: solo añade asignaciones de rol y claves que se destruyen con el entorno, de modo que destruirlo no afecta a la capa base.
 
 ## Estructura
 - `bootstrap/`: scripts del arranque manual (estado remoto).
 - `base/azure/` y `base/aws/`: capa base, una configuración por nube.
-- `entorno/`: capa de entorno, una carpeta por nube (`azure/`; `aws/` para el entorno de recuperación) y, dentro, una por configuración (`infraestructura/`; `aplicacion/` más adelante). Cada configuración tiene sus `modulos/` y una composición por entorno, con el nombre del entorno (`prod/`).
+- `entorno/`: capa de entorno, una carpeta por nube (`azure/`; `aws/` para el entorno de recuperación) y, dentro, una por configuración (`infraestructura/` y `aplicacion/`). Cada configuración tiene sus `modulos/` y un directorio por entorno (`dev/`, `prod/`) con el mismo código; ver «Capa de entorno: entornos».
 - `docs/`:
   - `runbook-arranque-capa-base.md`: arranque y aplicación de la capa base, paso a paso;
-  - `runbook-capa-entorno-infraestructura.md`: crear, verificar y destruir la infraestructura de un entorno;
+  - `runbook-capa-entorno.md`: crear, verificar y destruir un entorno, con sus dos configuraciones (infraestructura y aplicación);
   - `convencion-etiquetas.md`: etiquetas de todos los recursos.
 
 ## Capa base
@@ -26,8 +26,34 @@ Recursos persistentes: estado remoto, identidad OIDC de GitHub Actions, registro
 - **No cambia durante las sesiones.** Ningún runbook ni workflow de entorno crea, modifica o borra recursos de la capa base fuera de su código. Su código solo cambia por decisión explícita, en su propia rama y con el plan revisado.
 - Permisos de la identidad de GitHub en Azure: Contributor sobre la suscripción, y RBAC Administrator restringido por una condición a los roles que asigna la capa de entorno (`base/azure/main.tf`, plantilla `condicion-roles.tftpl`). Si la capa de entorno asigna un rol nuevo, hay que añadirlo a esa lista y aplicar la capa base antes.
 
+## Capa de entorno: entornos
+Cada configuración de la capa de entorno tiene un directorio por entorno, hoy `dev/` y `prod/`. **El código de los directorios es idéntico, archivo por archivo.** Lo que difiere entre entornos vive solo en dos archivos:
+
+| Archivo | Contenido |
+|---|---|
+| `terraform.tfvars` | Los valores del entorno. Terraform lo carga solo, así que los comandos son los mismos en todos los entornos. Está confirmado en git y no contiene secretos ni valores de sesión |
+| `backend.tf` | Solo el bloque `backend`, con la clave del estado escrita: `entorno-<entorno>-<configuración>.tfstate`. Ata el estado al directorio. La parte común del backend (cuenta, contenedor y autenticación) está en `backend.hcl`, igual en todos |
+
+- **El lock se comparte de hecho.** `.terraform.lock.hcl` es idéntico byte a byte en todos los directorios de una configuración. Con dos raíces, un `init` en una sola podría resolver otras versiones de los proveedores, y los entornos divergirían sin que se notara.
+- **Los nombres de los entornos no están en el código.** Entran por `entorno` y `etiqueta_entorno` en `terraform.tfvars`. Las variables no tienen una lista de entornos válidos; un entorno que no exista en la capa base falla al leer su Key Vault.
+- **Lo que se comporta distinto lo gobiernan variables declaradas.** Por ejemplo, `datos = "respaldo"` restaura un respaldo de S3 y `datos = "catalogo"` carga `db/seed_data.sql`; las dos ramas comprueban el criterio de respuesta contra una referencia (los conteos del respaldo o `db/conteos.json`).
+- **Un solo overlay de Kubernetes**, `k8s/overlays/entorno/`, para todos los entornos: cambian los valores de sus marcadores, no los manifiestos.
+- **Diferencias de valores entre `dev` y `prod`** en la infraestructura: `entorno`, `etiqueta_entorno`, los rangos de red (10.10.0.0/16 y 10.20.0.0/16) y la zona DNS privada de PostgreSQL. Los tamaños, las versiones y la retención son los mismos: desarrollo anticipa lo que hará producción, también la disponibilidad de tamaños en la región. En la aplicación, `entorno`, `datos` y las claves del respaldo.
+
+**Comprobación.** `scripts/comprobar-entornos.sh` verifica que los entornos solo difieren en valores declarados. Lo ejecuta el workflow `.github/workflows/comprobar-entornos.yml` en cada pull request y en cada push a `master` que toque estas rutas, y el paso 0 del runbook antes de crear un entorno. Comprueba, con un código de salida para cada una:
+1. que los directorios de entorno tienen los mismos archivos con el mismo contenido, salvo `terraform.tfvars` y `backend.tf`, y que `k8s/overlays/` tiene un solo overlay;
+2. que los `.terraform.lock.hcl` son idénticos byte a byte;
+3. que los `terraform.tfvars` asignan las mismas variables, todas declaradas;
+4. que el nombre del directorio, el `entorno` de `terraform.tfvars` y la clave de `backend.tf` coinciden. Así, por ejemplo, la aplicación de un entorno no puede leer el estado de infraestructura de otro;
+5. que ningún valor propio de un entorno aparece en el código;
+6. que `db/conteos.json` concuerda con `db/seed_data.sql`.
+
+`.gitattributes` fija los finales de línea en LF, para que las comparaciones byte a byte den lo mismo en una copia de trabajo de Windows y en el runner.
+
+**Un entorno nuevo** es un directorio nuevo copiado de uno existente, con su `terraform.tfvars` y su `backend.tf`, y el entorno en `host_por_entorno` de la capa base. El `.terraform.lock.hcl` se copia tal cual, sin regenerarlo.
+
 ## Capa de entorno: infraestructura (Azure)
-`entorno/azure/infraestructura/`. Crea la infraestructura de un entorno: red, clúster AKS, PostgreSQL Flexible Server con la base de la aplicación preparada, e identidad del backend. Termina con un clúster vacío y una base lista, sin nada desplegado. Cómo aplicarla, verificarla y destruirla: `docs/runbook-capa-entorno-infraestructura.md`.
+`entorno/azure/infraestructura/`. Crea la infraestructura de un entorno: red, clúster AKS, PostgreSQL Flexible Server con la base de la aplicación preparada, e identidad del backend. Termina con un clúster vacío y una base lista, sin nada desplegado. Cómo aplicarla, verificarla y destruirla: pasos 0 a 5 y 11 de `docs/runbook-capa-entorno.md`.
 
 Es la primera de las dos configuraciones de la capa de entorno, cada una con su estado:
 
@@ -45,14 +71,19 @@ El entorno es desechable: ningún recurso lleva `prevent_destroy`.
 - `modulos/cluster/`: AKS, `AcrPull` del kubelet sobre el ACR y `Network Contributor` de la identidad del clúster sobre su subred.
 - `modulos/base-datos/`: zona DNS privada con su enlace, servidor PostgreSQL y `DB_HOST` en App Configuration.
 - `modulos/identidad/`: identidad administrada del backend, credencial federada y lectura de Key Vault y App Configuration.
-- `prod/`: composición del entorno de producción. `prod.tfvars` tiene sus valores (sin secretos, confirmado en git) y `arranque-base-datos.tf` prepara la base.
+- `dev/` y `prod/`: la composición, idéntica en los dos, con `arranque-base-datos.tf`, que prepara la base. Sus valores están en `terraform.tfvars` y su estado en `backend.tf` (ver «Capa de entorno: entornos»).
 
-Los módulos no contienen valores de ningún entorno: otro entorno es otra composición con los mismos módulos y su archivo de variables.
+Los módulos no contienen valores de ningún entorno.
 
-Las salidas de `prod/outputs.tf` son el contrato con la configuración de aplicación: cambiar su nombre o su significado obliga a cambiar también esa configuración.
+Las salidas de `outputs.tf` son el contrato con la configuración de aplicación: cambiar su nombre o su significado obliga a cambiar también esa configuración.
 
 ### Orden de destrucción
-**Primero la configuración de aplicación, después la de infraestructura.** La de aplicación borra el registro de Route 53, que está fuera de Azure, y hace el respaldo de producción a S3 con el servidor en pie. Además, sus recursos viven dentro del clúster: sin él, su `destroy` no puede conectarse. El balanceador y la IP pública del Gateway no quedan huérfanos, porque están en el grupo de nodos `MC_...`, que AKS borra con el clúster.
+**Primero la configuración de aplicación, después la de infraestructura.**
+- La de aplicación borra el registro de Route 53, que está fuera de Azure.
+- El respaldo a S3 de un entorno con `datos = "respaldo"` se hace con el servidor en pie, antes de destruir. Todavía no está implementado (ver «Destrucción y balanceador del Gateway» en «Capa de entorno: aplicación»).
+- Los recursos de la aplicación viven dentro del clúster: sin él, su `destroy` no puede conectarse.
+
+El balanceador y la IP pública del Gateway están en el grupo de nodos `MC_...`, así que no quedarían huérfanos aunque el orden fallara: AKS borra ese grupo con el clúster. De todos modos, la destrucción de la aplicación ya quita la regla y la IP del Gateway (ver «Capa de entorno: aplicación»).
 
 ### Controles de seguridad
 Son criterio de aceptación de esta capa. Cómo verificarlos: paso 5 del runbook.
@@ -69,7 +100,7 @@ Son criterio de aceptación de esta capa. Cómo verificarlos: paso 5 del runbook
 Además, el clúster descarga imágenes del ACR con `AcrPull` en la identidad del kubelet, sin secretos de registro. Las asignaciones de rol tienen como ámbito cada recurso, no la suscripción.
 
 ### Excepción: proveedor de Kubernetes
-La configuración de infraestructura usa el proveedor de Kubernetes **solo** para el Job que prepara la base de datos (`prod/arranque-base-datos.tf`). Es una excepción deliberada a la separación entre infraestructura y aplicación:
+La configuración de infraestructura usa el proveedor de Kubernetes **solo** para el Job que prepara la base de datos (`arranque-base-datos.tf` de la composición). Es una excepción deliberada a la separación entre infraestructura y aplicación:
 - El rol de la aplicación, su base y el permiso en el esquema `public` forman parte de una base funcional, así que pertenecen a esta configuración.
 - El servidor es privado y no se alcanza desde quien ejecuta Terraform. El SQL se ejecuta desde un pod dentro de la VNet, como en el paso 4 del runbook de la línea base (`k8s/docs/runbook-linea-base-produccion.md`).
 
@@ -92,3 +123,143 @@ Consecuencias:
 - **Contraseña de `pgadmin`.** Solo se usa en el Job. El servidor la recibe con `administrator_password_wo`, así que no queda en el recurso del servidor, pero sí en `random_password`.
 - **La configuración de aplicación lee el estado de infraestructura completo** con `terraform_remote_state`, incluidos los valores sensibles: contraseñas y credenciales del clúster. Quien pueda ejecutar esa configuración puede leerlos.
 - **Alcance de la lectura de App Configuration.** El almacén es único para `dev` y `prod`, y `App Configuration Data Reader` permite leer todas las etiquetas.
+
+## Capa de entorno: aplicación (Azure)
+`entorno/azure/aplicacion/`. Despliega la aplicación en el clúster que deja la infraestructura: controladores del clúster (Envoy Gateway, cert-manager y emisores), datos, manifiestos de `k8s/`, registro DNS y certificado. El apply termina cuando se cumple el criterio de respuesta: `GET https://<host>/api/v1/muscle-groups/` devuelve `200` y los `exercise_count` coinciden con los de referencia: los del respaldo, o los de `db/conteos.json` con el catálogo. Equivale a los pasos 6 a 13 de `k8s/docs/runbook-linea-base-produccion.md`. Cómo aplicarla, verificarla y destruirla: pasos 6 a 10 de `docs/runbook-capa-entorno.md`.
+
+- Estado: `entorno-<entorno>-aplicacion.tfstate`.
+- Lee con `terraform_remote_state` el estado de infraestructura, el de la capa base de Azure y el de la capa base de AWS (`base-aws.tfstate`, en S3). Ninguno de ellos lee este.
+- Lee de App Configuration, con la etiqueta del entorno, el nombre de host (`CORS_ALLOWED_ORIGINS`) y los datos de conexión de la aplicación (`DB_USER`, `DB_NAME`, `DB_PORT`). No escribe nada fuera del clúster salvo el registro A.
+
+### Módulos y composición
+- `modulos/controladores/`:
+  - Envoy Gateway y cert-manager con Helm;
+  - la GatewayClass y los ClusterIssuer de `k8s/cluster/`;
+  - al destruir, la espera a que desaparezca el balanceador del Gateway.
+- `modulos/aplicacion/`:
+  - renderiza el overlay del entorno y aplica cada documento;
+  - carga los datos (respaldo o catálogo);
+  - aplica los Deployments después del Job `migrate`.
+
+  Publica la IP del Gateway y el manifiesto del Certificate.
+- `modulos/publicacion/`: el registro A en Route 53, el Certificate y la comprobación del criterio de respuesta.
+- `dev/` y `prod/`: la composición, idéntica en los dos. Sus valores están en `terraform.tfvars` y su estado en `backend.tf` (ver «Capa de entorno: entornos»). Lee el estado de infraestructura del mismo entorno, `entorno-${var.entorno}-infraestructura.tfstate`. Los valores de la sesión (etiqueta de las imágenes, emisor y, con respaldo, los `VersionId` del respaldo y de los conteos) se pasan con `TF_VAR_<nombre>`.
+
+Los módulos van en el orden del runbook de la línea base, `controladores` → `aplicacion` → `publicacion`. La destrucción va en el orden inverso.
+- **Entre `controladores` y `aplicacion` no hay `depends_on` de módulo.** Haría que Terraform dejara para el apply todas las fuentes de datos de `aplicacion`, también el renderizado del overlay, y las claves de sus `for_each` serían desconocidas en el plan. En su lugar, `controladores` publica la salida `listo`, y los manifiestos dependen de un `terraform_data` que la recibe.
+- **`publicacion` sí depende de `aplicacion` con `depends_on`.** Sus fuentes de datos (la comprobación del criterio) se leen en el apply.
+
+### Proveedores
+| Proveedor | Uso |
+|---|---|
+| `hashicorp/azurerm` | Solo lectura de App Configuration |
+| `hashicorp/aws` | Registro A en Route 53; lectura de los conteos de referencia en S3 |
+| `hashicorp/helm` | Envoy Gateway y cert-manager |
+| `hashicorp/kubernetes` | Lectura del estado del Gateway; ConfigMap y Job del catálogo |
+| `alekc/kubectl` | Manifiestos de `k8s/` (`kubectl_manifest`) |
+| `hashicorp/external` | Renderizado del overlay |
+| `hashicorp/http` | Comprobación del criterio de respuesta |
+
+Las versiones están fijadas por rango en `versions.tf` y exactas en `.terraform.lock.hcl`, el mismo en todos los entornos.
+
+- **Por qué `kubectl_manifest`.** `kubernetes_manifest` necesita que las CRD existan al hacer el plan, y aquí la GatewayClass, el Gateway, las HTTPRoute, los ClusterIssuer y el Certificate usan CRD que instala Helm en el mismo apply. `kubectl_manifest` las resuelve al aplicar.
+- **Reintentos.** Reintenta hasta cinco veces si el webhook de cert-manager todavía no responde al crear los emisores. Sustituye a la repetición manual del paso 7.2 del runbook de la línea base.
+- **Acceso al clúster.**
+  - Los proveedores de Kubernetes, Helm y kubectl usan el certificado de cliente que publica la infraestructura.
+  - Los comandos locales que hablan con el clúster (la restauración y la espera del balanceador) solo reciben la suscripción, el grupo de recursos y el nombre del clúster, que no son sensibles. Cada uno obtiene su kubeconfig con `az aks get-credentials --file` en un directorio temporal propio y lo borra al terminar, con el mismo mecanismo que el paso 5.2 del runbook de la línea base.
+  - Así no hay valores sensibles en los provisioners, y Terraform muestra la salida de la guarda. Tampoco hay un recurso de archivo en el estado, que haría que un plan en otra máquina propusiera volver a crearlo.
+
+### Credenciales de AWS
+- **De dónde salen.** El proveedor de AWS y la AWS CLI usan la cadena estándar de credenciales:
+  - en local, la sesión de la AWS CLI (`aws sts get-caller-identity`);
+  - en GitHub Actions, el rol de la capa base de AWS (`rol_github_arn`) asumido por OIDC.
+
+  No hay credenciales en el código ni en variables. La restauración del respaldo (`aws s3api get-object`) usa la misma identidad que el proveedor.
+- **Por qué AWS está aquí y no en la infraestructura.**
+  - El registro A apunta a la IP del Gateway, que solo existe después de aplicar los manifiestos.
+  - El respaldo y los conteos de referencia son datos de la aplicación.
+
+  Así, la infraestructura solo usa Azure y se aplica con una sesión de Azure.
+
+### Requisitos de quien ejecuta
+El apply no es autocontenido. El equipo que ejecuta Terraform necesita:
+- `bash`, `kubectl` (con `kustomize` integrado), `jq`, la Azure CLI y la AWS CLI;
+- **sesión de `az` iniciada** sobre la suscripción del proyecto. El proveedor `azurerm` puede autenticarse con variables de entorno (`ARM_*`) sin sesión de `az`. En ese caso el plan funciona, pero la restauración y la espera del balanceador fallan en `az aks get-credentials`, sin un motivo aparente. En el workflow, la sesión la dará `azure/login`;
+- salida por el 443 hacia el nombre de host, porque la comprobación del criterio se hace desde ese equipo.
+
+Las herramientas se usan en tres puntos:
+- el renderizado del overlay (`modulos/aplicacion/renderizar-overlay.sh`);
+- la restauración del respaldo (`modulos/aplicacion/restaurar-respaldo.sh`);
+- la espera del balanceador al destruir.
+
+Un runner de CI necesitará lo mismo.
+
+### Manifiestos
+- El renderizado trabaja sobre una copia temporal de `k8s/` y usa el overlay único `k8s/overlays/entorno/`:
+  1. sustituye los marcadores `<...>` del overlay por los valores de la composición: `<entorno>`, `<host>`, `<key_vault_uri>`, `<client-id>`, `<acr_servidor>`, `<sha-del-commit>`, `<app_configuration_endpoint>` y `<emisor>`;
+  2. falla si queda alguno fuera de los comentarios;
+  3. ejecuta `kubectl kustomize`.
+
+  `k8s/overlays/` no se modifica nunca, así que no hay valores de sesión que puedan acabar en git ni hace falta `git restore`. Con los valores de prod, el overlay único produce los mismos manifiestos, byte a byte, que el overlay de producción con el que se midió la línea base, incluido el hash del ConfigMap generado.
+- **Un `kubectl_manifest` por documento**, con clave `<Kind>/<nombre>`. `certificado.yaml` sigue fuera de la `kustomization` y lo aplica `publicacion` después del registro A.
+- **Las dos fases del runbook son dependencias explícitas.** Los Deployments dependen del Job `migrate` en `Complete` y, con `datos = "catalogo"`, de la carga del catálogo. Con `datos = "respaldo"`, el Job espera a la restauración.
+- **El Job `migrate` no lleva `ttlSecondsAfterFinished`** (`k8s/base/job-migrate.yaml`). Terraform lo tiene en su estado: si Kubernetes lo borrara, el siguiente plan lo volvería a crear.
+
+### Datos: dos mecanismos a propósito
+| `datos` | Origen | Mecanismo | Orden |
+|---|---|---|---|
+| `respaldo` (hoy, `prod`) | Volcado `pg_dump -Fc` en S3, fijado por su `VersionId` | `terraform_data` con `local-exec` (`restaurar-respaldo.sh`), réplica del paso 9B: descarga en quien ejecuta, pod de herramientas en `default` y `pg_restore` por la entrada estándar de `kubectl exec` | Restauración → `migrate` → Deployments |
+| `catalogo` (hoy, `dev`) | `db/seed_data.sql`, sin cambios | ConfigMap con el SQL y Job `carga-catalogo` en `default` que ejecuta `cargar-catalogo.sql` | `migrate` → catálogo → Deployments |
+
+**Por qué son distintos.**
+- El volcado es binario y grande, y un ConfigMap está pensado para texto pequeño, con un límite de 1 MiB. Leerlo desde un pod exigiría una identidad de AWS dentro del clúster de Azure, que no existe.
+- El SQL del catálogo es texto pequeño (26 KB), está versionado en el repositorio y cabe en un ConfigMap. Por eso entra al clúster con recursos declarativos.
+
+**La restauración es la parte menos declarativa de la configuración.**
+- Terraform solo registra que se ejecutó: `terraform_data` cambia si cambian el servidor o el `VersionId`.
+- No conoce el contenido de la base. El plan no detecta deriva en los datos, y el destroy no deshace la restauración.
+
+Se eligió así porque:
+- reproduce los comandos del paso 9B, así que el tiempo es comparable con el de la línea base;
+- el servidor es privado y solo se alcanza desde el clúster;
+- las alternativas exigían una identidad de AWS en el clúster (un Job que lee de S3) o acceso de red desde quien ejecuta (un proveedor de PostgreSQL).
+
+**Guardas.** Son explícitas, se comprueban contra la base y escriben su decisión: la del respaldo en la salida del apply, y la del catálogo en los registros del Job `carga-catalogo`:
+- **Respaldo:** si existe `public.django_migrations`, la base ya tiene el esquema y no se restaura (`GUARDA: ...`). Si no existe, se restaura (`RESTAURADO: ...`). Evita restaurar sobre datos cuando `terraform_data` se reemplaza.
+- **Catálogo:** solo se ejecuta `db/seed_data.sql` si `muscle_group`, `equipment` y `exercise` están vacías (`CARGA: ...`); si no, `GUARDA: ...`. `seed_data.sql` empieza con un `TRUNCATE` del catálogo, y la guarda impide que borre datos existentes.
+
+### Publicación y criterio de respuesta
+- **Registro A.**
+  - Lleva `allow_overwrite`, equivalente al `UPSERT` del runbook: adopta un registro que haya quedado de una ejecución anterior. Desde ahí está en el estado y lo borra el destroy.
+  - `aws_route53_record` no termina hasta que Route 53 confirma el cambio en sus servidores (`INSYNC`).
+- **Certificate.**
+  - Se aplica después del registro y espera a `Ready` hasta 15 minutos.
+  - El emisor es una variable: `letsencrypt-staging` o `letsencrypt-prod`.
+  - No hay una espera activa de DNS. La comprobación previa de cert-manager no pide la validación a Let's Encrypt hasta que la URL del desafío responde.
+- **Criterio.**
+  - Lo comprueba un `data "http"` con reintentos y dos `postcondition`: el `200`, y los `exercise_count` por grupo muscular comparados con una referencia. Las dos se comprueban siempre, en todos los entornos.
+  - La referencia la elige la composición según `datos`: con `respaldo`, los conteos guardados junto al volcado en S3, leídos por su `VersionId`; con `catalogo`, `db/conteos.json`, versionado junto a `db/seed_data.sql`. `scripts/comprobar-entornos.sh` comprueba que el JSON y el SQL concuerdan.
+  - Con `letsencrypt-staging` no verifica el certificado, como el `-k` del recorrido A.
+  - Cada plan posterior repite el `GET`: si la aplicación deja de responder, el plan falla. Lo mismo pasa con `terraform destroy`, que refresca antes de destruir. Con la aplicación caída se destruye con `-refresh=false` (paso 10.2 del runbook).
+
+### Destrucción y balanceador del Gateway
+Se destruye antes que la infraestructura (ver «Orden de destrucción»). Al borrarse el Gateway, Envoy Gateway borra el Service `LoadBalancer` de su proxy, y Kubernetes no lo da por borrado hasta que el controlador de Azure quita la regla y la IP pública del Gateway del balanceador. Por eso `modulos/controladores` espera, al destruir, a que no quede ningún Service `LoadBalancer` en `envoy-gateway-system`, y solo después desinstala Envoy Gateway. Si se desinstalara antes, nada borraría el Service.
+
+**Respaldo antes de destruir (trabajo futuro).** Esta configuración no hace el respaldo a S3. Su sitio es el workflow de destrucción del entorno, como paso previo al `terraform destroy`, con el servidor todavía en pie.
+
+> **Aviso:** mientras ese workflow no exista, destruir un entorno con `datos = "respaldo"` (hoy, `prod`) pierde los datos escritos desde la última restauración. El siguiente apply restaura el respaldo fijado por `respaldo_version`, no el estado de la base antes de destruir. En la serie de la línea base es lo esperado, porque cada repetición restaura el mismo respaldo.
+
+### Diferencias con el runbook de la línea base
+- **Sin TTL en el Job `migrate`.** Es un cambio de artefacto. No afecta a la ventana medida, porque el TTL solo actuaba una hora después de terminar el Job.
+- **Espera de DNS.** Solo se espera la confirmación de Route 53. No hay una espera del servidor de la zona ni del resolutor local, así que el tiempo hasta el certificado no se compara con la marca `espera-dns` del runbook.
+- **Emisores.** Los reintentos del proveedor sustituyen a la repetición manual del paso 7.2.
+- **Overlay.** Se renderiza en una copia temporal, en lugar de editar `k8s/overlays/prod/` con `sed` y restaurarlo después con `git restore`. Ese overlay ya no existe: lo sustituye el overlay único `k8s/overlays/entorno/`, con marcadores sin nombre de entorno (`<host>` en lugar de `<host-prod>`, `<key_vault_uri>` en lugar de `<key_vault_prod_uri>` y `ENV=<entorno>` en lugar de `ENV=prod`). Con los valores de prod produce los mismos manifiestos.
+- **Pod de herramientas.** Toma la contraseña de `tfm_app` del Secret `arranque-base-datos` que deja la infraestructura, no de una variable de la terminal. Se llama `restauracion-respaldo`.
+- **Criterio.** Se comprueba con el proveedor `http` en lugar de `curl` y `jq`, con la misma comparación: `exercise_count` por nombre de grupo muscular.
+- **Fuera de esta configuración:** las comprobaciones posteriores del paso 13.5, el paso 14 (superusuario y respaldo de referencia, solo en el recorrido A) y el acceso al admin del paso 15.
+
+### Notas de seguridad
+- **Credenciales en el estado.** El estado de la aplicación contiene las salidas de la infraestructura que lee, incluidas las credenciales de cliente del clúster. Está en la misma cuenta de almacenamiento, con acceso por Azure AD. Los provisioners no añaden credenciales: solo guardan el grupo y el nombre del clúster.
+- **kubeconfig de los comandos locales.** Lo escribe `az aks get-credentials` con las credenciales de usuario del clúster, en un directorio temporal que el comando borra al terminar. No pasa por el estado ni por la salida de Terraform.
+- **Contraseña de los pods de herramientas.** Los pods de la restauración y del catálogo leen la contraseña de `tfm_app` con `secretKeyRef` del Secret que crea la infraestructura. Su namespace, nombre y clave llegan por la salida `secreto_base_datos` de la infraestructura, no la contraseña. Esta configuración no guarda otra copia.
+- **Respaldo en el disco de quien ejecuta.** El volcado pasa por un directorio temporal de quien ejecuta, y el script lo borra al terminar. Contiene los datos y el hash de la contraseña del superusuario.

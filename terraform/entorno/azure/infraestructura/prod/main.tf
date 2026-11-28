@@ -29,7 +29,7 @@ locals {
   nombre = "${var.proyecto}-${var.entorno}"
   etiquetas = {
     proyecto  = var.proyecto
-    entorno   = { dev = "desarrollo", prod = "produccion" }[var.entorno]
+    entorno   = var.etiqueta_entorno
     ejecucion = var.ejecucion
   }
 }

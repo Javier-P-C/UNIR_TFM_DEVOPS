@@ -1,16 +1,22 @@
-# Entorno prod (AKS prod), con dominio y HTTPS.
-#   Generar:  kubectl kustomize k8s/overlays/prod
-#   Aplicar:  kubectl apply -k k8s/overlays/prod
+# Overlay único de los entornos en la nube, con dominio y HTTPS.
+# Todos los entornos usan este mismo overlay: lo que cambia entre ellos son los valores de los
+# marcadores <...>, no los manifiestos.
 #
-# Sustituir todos los <...> antes de aplicar (runbook k8s/docs/runbook-linea-base-produccion.md).
-# Ninguno es secreto, pero son valores de la sesión o del dominio, así que no se confirman
+# Los marcadores los sustituye la configuración de aplicación de Terraform
+# (terraform/entorno/azure/aplicacion) en una copia temporal, antes de kubectl kustomize. Ninguno
+# es secreto, pero son valores de la sesión, del entorno o del dominio, así que no se confirman
 # en el repositorio.
+#   <entorno>                     clave del entorno: ENV del backend y etiqueta de App Configuration
+#   <key_vault_uri>               URI del Key Vault del entorno (capa base)
+#   <app_configuration_endpoint>  endpoint de App Configuration (capa base)
+#   <client-id>                   identidad administrada del backend (configuración de infraestructura)
+#   <acr_servidor>, <sha-del-commit>  imágenes del ACR
+#   <host>                        nombre de host público del entorno
 #
-# Diferencias con dev:
-#   - ALLOWED_HOSTS y DB_HOST no se sustituyen: vienen de App Configuration con la etiqueta prod.
-#     ALLOWED_HOSTS ya incluye localhost para el admin (terraform/base/azure/azure_secretos.tf).
-#   - El Gateway tiene nombre de host, un listener HTTPS en el 443 con el certificado que emite
-#     cert-manager, y el 80 solo sirve el desafío HTTP-01 y redirige a HTTPS.
+# ALLOWED_HOSTS y DB_HOST no se sustituyen: vienen de App Configuration con la etiqueta del
+# entorno. ALLOWED_HOSTS ya incluye localhost para el admin (terraform/base/azure/azure_secretos.tf).
+# El Gateway tiene nombre de host, un listener HTTPS en el 443 con el certificado que emite
+# cert-manager, y el 80 solo sirve el desafío HTTP-01 y redirige a HTTPS.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
@@ -31,14 +37,14 @@ images:
     newTag: "<sha-del-commit>"
 
 # Solo lo que el backend necesita para llegar a los almacenes; el resto de la configuración
-# se lee de ellos con la etiqueta prod
+# se lee de ellos con la etiqueta del entorno
 configMapGenerator:
   - name: backend-config
     literals:
-      - ENV=prod
-      # terraform output key_vault -> prod.uri
-      - KEY_VAULT_URL=<key_vault_prod_uri>
-      # terraform output app_configuration -> endpoint
+      - ENV=<entorno>
+      # terraform output key_vault -> <entorno>.uri (capa base)
+      - KEY_VAULT_URL=<key_vault_uri>
+      # terraform output app_configuration -> endpoint (capa base)
       - APP_CONFIG_ENDPOINT=<app_configuration_endpoint>
 
 patches:
@@ -67,14 +73,14 @@ patches:
           - name: http
             protocol: HTTP
             port: 80
-            hostname: "<host-prod>"
+            hostname: "<host>"
             allowedRoutes:
               namespaces:
                 from: Same
           - name: https
             protocol: HTTPS
             port: 443
-            hostname: "<host-prod>"
+            hostname: "<host>"
             tls:
               mode: Terminate
               certificateRefs:
@@ -96,4 +102,4 @@ patches:
       - op: add
         path: /spec/hostnames
         value:
-          - "<host-prod>"
+          - "<host>"

@@ -1,11 +1,13 @@
-# Valores del entorno de producción. 
+# Valores del entorno de producción. Es el único archivo, junto con backend.tf, en que este
+# directorio difiere de los demás entornos.
 # Son los mismos que usa k8s/docs/runbook-linea-base-produccion.md (pasos 2 a 5)
 # Versiones y tamaños fijados: no cambiarlos entre mediciones.
 #
 # Se pasan aparte, con TF_VAR_<nombre>: suscripcion_id, cuenta_estado y ejecucion.
 
-entorno   = "prod"
-ubicacion = "eastus2"
+entorno          = "prod"
+etiqueta_entorno = "produccion"
+ubicacion        = "eastus2"
 
 # ---- Red ----
 espacio_direcciones = ["10.20.0.0/16"]

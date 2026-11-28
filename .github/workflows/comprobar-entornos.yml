@@ -1,0 +1,53 @@
+name: Comprobar entornos
+
+# Comprueba que los entornos de la capa de entorno solo difieren en valores declarados
+# (scripts/comprobar-entornos.sh): mismo código en cada directorio de entorno, .terraform.lock.hcl
+# idénticos, mismas variables, estado atado al directorio, ningún valor de un entorno en el código
+# y db/conteos.json de acuerdo con db/seed_data.sql.
+#
+# No usa la nube ni credenciales: solo lee el repositorio.
+
+on:
+  pull_request:
+    paths:
+      - terraform/entorno/**
+      - k8s/**
+      - db/**
+      - scripts/comprobar-entornos.sh
+      - .github/workflows/comprobar-entornos.yml
+  push:
+    branches: [master]
+    paths:
+      - terraform/entorno/**
+      - k8s/**
+      - db/**
+      - scripts/comprobar-entornos.sh
+      - .github/workflows/comprobar-entornos.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  comprobar:
+    name: Diferencias entre entornos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Comprobar entornos
+        run: bash scripts/comprobar-entornos.sh | tee comprobacion.txt
+
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "### Comprobación de entornos"
+            echo '```'
+            cat comprobacion.txt 2>/dev/null || echo "Sin salida"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

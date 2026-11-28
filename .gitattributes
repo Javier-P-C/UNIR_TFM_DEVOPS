@@ -1,0 +1,5 @@
+# Finales de línea LF en todos los archivos de texto, también en una copia de trabajo de Windows.
+# El código se ejecuta en Linux (contenedores, el runner de GitHub y WSL), y las comparaciones de
+# scripts/comprobar-entornos.sh son byte a byte: con LF en todas partes, la comparación local y la
+# del pipeline no pueden discrepar. Git detecta solo los archivos binarios (imágenes, PDF).
+* text=auto eol=lf

@@ -1,5 +1,7 @@
 # Runbook: línea base manual del entorno de producción en Azure
 
+> Documento histórico: válido en el commit `a8fecf6` (etiqueta `linea-base-manual`), no en HEAD, donde los artefactos que cita han cambiado.
+
 Este procedimiento aprovisiona a mano el entorno de producción (`prod`) en Azure: red, clúster AKS, PostgreSQL Flexible Server, identidad del backend, Envoy Gateway, cert-manager, datos, despliegue, registro DNS y certificado HTTPS. Destruirlo se cronometra aparte.
 
 No es una prueba. Es el instrumento con el que se mide la línea base manual, que después se compara con el ciclo `destroy`/`apply` de la automatización. Por eso:

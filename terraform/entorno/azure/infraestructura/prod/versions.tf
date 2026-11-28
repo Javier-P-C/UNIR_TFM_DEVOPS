@@ -4,10 +4,9 @@ terraform {
   required_providers {
     azurerm = { source = "hashicorp/azurerm", version = "~> 5.0" }
     random  = { source = "hashicorp/random", version = "~> 3.9.0" }
-    # Solo para el Job que prepara la base de datos (ver arranque-base-datos.tf y el README)
+    # Solo para el Job que prepara la base de datos
     kubernetes = { source = "hashicorp/kubernetes", version = "~> 3.5" }
   }
 
-  # Los valores del backend se pasan al ejecutar: terraform init -backend-config=backend.hcl
-  backend "azurerm" {}
+  # El bloque backend está en backend.tf
 }

@@ -8,7 +8,7 @@
 #   letsencrypt-prod     certificados válidos. Límite de 5 certificados duplicados por semana
 #                        para el mismo conjunto de nombres de host, así que solo se usa en las
 #                        repeticiones medidas.
-# El emisor se elige en el Certificate (k8s/overlays/prod/certificado.yaml, issuerRef).
+# El emisor se elige en el Certificate (k8s/overlays/entorno/certificado.yaml, issuerRef).
 #
 # Desafío HTTP-01 resuelto por el Gateway (no por un Ingress): cert-manager crea una HTTPRoute
 # temporal en el listener del puerto 80 con la ruta exacta /.well-known/acme-challenge/<token>.

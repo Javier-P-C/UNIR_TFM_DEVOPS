@@ -60,5 +60,5 @@ variable "app_configuration_id" {
 
 variable "etiqueta_app_configuration" {
   type        = string
-  description = "Etiqueta del entorno en App Configuration (dev o prod)"
+  description = "Etiqueta del entorno en App Configuration (la clave del entorno en la capa base)"
 }

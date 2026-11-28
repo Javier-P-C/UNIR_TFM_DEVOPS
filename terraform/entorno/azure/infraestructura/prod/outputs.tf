@@ -61,3 +61,17 @@ output "acr_servidor" {
   description = "Servidor del ACR (capa base): prefijo de las imágenes del overlay"
   value       = local.base.acr_servidor
 }
+
+# ---- Base de datos ----
+# Solo la ubicación del Secret, no su contenido: los pods de herramientas de la configuración de
+# aplicación (restauración del respaldo y carga del catálogo) leen de él la contraseña de la
+# aplicación con secretKeyRef.
+output "secreto_base_datos" {
+  description = "Secret con la contraseña del usuario de la aplicación: namespace, nombre y clave"
+  value = {
+    namespace = kubernetes_secret_v1.arranque_base_datos.metadata[0].namespace
+    nombre    = kubernetes_secret_v1.arranque_base_datos.metadata[0].name
+    # Clave de APP_PASS en data de kubernetes_secret_v1.arranque_base_datos (arranque-base-datos.tf)
+    clave = "APP_PASS"
+  }
+}

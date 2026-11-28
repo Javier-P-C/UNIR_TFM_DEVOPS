@@ -2,10 +2,9 @@
 # Misma imagen, identidad y configuración que el backend; solo cambia el comando.
 #
 # La plantilla de pod de un Job no se puede modificar, así que en cada despliegue se borra
-# primero el Job anterior y después se aplica (ver el runbook de despliegue):
-#   kubectl delete job migrate -n gymscreen --ignore-not-found
-#   kubectl apply -k k8s/overlays/dev
-#   kubectl wait --for=condition=complete job/migrate -n gymscreen --timeout=10m
+# primero el Job anterior y después se aplica. Lo hace la configuración de aplicación de
+# Terraform (terraform/entorno/azure/aplicacion, force_new), que espera a que termine antes de
+# aplicar los Deployments.
 #
 # migrate es idempotente: sin migraciones pendientes no hace nada, así que ejecutarlo
 # en cada despliegue (o tras reconstruir el clúster) es seguro.
@@ -23,7 +22,8 @@ metadata:
 spec:
   backoffLimit: 2                 # hasta 3 intentos
   activeDeadlineSeconds: 600      # se rinde si no termina en 10 minutos
-  ttlSecondsAfterFinished: 3600   # se borra solo 1 hora después de terminar (tiempo para leer sus logs)
+  # Sin ttlSecondsAfterFinished: el Job terminado se conserva mientras exista el entorno. Terraform lo
+  # tiene en su estado; si Kubernetes lo borrara, el siguiente plan lo volvería a crear.
   template:
     metadata:
       labels:

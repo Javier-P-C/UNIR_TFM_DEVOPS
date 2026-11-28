@@ -1,7 +1,8 @@
-# Los valores del entorno están en prod.tfvars.
-# Los de la sesión y la cuenta se pasan aparte, con TF_VAR_<nombre>: suscripcion_id, cuenta_estado y ejecucion.
+# Los valores del entorno están en terraform.tfvars; el código de este directorio es el mismo en
+# todos los entornos. Los de la sesión y la cuenta se pasan aparte, con TF_VAR_<nombre>:
+# suscripcion_id, cuenta_estado y ejecucion.
 
-# ---- Sesión y cuenta (fuera de prod.tfvars) ----
+# ---- Sesión y cuenta (fuera de terraform.tfvars) ----
 variable "suscripcion_id" {
   type = string
 }
@@ -38,13 +39,16 @@ variable "proyecto" {
   default = "tfm-unir"
 }
 
+# Sin lista de valores válidos: el código no contiene los nombres de los entornos. Un entorno que
+# no exista en la capa base falla al leer su Key Vault (local.base.key_vault[var.entorno]).
 variable "entorno" {
   type        = string
-  description = "dev o prod: Key Vault de la capa base y etiqueta en App Configuration"
-  validation {
-    condition     = contains(["dev", "prod"], var.entorno)
-    error_message = "entorno debe ser dev o prod."
-  }
+  description = "Clave del entorno en la capa base (Key Vault y etiqueta de App Configuration) y parte de los nombres de los recursos"
+}
+
+variable "etiqueta_entorno" {
+  type        = string
+  description = "Valor de la etiqueta entorno de los recursos (terraform/docs/convencion-etiquetas.md)"
 }
 
 variable "ubicacion" {

@@ -65,6 +65,7 @@ Las versiones están fijadas para que el entorno se pueda reconstruir de forma i
 | Paquetes npm | [frontend/gymscreen/package-lock.json](frontend/gymscreen/package-lock.json) | Árbol completo resuelto (`npm ci`) |
 | Esquema de BD | `exercises/migrations/` | Historial de migraciones |
 | Datos del catálogo | [db/seed_data.sql](db/seed_data.sql) | Carga de datos de referencia |
+| Conteos del catálogo | [db/conteos.json](db/conteos.json) | `exercise_count` por grupo muscular que produce `seed_data.sql`; referencia del criterio de respuesta en `dev` |
 
 Dependencias del backend:
 
@@ -175,16 +176,15 @@ Implementado:
 - Imágenes de contenedor del backend (Gunicorn, estáticos del admin con WhiteNoise) y del frontend (nginx), con usuario sin privilegios.
 - Endpoints de salud para las sondas de Kubernetes: `/healthz` (proceso vivo) y `/readyz` (base de datos accesible).
 - Logs a la salida estándar.
-- Manifiestos de Kubernetes con Kustomize (base y overlay `dev`), Gateway API con Envoy Gateway y Job de migraciones.
-- Runbook de despliegue de prueba en AKS: [k8s/docs/runbook-despliegue-prueba-aks.md](k8s/docs/runbook-despliegue-prueba-aks.md).
+- Manifiestos de Kubernetes con Kustomize: una base común y un solo overlay para todos los entornos (`k8s/overlays/entorno/`), con Gateway API (Envoy Gateway), dominio y HTTPS (cert-manager y Let's Encrypt) y Job de migraciones.
+- Capa de entorno en Terraform para `dev` y `prod`, con el mismo código en los dos: infraestructura (red, AKS, PostgreSQL, identidad) y aplicación (controladores, datos, despliegue, registro DNS y certificado). El apply termina cuando la API responde con los datos esperados. Ver [terraform/README.md](terraform/README.md).
+- Datos al crear un entorno: `prod` restaura un respaldo de S3; `dev` nace sin datos operacionales y carga el catálogo desde `db/seed_data.sql`, con una guarda que no lo ejecuta sobre un catálogo con datos (el script vacía las tablas antes de insertar).
+- Comprobación automática, en cada pull request, de que `dev` y `prod` solo difieren en valores declarados ([scripts/comprobar-entornos.sh](scripts/comprobar-entornos.sh)).
 
 Pendiente:
 
-- Capa de entorno en Terraform (red, AKS, PostgreSQL, identidad), que hoy se crean a mano según el runbook.
-- Pipeline de CI/CD: construir y subir las imágenes, desplegar y esperar al Job de migraciones antes de actualizar el backend.
-- Dominio y HTTPS en el Gateway.
-- Carga automática del catálogo al crear `dev`, que nace sin datos operacionales pero con el catálogo. `prod` lo recibe al restaurar su respaldo. `seed_data.sql` vacía las tablas antes de insertar, así que no debe ejecutarse sobre una base cuyo catálogo se haya editado.
-- Estrategia de respaldo y restauración de PostgreSQL.
+- Pipeline de CI/CD: construir y subir las imágenes, y crear y destruir los entornos desde GitHub Actions.
+- Respaldo de producción a S3 antes de destruir el entorno, como paso del workflow de destrucción. Mientras no exista, destruir `prod` pierde los datos escritos desde la última restauración.
 - Entorno de recuperación en AWS (EKS).
 
 ## Puesta en marcha local
@@ -262,9 +262,9 @@ Videos: los enlaces de YouTube (`watch`, `shorts`, `youtu.be`) y los de TikTok c
 |---|---|
 | [docker/backend/](docker/backend/) | `Dockerfile` (etapas: dependencias, `collectstatic`, imagen final con Gunicorn) y `Dockerfile.dockerignore` |
 | [docker/frontend/](docker/frontend/) | `Dockerfile` (compilación con Node e imagen final con nginx sin privilegios), `nginx.conf` y `Dockerfile.dockerignore` |
-| [k8s/cluster/](k8s/cluster/) | `GatewayClass` de Envoy Gateway; se aplica una vez por clúster |
+| [k8s/cluster/](k8s/cluster/) | `GatewayClass` de Envoy Gateway y emisores de Let's Encrypt; se aplican una vez por clúster |
 | [k8s/base/](k8s/base/) | Namespace, backend, frontend, Gateway, HTTPRoute y Job de migraciones, comunes a todos los entornos |
-| [k8s/overlays/dev/](k8s/overlays/dev/) | Imágenes, ConfigMap del backend e identidad del entorno `dev` |
+| [k8s/overlays/entorno/](k8s/overlays/entorno/) | El único overlay, el mismo para todos los entornos: imágenes, ConfigMap del backend, identidad, nombre de host, HTTPS, redirección y certificado. Los valores de cada entorno entran por marcadores `<...>` que rellena Terraform |
 
 Las imágenes se construyen desde la raíz del repositorio. Cada `Dockerfile.dockerignore` deja pasar solo lo necesario: `env.local`, `creds.txt` y cualquier `.env*` quedan fuera.
 
@@ -273,20 +273,25 @@ docker build -f docker/backend/Dockerfile  -t gymscreen-backend .
 docker build -f docker/frontend/Dockerfile -t gymscreen-frontend .
 ```
 
-La imagen del backend no fija `ENV`: lo pone el overlay de cada entorno. Sin configuración real, el contenedor falla al arrancar.
+La imagen del backend no fija `ENV`: lo pone el overlay (`ENV=<entorno>`), con el valor del entorno. Sin configuración real, el contenedor falla al arrancar.
 
-Para revisar los manifiestos de un entorno sin aplicarlos: `kubectl kustomize k8s/overlays/dev`.
+El overlay tiene marcadores sin rellenar, así que `kubectl kustomize k8s/overlays/entorno` no da manifiestos aplicables. Los renderiza la configuración de aplicación de Terraform con los valores de cada entorno (`terraform/entorno/azure/aplicacion/modulos/aplicacion/renderizar-overlay.sh`).
 
 Rutas en el clúster: el Gateway envía `/api/v1` al backend y el resto al frontend. El admin no se publica; se accede con `kubectl port-forward svc/backend 8000:8000 -n gymscreen` y `http://localhost:8000/admin/`.
 
-El procedimiento completo de despliegue (red, clúster, base de datos, identidad, imágenes, carga del catálogo y destrucción) está en el [runbook de despliegue de prueba en AKS](k8s/docs/runbook-despliegue-prueba-aks.md).
+El procedimiento para crear, verificar y destruir un entorno con Terraform está en [terraform/docs/runbook-capa-entorno.md](terraform/docs/runbook-capa-entorno.md).
+
+Documentos históricos, válidos en su commit y no en HEAD:
+- [k8s/docs/runbook-despliegue-prueba-aks.md](k8s/docs/runbook-despliegue-prueba-aks.md): despliegue manual de prueba en AKS (sprint 1), commit `038a836`;
+- [k8s/docs/runbook-linea-base-produccion.md](k8s/docs/runbook-linea-base-produccion.md): línea base manual del entorno de producción, con la que se midió el ciclo manual, etiqueta `linea-base-manual`.
 
 ## Infraestructura
-La carpeta terraform contiene la infraestructura como código necesaria para levanta la aplicación en un clúster de Kubernetes en Azure con dos ambientes (dev y prod) y una solución de recuperación en AWS. La zona DNS se encuentra en AWS Route 53.
+La carpeta `terraform/` contiene la infraestructura como código: una capa base persistente en Azure y AWS, y una capa de entorno que crea y destruye cada entorno (`dev` y `prod` en Azure, con el mismo código y distintos valores; más adelante, el de recuperación en AWS). La zona DNS está en AWS Route 53. Estructura, decisiones y notas de seguridad: [terraform/README.md](terraform/README.md).
 
 ## Scripts
-Es una carpeta con scripts auxiliares del proyecto. 
-El script de inventario permite ver un listado de los recursos creados en AWS y Azure
+Scripts auxiliares del proyecto, en `scripts/`:
+- `inventario-recursos.sh`: lista los recursos del proyecto en Azure y AWS, y los que quedan fuera de la capa base al terminar una sesión.
+- `comprobar-entornos.sh`: comprueba que los entornos solo difieren en valores declarados (mismo código, mismos proveedores, estado atado a cada directorio y catálogo de referencia al día). Lo ejecuta en cada pull request el workflow `.github/workflows/comprobar-entornos.yml`.
 
 ## Conexión nube - github
 ### Entornos y variables en GitHub

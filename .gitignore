@@ -16,7 +16,6 @@ staticfiles/
 *.tfvars
 !*.tfvars.example
 # Valores de cada entorno, sin secretos (los de la sesión y la cuenta van con TF_VAR_*)
-!terraform/entorno/*/*/*/dev.tfvars
-!terraform/entorno/*/*/*/prod.tfvars
+!terraform/entorno/*/*/*/terraform.tfvars
 crash.log
 *.tfplan
