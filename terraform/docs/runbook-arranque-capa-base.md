@@ -6,7 +6,7 @@ Este procedimiento es manual y queda fuera de las mediciones. Se ejecuta una sol
 - Suscripción de Azure activa y cuenta de AWS, ambas con MFA.
 - Presupuesto y alertas configurados a mano en cada nube (paso 1).
 - Un usuario con rol Owner en la suscripción de Azure y uno con permisos de administrador en AWS. Son temporales y se reducen al final (paso 10).
-- Repositorio de GitHub creado, con los entornos `dev` y `prod` (este con aprobación requerida).
+- Repositorio de GitHub creado, con los entornos `dev` y `prod`.
 - Instalados: Azure CLI, AWS CLI v2, Terraform y `gh`.
 - Registrar en la hoja de registro: fecha, versiones usadas, tiempo y errores de cada paso.
 
