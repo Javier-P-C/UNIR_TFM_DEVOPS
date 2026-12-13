@@ -1,0 +1,37 @@
+# Registros de las mediciones
+
+Esta carpeta contiene los registros completos de las ejecuciones medidas del trabajo. El documento cita de aquí las evidencias seleccionadas, y estos archivos son su respaldo íntegro.
+
+Los dos procedimientos están documentados en la memoria: el manual en el Anexo B y el definido en código en el Anexo D. Los runbooks completos están en `k8s/docs/runbook-linea-base-produccion.md` y `terraform/docs/runbook-capa-entorno.md`.
+
+## Organización
+
+Hay una carpeta por ejecución, y su nombre es el identificador que la propia ejecución registra en cada línea de `marcas.tsv`. Las ejecuciones se agrupan por procedimiento.
+
+| Carpeta | Procedimiento | Entorno | Papel en las mediciones |
+|---|---|---|---|
+| `manual/21-11-2026-a` | Manual | producción | Recorrido A, preparación. Deja el respaldo de referencia en S3 y no cuenta para la media |
+| `manual/21-11-2026-b1` | Manual | producción | Recorrido B, repetición 1 |
+| `manual/22-11-2026-b1` | Manual | producción | Recorrido B, repetición 2 |
+| `manual/22-11-2026-b2` | Manual | producción | Recorrido B, repetición 3 |
+| `codigo/28-11-2026-dev` | Código | desarrollo | Ciclo completo en el entorno de desarrollo |
+| `codigo/30-11-2026-a` | Código | producción | Repetición 1 |
+| `codigo/30-11-2026-b` | Código | producción | Repetición 2 |
+| `codigo/30-11-2026-c` | Código | producción | Repetición 3 |
+
+## Archivos
+
+- `marcas.tsv`: una línea por marca de tiempo, con la hora UTC, el identificador de la ejecución, el recorrido o el entorno, y el nombre de la marca. Lo escribe la función `marca` que define el paso 0 de cada runbook. De aquí salen todos los tiempos que reporta la memoria.
+- `inventario-N.tsv`: salida de `scripts/inventario-recursos.sh` en el paso N del runbook correspondiente. Lista cada recurso con su nube, su entorno, la ejecución que lo creó, su tipo, su nombre y su grupo. En el ciclo definido en código, el paso 5 es posterior a crear la infraestructura, el 10 posterior a destruir la aplicación y el 11 posterior a destruir la infraestructura. En el ciclo manual, el paso 16 es el de la destrucción.
+- `<entorno>-<configuración>-apply.log` y `<entorno>-<configuración>-destroy.log`: salida íntegra de cada `terraform apply` y `terraform destroy`, redirigida al archivo mientras el comando corría y sin edición posterior. Se generó con `-no-color`, de modo que no lleva códigos de color, y cada ejecución se añade al final en lugar de sobrescribir, así que un apply repetido tras un fallo deja las dos salidas en el mismo archivo. Las líneas `Creation complete after` y `Destruction complete after` dan la duración de cada recurso, y las `Still creating` la espera del proveedor.
+
+## Lo que no está
+
+- `manual/22-11-2026-b2` no conserva su inventario. En el procedimiento manual la comprobación del inventario es una verificación posterior al tramo medido, en el paso 16.6, y esa salida no se guardó.
+- Solo `codigo/30-11-2026-b` conserva el `inventario-10`, el intermedio entre las dos destrucciones. Es también una verificación fuera del tramo medido, en el paso 10.4, y se ejecutó una sola vez. El que sí existe cuenta los mismos trece recursos que el `inventario-5`, que es lo que el runbook predice mientras la infraestructura sigue en pie.
+- La ejecución de desarrollo es anterior a la convención de nombrar el inventario por su paso, así que sus archivos conservan la marca de tiempo local. El de las 17:23 es posterior a crear la infraestructura y el de las 18:30 posterior a destruirla. Los tres intermedios son comprobaciones repetidas durante la destrucción.
+- Las ejecuciones manuales no tienen registros de Terraform porque el procedimiento no lo usa.
+
+## Contenido sensible
+
+Ningún archivo contiene secretos. Los inventarios listan tipos y nombres de recursos, incluidos los nombres de los secretos de Secrets Manager pero no sus valores. Las salidas de Terraform se generaron con `-no-color` y no incluyen valores marcados como sensibles.

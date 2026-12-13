@@ -3,6 +3,7 @@ venv/
 backend/env.local
 *.tsv
 *.log
+!mediciones/**/*.tsv
 
 __pycache__/
 *.pyc
