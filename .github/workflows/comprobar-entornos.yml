@@ -16,7 +16,7 @@ on:
       - scripts/comprobar-entornos.sh
       - .github/workflows/comprobar-entornos.yml
   push:
-    branches: [master]
+    branches: [master, dev]
     paths:
       - terraform/entorno/**
       - k8s/**

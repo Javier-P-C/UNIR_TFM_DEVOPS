@@ -2,7 +2,7 @@
 
 Esta carpeta contiene los registros completos de las ejecuciones medidas del trabajo. El documento cita de aquí las evidencias seleccionadas, y estos archivos son su respaldo íntegro.
 
-Los dos procedimientos están documentados en la memoria: el manual en el Anexo B y el definido en código en el Anexo D. Los runbooks completos están en `k8s/docs/runbook-linea-base-produccion.md` y `terraform/docs/runbook-capa-entorno.md`.
+Los dos procedimientos están documentados en la memoria: el manual en el Anexo B y el definido en código en el Anexo D. Los runbooks completos están en `k8s/docs/runbook-linea-base-produccion.md` y `terraform/docs/runbook-capa-entorno.md`. Las ejecuciones automatizadas se hacen con los workflows de GitHub Actions que describe `terraform/docs/runbook-workflows.md`.
 
 ## Organización
 
@@ -18,8 +18,9 @@ Hay una carpeta por ejecución, y su nombre es el identificador que la propia ej
 | `codigo/30-11-2026-a` | Código | producción | Repetición 1 |
 | `codigo/30-11-2026-b` | Código | producción | Repetición 2 |
 | `codigo/30-11-2026-c` | Código | producción | Repetición 3 |
+| `automatizado/<ejecucion>` | Automatizado | desarrollo o producción | Una carpeta por ejecución de un workflow, con el artefacto `mediciones-<ejecucion>` descargado tal cual (apartado 6 de `terraform/docs/runbook-workflows.md`). Un ciclo de creación y destrucción con `infraestructura.yml` lleva un identificador `DD-MM-AAAA-x`, y un despliegue con `despliegues.yml` uno `DD-MM-AAAA-<entorno>-<commit corto>` |
 
-Junto a las dos carpetas de procedimiento hay una tercera, `evidencias`, que no contiene ejecuciones medidas. Guarda las salidas que respaldan las comprobaciones que cita el Anexo E.
+Junto a las tres carpetas de procedimiento hay una cuarta, `evidencias`, que no contiene ejecuciones medidas. Guarda las salidas que respaldan las comprobaciones que cita el Anexo E.
 
 | Archivo | Qué demuestra |
 |---|---|
@@ -31,6 +32,16 @@ Junto a las dos carpetas de procedimiento hay una tercera, `evidencias`, que no 
 - `marcas.tsv`: una línea por marca de tiempo, con la hora UTC, el identificador de la ejecución, el recorrido o el entorno, y el nombre de la marca. Lo escribe la función `marca` que define el paso 0 de cada runbook. De aquí salen todos los tiempos que reporta la memoria.
 - `inventario-N.tsv`: salida de `scripts/inventario-recursos.sh` en el paso N del runbook correspondiente. Lista cada recurso con su nube, su entorno, la ejecución que lo creó, su tipo, su nombre y su grupo. En el ciclo definido en código, el paso 5 es posterior a crear la infraestructura, el 10 posterior a destruir la aplicación y el 11 posterior a destruir la infraestructura. En el ciclo manual, el paso 16 es el de la destrucción.
 - `<entorno>-<configuración>-apply.log` y `<entorno>-<configuración>-destroy.log`: salida íntegra de cada `terraform apply` y `terraform destroy`, redirigida al archivo mientras el comando corría y sin edición posterior. Se generó con `-no-color`, de modo que no lleva códigos de color, y cada ejecución se añade al final en lugar de sobrescribir, así que un apply repetido tras un fallo deja las dos salidas en el mismo archivo. Las líneas `Creation complete after` y `Destruction complete after` dan la duración de cada recurso, y las `Still creating` la espera del proveedor.
+
+En las carpetas de `automatizado/` los archivos tienen el mismo formato y los mismos nombres. Además:
+
+- **Marcas del arranque.** `marcas.tsv` incluye `requisitos inicio` y `requisitos fin`. Delimitan el tramo en que el ejecutor obtiene el repositorio, instala Terraform e inicia sesión en las nubes; en la destrucción, también los `terraform init` que la terminal ya tenía hechos. Ese tramo no pertenece a ningún paso numerado.
+- **Inventario final de la destrucción.** Después de `11 fin`, en el mismo sitio que en el runbook, vienen `11 inventario inicio` y `11 inventario fin`: la segunda se escribe cuando `scripts/inventario-recursos.sh` confirma, con código 0, que no queda ningún recurso del entorno. `inventario-11.tsv` es el de esa consulta.
+- **Ejecuciones fallidas.** Una ejecución que falla añade `abortada <paso>` y conserva lo registrado hasta el fallo.
+- **Carpetas de despliegue.** Las de `despliegues.yml` tienen solo `marcas.tsv` y `<entorno>-aplicacion-apply.log`, la salida del apply que despliega la etiqueta nueva:
+  - las marcas empiezan con `commit` y `push`, que llevan la hora del commit y la del push, no la de la ejecución;
+  - siguen las de cada etapa: `comprobaciones`, `construccion` y `publicacion` en desarrollo o `promocion` en producción, `requisitos`, `despliegue` y `verificacion`, cada una con `inicio` y `fin`;
+  - en una ejecución completa, la última es `verificacion fin`.
 
 ## Lo que no está
 

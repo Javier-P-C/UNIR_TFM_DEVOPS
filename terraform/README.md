@@ -40,7 +40,7 @@ Cada configuración de la capa de entorno tiene un directorio por entorno, hoy `
 - **Un solo overlay de Kubernetes**, `k8s/overlays/entorno/`, para todos los entornos: cambian los valores de sus marcadores, no los manifiestos.
 - **Diferencias de valores entre `dev` y `prod`** en la infraestructura: `entorno`, `etiqueta_entorno`, los rangos de red (10.10.0.0/16 y 10.20.0.0/16) y la zona DNS privada de PostgreSQL. Los tamaños, las versiones y la retención son los mismos: desarrollo anticipa lo que hará producción, también la disponibilidad de tamaños en la región. En la aplicación, `entorno`, `datos` y las claves del respaldo.
 
-**Comprobación.** `scripts/comprobar-entornos.sh` verifica que los entornos solo difieren en valores declarados. Lo ejecuta el workflow `.github/workflows/comprobar-entornos.yml` en cada pull request y en cada push a `master` que toque estas rutas, y el paso 0 del runbook antes de crear un entorno. Comprueba, con un código de salida para cada una:
+**Comprobación.** `scripts/comprobar-entornos.sh` verifica que los entornos solo difieren en valores declarados. Lo ejecuta el workflow `.github/workflows/comprobar-entornos.yml` en cada pull request y en cada push a `master` o a la rama `dev` que toque estas rutas, y el paso 0 del runbook antes de crear un entorno. Comprueba, con un código de salida para cada una:
 1. que los directorios de entorno tienen los mismos archivos con el mismo contenido, salvo `terraform.tfvars` y `backend.tf`, y que `k8s/overlays/` tiene un solo overlay;
 2. que los `.terraform.lock.hcl` son idénticos byte a byte;
 3. que los `terraform.tfvars` asignan las mismas variables, todas declaradas;

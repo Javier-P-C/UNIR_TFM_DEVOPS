@@ -1,0 +1,232 @@
+# Runbook: workflows de GitHub Actions
+
+Este documento explica cómo se lanzan los workflows de `.github/workflows/`, qué entradas admiten, qué producen y cómo se recogen sus registros para las mediciones. Los pasos que ejecutan son los de `terraform/docs/runbook-capa-entorno.md`. Este documento no los repite: indica qué paso de ese runbook corresponde a cada parte del workflow.
+
+| Workflow | Archivo | Cuándo se ejecuta | Qué hace |
+|---|---|---|---|
+| Prueba de autenticación | `prueba-autenticacion.yml` | A demanda | Inicia sesión en Azure y en AWS con OIDC (paso 8 de `terraform/docs/runbook-arranque-capa-base.md`) |
+| Comprobar entornos | `comprobar-entornos.yml` | Pull request y push a `master` o a la rama `dev` que tocan `terraform/entorno/`, `k8s/` o `db/` | `scripts/comprobar-entornos.sh`, sin credenciales |
+| Infraestructura | `infraestructura.yml` | Pull request que toca `terraform/`, `k8s/` o `db/`; a demanda | En pull request: formato, validación y plan. A demanda: crear o destruir un entorno |
+| Despliegues | `despliegues.yml` | Push a la rama `dev` o a `master` que toca el contenido desplegable | Comprobaciones, construcción, publicación, despliegue y verificación: la rama `dev` llega al entorno `dev` y `master` a `prod` |
+
+En este documento, una ejecución **automatizada** es un ciclo completo hecho con el workflow. El mismo ciclo ejecutado con Terraform desde la terminal (`terraform/docs/runbook-capa-entorno.md`) se llama ejecución **desde la terminal**.
+
+## 0. Configuración previa (una vez)
+1. Variables de repositorio del paso 7 de `terraform/docs/runbook-arranque-capa-base.md`: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AWS_ROLE_ARN`, `AWS_REGION` y `ACR_SERVIDOR`.
+2. Variables del entorno de GitHub `prod`, solo para entornos con `datos = "respaldo"`: los `VersionId` del respaldo y de los conteos que anota el paso 14 de `k8s/docs/runbook-linea-base-produccion.md` en la hoja de registro. Son los mismos `TF_VAR_respaldo_version` y `TF_VAR_conteos_version` del paso 6.2 del runbook de la capa de entorno.
+   ```bash
+   gh variable set RESPALDO_VERSION --env prod --body <version-id-del-respaldo>
+   gh variable set CONTEOS_VERSION  --env prod --body <version-id-de-los-conteos>
+   ```
+3. Rama `dev`, creada desde `master`. Sus commits se despliegan en el entorno `dev`; los de `master`, en `prod`.
+4. Verificación:
+   - `gh variable list` muestra las variables del punto 1;
+   - `git ls-remote --heads origin dev` devuelve la rama;
+   - `gh variable list --env prod` muestra `RESPALDO_VERSION` y `CONTEOS_VERSION`;
+   - el workflow «Prueba de autenticación» termina bien con `dev` y con `prod`.
+
+## 1. Pull request
+Se ejecuta solo, en cada pull request que toca `terraform/`, `k8s/`, `db/` o el propio workflow. Ningún job modifica recursos ni estados.
+
+| Job | Credenciales | Qué hace |
+|---|---|---|
+| Directorios afectados | No | Lista los directorios raíz de Terraform que toca el cambio. Un cambio en un módulo afecta a todos los entornos de su configuración. Uno en `k8s/` o `db/`, a todos los de la aplicación |
+| Formato y validación | No | Para cada directorio: `terraform fmt -check -diff`, también sobre `modulos/`, y `terraform init -backend=false -lockfile=readonly` seguido de `terraform validate` |
+| Plan | OIDC del entorno | Para cada directorio de entorno: `terraform init` con el estado remoto y `terraform plan -lock=false` |
+
+- La comprobación de paridad entre entornos la hace «Comprobar entornos» en el mismo pull request.
+- La capa base solo pasa formato y validación: sus `terraform.tfvars` no están en el repositorio.
+- El plan de aplicación solo se calcula si la infraestructura del mismo entorno está aplicada. Si no lo está, el job lo indica con un aviso y no hace el plan.
+- El plan de aplicación usa los valores de sesión con que se aplicó la aplicación por última vez (salida `valores_sesion`). Si la aplicación no está aplicada, usa la etiqueta del commit del pull request, `letsencrypt-staging` y las variables del punto 0.2.
+- `-lock=false`: el plan no espera ni bloquea a una creación o destrucción en curso del mismo entorno.
+- Cada job de plan usa el entorno de GitHub de su directorio, porque el rol de AWS solo admite ese subject. Por eso aparece como despliegue en ese entorno.
+
+Resultado: el resumen de cada job de plan muestra la línea `Plan:` o `No changes`.
+
+## 2. Crear un entorno
+Un entorno cada vez, igual que desde la terminal (cuota de la región). Requisitos: los del paso 0 y los requisitos de la aplicación del paso 6 del runbook de la capa de entorno. Las herramientas y la sesión de `az` y de AWS las pone el workflow; las imágenes tienen que estar ya en el ACR.
+
+```bash
+gh workflow run infraestructura.yml -f accion=crear -f entorno=dev \
+  -f ejecucion=DD-MM-AAAA-x -f tag_imagenes=<etiqueta-de-las-imagenes> -f emisor_certificado=letsencrypt-prod
+gh run watch
+```
+
+| Entrada | Valor |
+|---|---|
+| `accion` | `crear` |
+| `entorno` | `dev` o `prod`: el directorio del entorno y el entorno de GitHub |
+| `ejecucion` | Identificador de la ejecución con la forma `DD-MM-AAAA-x`, uno por ciclo. Es la etiqueta `ejecucion` de los recursos y el nombre de la carpeta del registro |
+| `tag_imagenes` | Etiqueta de las imágenes en el ACR (`TF_VAR_tag_imagenes` del paso 6.2) |
+| `emisor_certificado` | `letsencrypt-prod` (por defecto) o `letsencrypt-staging` (paso 6.2) |
+
+El job «Crear» ejecuta, en este orden:
+
+| Parte del job | Paso del runbook | Marcas |
+|---|---|---|
+| Hora de inicio, repositorio, congelación del instrumento (apartado 7), registro, Terraform 1.17.1, sesiones de Azure y AWS, herramientas | Requisitos del paso 0 | `requisitos inicio`, con la hora del primer paso del job, y `requisitos fin` |
+| Paridad entre entornos | 0.2 y 0.3 | `0 inicio`, `0 fin` |
+| Infraestructura | 1 a 5 | `1 inicio` a `5 fin` |
+| Aplicación | 6 a 8 | `6 inicio` a `8 fin` |
+| Verificación de la aplicación | 9 | Ninguna, como en el runbook |
+
+- Las verificaciones de los pasos 1, 3, 5, 6 y 9 se comprueban en el job. Cada una escribe una línea `OK` o `FALLO`, y un `FALLO` detiene el job al final de su paso.
+- En los pasos 3 y 7, el plan solo puede crear recursos: si cambia o destruye alguno, el job se detiene antes del apply.
+- En el paso 5.7, el inventario tiene que terminar con código `1` y todos los recursos del entorno tienen que llevar la `ejecucion` de la entrada.
+- Si falla un paso medido, se añade la marca `abortada <paso>` y el artefacto se sube igualmente. El entorno queda a medias, y se destruye con el apartado 3. Las definiciones de «Error» y «Repetición que no llega al criterio» son las del runbook de la línea base.
+
+Resultado: el resumen del job muestra el commit, la etiqueta, el emisor y `marcas.tsv`. La salida de la aplicación (`url`, `gateway_ip`, `conteos`) está en el registro del paso 9.
+
+## 3. Destruir un entorno
+```bash
+gh workflow run infraestructura.yml -f accion=destruir -f entorno=dev -f ejecucion=<el-de-la-creacion>
+gh run watch
+```
+
+| Entrada | Valor |
+|---|---|
+| `accion` | `destruir` |
+| `entorno` | `dev` o `prod` |
+| `ejecucion` | El mismo identificador que la creación. La destrucción continúa su registro |
+| `sin_refresco` | `true` solo si la aplicación está caída o a medias: destruye la aplicación con `-refresh=false` (paso 10.2). Por defecto `false` |
+
+El job «Destruir» ejecuta, en este orden:
+
+| Parte del job | Paso del runbook | Marcas |
+|---|---|---|
+| Hora de inicio, repositorio, congelación del instrumento (apartado 7), registro (recupera el artefacto `mediciones-<ejecucion>` más reciente), Terraform, sesiones, `terraform init` de las dos configuraciones y variables de los pasos 1, 6 y 9.3 | Lo que la terminal ya tiene de la creación | `requisitos inicio`, con la hora del primer paso del job, y `requisitos fin` |
+| Destrucción de la aplicación | 10.1 | `10 inicio`, `10 fin` |
+| Verificación de la aplicación e `inventario-10` | 10.4 | Ninguna |
+| Destrucción de la infraestructura | 11.1 | `11 inicio`, `11 fin` |
+| Inventario final: `inventario-11`, hasta código `0` | 11.3 | `11 inventario inicio`, `11 inventario fin` |
+| Resto de la verificación de la infraestructura | 11.3 | Ninguna |
+
+- La destrucción termina cuando `scripts/inventario-recursos.sh` termina con código `0`. Lo que Azure borra de forma asíncrona tarda en desaparecer, así que el inventario se repite hasta 10 veces, cada 30 segundos, y `inventario-11.tsv` es el de la última consulta. Si ninguna termina con `0`, el job falla y la marca es `abortada 11 inventario`.
+- El código `0` exige que no quede ningún recurso fuera de la capa base, tampoco de otro entorno.
+- Los valores de la aplicación (`tag_imagenes`, emisor y `VersionId`) salen de la salida `valores_sesion` de su estado. Si el estado de la aplicación tiene recursos pero no esa salida, se aplicó con una versión anterior del código: el job se detiene sin destruir nada, y la aplicación se destruye desde la terminal (paso 10 del runbook de la capa de entorno).
+- Si la aplicación no está aplicada, el job empieza en el paso 11. Si tampoco lo está la infraestructura, solo hace el inventario final.
+- Un fallo de la verificación del paso 10 no detiene la destrucción de la infraestructura. El job falla al final.
+- **Respaldo:** este workflow no hace el respaldo a S3 antes de destruir. El aviso del paso 10 del runbook de la capa de entorno se aplica igual, y el job lo repite cuando el entorno tiene `datos = "respaldo"`.
+
+Resultado: el resumen del job muestra `marcas.tsv` completo, con la creación y la destrucción.
+
+## 4. Despliegues
+Se ejecuta solo, con cada push a la rama `dev` o a `master` que toca el contenido desplegable o el propio workflow. No tiene entradas: la rama decide el entorno. El contenido desplegable es lo que entra en las imágenes y lo que lee la configuración de aplicación: `backend/`, `frontend/`, `docker/`, `k8s/`, `db/` y `terraform/entorno/azure/aplicacion/`.
+
+| Rama | Entorno | Imágenes |
+|---|---|---|
+| `dev` | `dev` | Se construyen y se publican en el ACR con la etiqueta del commit corto, de 7 caracteres |
+| `master` | `prod` | No se construyen: se despliega la etiqueta que se validó en `dev` |
+
+Requisito: el entorno creado, con el apartado 2 o desde la terminal con el código actual. El estado de la aplicación tiene que tener la salida `valores_sesion`. Sin entorno, el despliegue falla y la ejecución no queda validada.
+
+| Job | Rama | Qué hace | Marcas |
+|---|---|---|---|
+| Contexto | Las dos | Comprueba la congelación del instrumento (apartado 7): si falla, no se lanza ningún otro job. Elige el entorno y el identificador de la ejecución, `DD-MM-AAAA-<entorno>-<commit corto>` | `commit` y `push`, con la hora del commit y la del push |
+| Comprobaciones | Las dos | `manage.py check`, `makemigrations --check --dry-run`, `npm ci`, `npm run lint` (oxlint), `npm run build` (tsc y vite) y `kubectl kustomize` del overlay | `comprobaciones inicio`, `comprobaciones fin` |
+| Construcción y publicación | `dev` | Construye las imágenes que todavía no están en el ACR con esa etiqueta, con los comandos del requisito P3 del runbook de la línea base, y las sube. Una etiqueta que ya existe no se sobrescribe. Guarda la etiqueta y el digest de cada imagen en el artefacto `imagenes-<etiqueta>` | `construccion inicio`, `construccion fin`, `publicacion inicio`, `publicacion fin` |
+| Promoción | `master` | Recorre las ejecuciones correctas de este workflow en la rama `dev`, de la más reciente a la más antigua, y elige la primera cuyo commit tiene el mismo contenido desplegable que el commit de `master`. Toma su etiqueta y sus digests del artefacto `imagenes-<etiqueta>` de esa ejecución | `promocion inicio`, `promocion fin` |
+| Despliegue | Las dos | Comprueba que la etiqueta apunta en el ACR a esos digests. Vuelve a aplicar la configuración de aplicación del entorno con `TF_VAR_tag_imagenes` igual a la etiqueta, y con el resto de valores de sesión tomados de `valores_sesion`. Después verifica el resultado | `requisitos inicio`, `requisitos fin`, `despliegue inicio`, `despliegue fin`, `verificacion inicio`, `verificacion fin` |
+| Registro | Las dos | Junta las marcas de todos los jobs y sube `mediciones-<ejecucion>` | — |
+
+- **Plan del despliegue:** antes del apply, el job lista los cambios del plan y se detiene si destruye algo que no sea el Job `migrate`. La plantilla de un Job no admite cambios, así que una etiqueta nueva lo recrea.
+- **Verificación:**
+  - `valores_sesion` del estado tiene la etiqueta nueva;
+  - cada Deployment de `gymscreen` termina su rollout;
+  - todas las imágenes de los Deployments y del Job llevan la etiqueta;
+  - los pods en marcha ejecutan los digests validados;
+  - `GET <url>api/v1/muscle-groups/` responde `200`;
+  - `terraform plan -detailed-exitcode` termina con código `0`.
+- **Fallos:** si una etapa falla, las siguientes no se ejecutan y se añade la marca `abortada <etapa>`. Una ejecución de la rama `dev` que no termina bien no se puede promocionar.
+- **Promoción rechazada:** si ninguna ejecución correcta de la rama `dev` tiene el mismo contenido desplegable que `master`, la promoción falla y `prod` no cambia. El cambio tiene que pasar antes por la rama `dev`.
+- **Limitación conocida: caducidad de `imagenes-<etiqueta>`.** Los digests validados en `dev` solo están en ese artefacto, que caduca con el plazo de retención del repositorio. Pasado ese plazo, la promoción de esa etiqueta falla aunque la ejecución de `dev` fuera correcta. Se repite la ejecución de la rama `dev` con «Re-run all jobs»: no reconstruye, porque la etiqueta ya existe, y vuelve a guardar los digests.
+- **Concurrencia:** los despliegues comparten grupo con crear y destruir de `infraestructura.yml`, así que se espera a la operación en curso sobre el mismo entorno. GitHub solo deja una ejecución esperando por grupo: si llega otra, la que esperaba se cancela.
+- **Cambiar la etiqueta desplegada:** fuera de este workflow, solo con `terraform apply` de la configuración de aplicación (paso 8 del runbook de la capa de entorno). Cambiar las imágenes con `kubectl` deja el estado sin reflejar lo desplegado.
+
+Resultado: el resumen del job Registro muestra el commit y `marcas.tsv`.
+
+## 5. Registro de la ejecución
+Cada ejecución sube el artefacto `mediciones-<ejecucion>`, también cuando falla.
+
+Las de `infraestructura.yml` (crear y destruir) contienen una carpeta `<ejecucion>/` con los archivos de la sección «Hoja de registro» del runbook de la capa de entorno:
+
+| Archivo | Contenido |
+|---|---|
+| `marcas.tsv` | Una línea por marca: hora UTC, `ejecucion`, entorno y nombre de la marca. Mismo formato que la función `marca` del paso 0.1 |
+| `<entorno>-infraestructura-apply.log`, `<entorno>-aplicacion-apply.log` | Salida completa de cada apply (pasos 4 y 8), con `-no-color` |
+| `<entorno>-aplicacion-destroy.log`, `<entorno>-infraestructura-destroy.log` | Salida completa de cada destroy (pasos 10 y 11), con `-no-color` |
+| `inventario-5.tsv`, `inventario-10.tsv`, `inventario-11.tsv` | Salida de `scripts/inventario-recursos.sh` en los pasos 5, 10 y 11 |
+
+El artefacto de la destrucción contiene también los archivos de la creación, porque parte del de la creación y le añade los suyos. Si se repite una destrucción con el mismo `ejecucion`, parte del artefacto de la destrucción anterior: las marcas y las salidas se añaden al final, igual que con `tee -a` en la terminal.
+
+Las de `despliegues.yml` contienen una carpeta `<ejecucion>/` con:
+
+| Archivo | Contenido |
+|---|---|
+| `marcas.tsv` | Las marcas de todos los jobs en orden de hora, con el mismo formato. Empieza con `commit` y `push`, y en una ejecución completa termina con `verificacion fin` |
+| `<entorno>-aplicacion-apply.log` | Salida completa del apply del despliegue, con `-no-color` |
+
+Los artefactos se conservan el plazo de retención del repositorio (Settings → Actions → General). Los artefactos intermedios `parte-<job>` de los despliegues solo sirven para componer el registro y se borran al día siguiente.
+
+## 6. Recoger el registro para las mediciones
+1. Identificador de la ejecución de GitHub: la de la destrucción en un ciclo de `infraestructura.yml`, o la del despliegue:
+   ```bash
+   gh run list --workflow infraestructura.yml --limit 10
+   gh run list --workflow despliegues.yml --limit 10
+   ```
+2. Descargar el artefacto en la carpeta de las ejecuciones automatizadas:
+   ```bash
+   gh run download <id-de-la-ejecucion> -n mediciones-<ejecucion> -D mediciones/automatizado
+   ```
+   Queda `mediciones/automatizado/<ejecucion>/`. Desde la web: en la página de la ejecución, «Artifacts», descargar el zip y descomprimirlo en `mediciones/automatizado/`.
+3. Verificación:
+   - `ls mediciones/automatizado/<ejecucion>/` muestra `marcas.tsv`, las cuatro salidas de Terraform y los tres inventarios en un ciclo, o `marcas.tsv` y la salida del apply en un despliegue;
+   - `cut -f2 mediciones/automatizado/<ejecucion>/marcas.tsv | sort -u` devuelve solo `<ejecucion>`;
+   - `grep -c abortada mediciones/automatizado/<ejecucion>/marcas.tsv` devuelve `0` en una ejecución completa.
+
+## 7. Ejecuciones de ajuste y congelación
+Es la regla «Congelación» de `k8s/docs/runbook-linea-base-produccion.md`, aplicada a los workflows. La serie automatizada son **ocho ciclos de infraestructura** (crear y destruir) y **diez despliegues**. Como una serie larga es cara de repetir, los workflows se ponen a punto con ejecuciones de ajuste antes de congelar.
+
+### Qué participa en el ciclo medido
+- los workflows `infraestructura.yml` y `despliegues.yml`;
+- los scripts que ejecutan: `scripts/comprobar-congelacion.sh`, `scripts/comprobar-entornos.sh` y `scripts/inventario-recursos.sh`;
+- los artefactos que despliegan: `terraform/entorno/`, `k8s/`, `docker/` y `db/`.
+
+No participan la documentación, los demás workflows (incluido el de recuperación) ni la capa base, que no cambia en las sesiones.
+
+`backend/` y `frontend/` tampoco, a diferencia del runbook de la línea base, que los congela. La diferencia es deliberada: aquí sus commits son el objeto de la medición (lo que se despliega), no el instrumento que mide.
+
+### Ejecuciones de ajuste
+Son las anteriores a la congelación. No cuentan para los indicadores, terminen bien o mal, y su artefacto se descarta: no se guarda en `mediciones/`. Si una ejecución de ajuste obliga a cambiar algo de lo que participa en el ciclo, se anota como incidencia, con su causa y su corrección.
+
+### Congelación
+Antes de la primera ejecución de la serie:
+1. Todo lo que participa en el ciclo medido está confirmado en `master` y en la rama `dev`, sin cambios locales: `git status --short` sale vacío.
+2. Se marca el commit con una etiqueta anotada `ciclo-automatizado-<n>`, numerada desde `1`, y se publica. La primera serie usa `ciclo-automatizado-1`:
+   ```bash
+   git tag -a ciclo-automatizado-1 -m "Ciclo automatizado, serie 1: workflows y artefactos con los que se midió" <commit>
+   git push origin ciclo-automatizado-1
+   ```
+3. Verificación: `git ls-remote --tags origin ciclo-automatizado-1` devuelve la etiqueta.
+
+La serie se cita por su etiqueta. Mientras dura, lo que participa en el ciclo medido es idéntico a lo de la etiqueta, aunque los despliegues salgan de commits posteriores con cambios en `backend/` y `frontend/`.
+
+Lo comprueban los propios workflows, como primer paso, con `scripts/comprobar-congelacion.sh`. Esa comprobación es el paso «Congelación del instrumento» de crear, destruir y del job Contexto de los despliegues:
+- **Sin ninguna etiqueta `ciclo-automatizado-<n>`:** escribe que es una ejecución de ajuste y no bloquea.
+- **Con etiqueta:** compara las rutas de «Qué participa en el ciclo medido» entre la etiqueta de número más alto y el commit que se ejecuta.
+  - Si son idénticas, el workflow sigue.
+  - Si difieren, el workflow falla antes de escribir ninguna marca y lista los archivos cambiados. Esa ejecución no es de la serie y no deja artefacto de mediciones.
+  - Para seguir con un cambio legítimo hay que crear antes la etiqueta siguiente.
+- **Registro:** el resultado queda en el registro y en el resumen de la ejecución, con la etiqueta y el commit comparados.
+
+Para comprobarlo antes de lanzar una ejecución: `bash scripts/comprobar-congelacion.sh <commit>` desde la raíz del repositorio, con las etiquetas descargadas (`git fetch --tags`).
+
+### Después de la congelación
+- **Toda ejecución cuenta, también las que fallan.** Una ejecución con la marca `abortada <paso>` se recoge con el apartado 6 y entra en los indicadores como fallida. No se descarta ni se sustituye por una repetición.
+- **Commits de la serie de despliegues.** Los commits de `backend/` y `frontend/` que entran por la rama `dev` son los diez despliegues de la serie, no cambios del procedimiento.
+- **Cambios en el procedimiento.** Si hay que cambiar algo de lo que participa en el ciclo medido, la serie vuelve a empezar desde la primera ejecución, con una congelación nueva:
+  - se crea la etiqueta siguiente (`ciclo-automatizado-2`, `ciclo-automatizado-3`…) sobre el commit con el cambio;
+  - la anterior se queda donde está, y junto a ella se anota el motivo del descarte;
+  - ninguna etiqueta se mueve ni se reescribe: nunca `git tag -f` ni `git push -f`.
+
+  Un cambio en la documentación o en un workflow que no participa no invalida la serie.

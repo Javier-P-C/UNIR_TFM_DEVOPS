@@ -1,0 +1,644 @@
+name: Despliegues
+
+# Lleva cada commit de la rama dev al entorno dev, y cada commit de master al entorno prod.
+# Etapas: comprobaciones, construcción, publicación, despliegue y verificación.
+#
+#   - dev: construye las imágenes una sola vez, con la etiqueta del commit corto (7 caracteres),
+#     las publica en el ACR y las despliega en el entorno dev.
+#   - master: no construye. Promociona la etiqueta de la última ejecución correcta de la rama dev
+#     cuyo contenido desplegable es idéntico al del commit de master, y comprueba que la etiqueta
+#     apunta en el ACR a los mismos digests que se validaron en dev.
+#
+# El despliegue vuelve a aplicar la configuración de aplicación del entorno con la etiqueta nueva
+# en TF_VAR_tag_imagenes, sin tocar el clúster por fuera de Terraform. Requiere el entorno creado.
+#
+# Si una etapa falla, las siguientes no se ejecutan, y una ejecución de la rama dev que no termina
+# bien no se puede promocionar a producción.
+#
+# Cada ejecución sube el artefacto mediciones-<ejecucion>, con la carpeta <ejecucion>/: marcas.tsv
+# (con las marcas commit y verificacion fin) y la salida del apply.
+#
+# Requisitos y uso: terraform/docs/runbook-workflows.md.
+
+on:
+  push:
+    branches:
+      - dev
+      - master
+    paths:
+      - backend/**
+      - frontend/**
+      - docker/**
+      - k8s/**
+      - db/**
+      - terraform/entorno/azure/aplicacion/**
+      - .github/workflows/despliegues.yml
+
+permissions:
+  contents: read
+  id-token: write   # token OIDC para Azure y AWS
+  actions: read     # la promoción consulta las ejecuciones y artefactos de la rama dev
+
+env:
+  TF_VERSION: 1.17.1
+  TF_INPUT: "0"
+
+defaults:
+  run:
+    shell: bash   # bash -eo pipefail
+
+jobs:
+  # ---------- Entorno, identificador de la ejecución y marcas del commit ----------
+  contexto:
+    name: Contexto
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      entorno: ${{ steps.contexto.outputs.entorno }}
+      ejecucion: ${{ steps.contexto.outputs.ejecucion }}
+    steps:
+      # Congelación: antes de registrar nada (apartado 7 de terraform/docs/runbook-workflows.md).
+      # Si falla, ningún job de la ejecución se lanza.
+      - name: Obtener el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # historia y etiquetas ciclo-automatizado-<n>
+          persist-credentials: false
+
+      - name: Congelación del instrumento
+        run: bash scripts/comprobar-congelacion.sh "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Registro
+        run: |
+          mkdir -p "$RUNNER_TEMP/parte"
+          # Misma línea que la función marca del paso 0.1 de terraform/docs/runbook-capa-entorno.md.
+          # Con MARCA_HORA, la marca lleva esa hora en lugar de la actual.
+          cat > "$RUNNER_TEMP/funciones.sh" <<'EOF'
+          marca() { printf '%s\t%s\t%s\t%s\n' "${MARCA_HORA:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" "$EJECUCION" "$ENTORNO" "$*" | tee -a "$MARCAS"; }
+          fallos=0
+          comprobar() { local d=$1; shift; if "$@"; then echo "OK    $d"; else echo "FALLO $d"; fallos=$((fallos + 1)); fi; }
+          EOF
+          { echo "BASH_ENV=$RUNNER_TEMP/funciones.sh"; echo "MARCAS=$RUNNER_TEMP/parte/marcas-$GITHUB_JOB.tsv"; } >> "$GITHUB_ENV"
+
+      - name: Entorno y ejecución
+        id: contexto
+        env:
+          RAMA: ${{ github.ref_name }}
+          HORA_COMMIT: ${{ github.event.head_commit.timestamp }}
+          HORA_PUSH: ${{ github.event.repository.pushed_at }}
+        run: |
+          case "$RAMA" in
+            dev)        entorno=dev ;;
+            master)     entorno=prod ;;
+            *) echo "::error::Rama sin entorno: $RAMA"; exit 1 ;;
+          esac
+          ejecucion="$(date -u +%d-%m-%Y)-$entorno-${GITHUB_SHA::7}"
+          { echo "entorno=$entorno"; echo "ejecucion=$ejecucion"; } >> "$GITHUB_OUTPUT"
+          export ENTORNO=$entorno EJECUCION=$ejecucion
+          # Hora del commit (committer) y del push, en UTC
+          if [ -n "$HORA_COMMIT" ]; then
+            MARCA_HORA=$(date -u -d "$HORA_COMMIT" +%Y-%m-%dT%H:%M:%SZ) marca "commit"
+          else
+            echo "::warning::El evento no trae la hora del commit: no hay marca commit"
+          fi
+          if [ -n "$HORA_PUSH" ]; then
+            MARCA_HORA=$(date -u -d "@$HORA_PUSH" +%Y-%m-%dT%H:%M:%SZ) marca "push"
+          fi
+          echo "Entorno $entorno, ejecución $ejecucion"
+
+      - name: Subir las marcas del job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: parte-${{ github.job }}
+          path: ${{ runner.temp }}/parte/
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: ignore
+
+  # ---------- Comprobaciones: sistema de Django, migraciones, lint y build, overlay ----------
+  comprobaciones:
+    name: Comprobaciones
+    needs: contexto
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      ENTORNO: ${{ needs.contexto.outputs.entorno }}
+      EJECUCION: ${{ needs.contexto.outputs.ejecucion }}
+    steps:
+      - name: Registro
+        run: |
+          mkdir -p "$RUNNER_TEMP/parte"
+          cat > "$RUNNER_TEMP/funciones.sh" <<'EOF'
+          marca() { printf '%s\t%s\t%s\t%s\n' "${MARCA_HORA:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" "$EJECUCION" "$ENTORNO" "$*" | tee -a "$MARCAS"; }
+          EOF
+          { echo "BASH_ENV=$RUNNER_TEMP/funciones.sh"; echo "MARCAS=$RUNNER_TEMP/parte/marcas-$GITHUB_JOB.tsv"; } >> "$GITHUB_ENV"
+          source "$RUNNER_TEMP/funciones.sh"
+          MARCAS="$RUNNER_TEMP/parte/marcas-$GITHUB_JOB.tsv" marca "comprobaciones inicio"
+
+      - name: Obtener el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: 3.13.12   # la de la imagen del backend
+
+      - name: Backend
+        working-directory: backend/gymscreen
+        run: |
+          pip install --disable-pip-version-check -r ../requirements.txt
+          # Configuración ficticia, sin secretos, como la etapa static de docker/backend/Dockerfile
+          printf '%s\n' \
+            'DJANGO_SECRET_KEY=comprobaciones' 'DB_PASSWORD=unused' 'ALLOWED_HOSTS=localhost' \
+            'DB_NAME=unused' 'DB_HOST=unused' 'DB_PORT=5432' 'DB_USER=unused' \
+            'CORS_ALLOWED_ORIGINS=http://localhost' > ../env.local
+          # Comprobaciones del sistema de Django y migraciones al día con los modelos. Sin base de
+          # datos, makemigrations solo avisa de que no puede comprobar el historial.
+          ENV=local python manage.py check
+          ENV=local python manage.py makemigrations --check --dry-run
+
+      - name: Instalar Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/gymscreen/.nvmrc   # la de la imagen del frontend
+
+      - name: Frontend
+        working-directory: frontend/gymscreen
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint    # oxlint
+          npm run build   # tsc -b y vite build
+
+      - name: Manifiestos
+        run: |
+          # El overlay se renderiza como lo hace la configuración de aplicación (kubectl kustomize)
+          kubectl kustomize k8s/overlays/entorno > /dev/null
+          marca "comprobaciones fin"
+
+      - name: Marca de etapa abortada
+        if: failure()
+        run: |
+          [ -f "$MARCAS" ] || exit 0
+          ultima=$(tail -n 1 "$MARCAS" | cut -f4)
+          case "$ultima" in *" inicio") marca "abortada ${ultima% inicio}" ;; esac
+
+      - name: Subir las marcas del job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: parte-${{ github.job }}
+          path: ${{ runner.temp }}/parte/
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: ignore
+
+  # ---------- Construcción y publicación (solo la rama dev) ----------
+  construccion:
+    name: Construcción y publicación
+    needs: [contexto, comprobaciones]
+    if: needs.contexto.outputs.entorno == 'dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: dev   # credencial OIDC para el ACR
+    env:
+      ENTORNO: ${{ needs.contexto.outputs.entorno }}
+      EJECUCION: ${{ needs.contexto.outputs.ejecucion }}
+      ACR_SERVIDOR: ${{ vars.ACR_SERVIDOR }}
+    outputs:
+      tag: ${{ steps.imagenes.outputs.tag }}
+      digest_backend: ${{ steps.imagenes.outputs.digest_backend }}
+      digest_frontend: ${{ steps.imagenes.outputs.digest_frontend }}
+    steps:
+      - name: Registro
+        run: |
+          mkdir -p "$RUNNER_TEMP/parte"
+          cat > "$RUNNER_TEMP/funciones.sh" <<'EOF'
+          marca() { printf '%s\t%s\t%s\t%s\n' "${MARCA_HORA:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" "$EJECUCION" "$ENTORNO" "$*" | tee -a "$MARCAS"; }
+          EOF
+          {
+            echo "BASH_ENV=$RUNNER_TEMP/funciones.sh"
+            echo "MARCAS=$RUNNER_TEMP/parte/marcas-$GITHUB_JOB.tsv"
+            echo "TAG=${GITHUB_SHA::7}"
+            echo "ACR_NOMBRE=${ACR_SERVIDOR%%.*}"
+          } >> "$GITHUB_ENV"
+
+      - name: Obtener el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Iniciar sesión en Azure (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Construcción
+        id: construccion
+        run: |
+          # Una etiqueta del ACR no se sobrescribe nunca: solo se construye la imagen que falta
+          faltan=()
+          for repositorio in gymscreen-backend gymscreen-frontend; do
+            if az acr repository show -n "$ACR_NOMBRE" --image "$repositorio:$TAG" -o none 2>/dev/null; then
+              echo "$repositorio:$TAG ya está en el ACR: no se construye de nuevo"
+            else
+              faltan+=("$repositorio")
+            fi
+          done
+          echo "faltan=${faltan[*]}" >> "$GITHUB_OUTPUT"
+          [ "${#faltan[@]}" -gt 0 ] || exit 0
+          marca "construccion inicio"
+          for repositorio in "${faltan[@]}"; do
+            # Mismo comando que el requisito P3 del runbook de la línea base (imágenes linux/amd64)
+            docker build -f "docker/${repositorio#gymscreen-}/Dockerfile" -t "$ACR_SERVIDOR/$repositorio:$TAG" .
+          done
+          marca "construccion fin"
+
+      - name: Publicación
+        if: steps.construccion.outputs.faltan != ''
+        env:
+          FALTAN: ${{ steps.construccion.outputs.faltan }}
+        run: |
+          marca "publicacion inicio"
+          az acr login -n "$ACR_NOMBRE"
+          for repositorio in $FALTAN; do
+            docker push "$ACR_SERVIDOR/$repositorio:$TAG"
+          done
+          marca "publicacion fin"
+
+      - name: Imágenes publicadas
+        id: imagenes
+        run: |
+          # Digest de cada etiqueta: la promoción a producción comprueba que no ha cambiado
+          printf 'repositorio\tetiqueta\tdigest\n' > "$RUNNER_TEMP/imagenes.tsv"
+          for repositorio in gymscreen-backend gymscreen-frontend; do
+            digest=$(az acr repository show -n "$ACR_NOMBRE" --image "$repositorio:$TAG" --query digest -o tsv)
+            printf '%s\t%s\t%s\n' "$repositorio" "$TAG" "$digest" >> "$RUNNER_TEMP/imagenes.tsv"
+            echo "digest_${repositorio#gymscreen-}=$digest" >> "$GITHUB_OUTPUT"
+          done
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/imagenes.tsv"
+
+      - name: Subir las imágenes publicadas
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: imagenes-${{ steps.imagenes.outputs.tag }}
+          path: ${{ runner.temp }}/imagenes.tsv
+          overwrite: true
+
+      - name: Marca de etapa abortada
+        if: failure()
+        run: |
+          [ -f "$MARCAS" ] || exit 0
+          ultima=$(tail -n 1 "$MARCAS" | cut -f4)
+          case "$ultima" in *" inicio") marca "abortada ${ultima% inicio}" ;; esac
+
+      - name: Subir las marcas del job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: parte-${{ github.job }}
+          path: ${{ runner.temp }}/parte/
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: ignore
+
+  # ---------- Promoción (solo master): la etiqueta validada en la rama dev ----------
+  promocion:
+    name: Promoción
+    needs: [contexto, comprobaciones]
+    if: needs.contexto.outputs.entorno == 'prod'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      ENTORNO: ${{ needs.contexto.outputs.entorno }}
+      EJECUCION: ${{ needs.contexto.outputs.ejecucion }}
+    outputs:
+      tag: ${{ steps.validado.outputs.tag }}
+      digest_backend: ${{ steps.validado.outputs.digest_backend }}
+      digest_frontend: ${{ steps.validado.outputs.digest_frontend }}
+    steps:
+      - name: Registro
+        run: |
+          mkdir -p "$RUNNER_TEMP/parte"
+          cat > "$RUNNER_TEMP/funciones.sh" <<'EOF'
+          marca() { printf '%s\t%s\t%s\t%s\n' "${MARCA_HORA:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" "$EJECUCION" "$ENTORNO" "$*" | tee -a "$MARCAS"; }
+          EOF
+          { echo "BASH_ENV=$RUNNER_TEMP/funciones.sh"; echo "MARCAS=$RUNNER_TEMP/parte/marcas-$GITHUB_JOB.tsv"; } >> "$GITHUB_ENV"
+
+      - name: Obtener el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # historia de todas las ramas, también dev
+          persist-credentials: false
+
+      - name: Commit validado en la rama dev
+        id: validado
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          marca "promocion inicio"
+          # Contenido desplegable: lo que entra en las imágenes y lo que lee la configuración de aplicación
+          desplegable=(backend frontend docker k8s db terraform/entorno/azure/aplicacion)
+
+          # Ejecuciones correctas de este workflow en la rama dev, de la más reciente a la más antigua.
+          # Una ejecución correcta construyó, publicó, desplegó y verificó su commit en dev.
+          elegido=""
+          while read -r ejecucion_dev sha; do
+            git cat-file -e "$sha^{commit}" 2>/dev/null || continue
+            if git diff --quiet "$sha" "$GITHUB_SHA" -- "${desplegable[@]}"; then
+              elegido="$ejecucion_dev $sha"
+              break
+            fi
+          done < <(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/despliegues.yml/runs?branch=dev&event=push&status=success&per_page=100" \
+                     --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')
+          if [ -z "$elegido" ]; then
+            echo "::error::Ninguna ejecución correcta de la rama dev tiene el mismo contenido desplegable que ${GITHUB_SHA::7} (${desplegable[*]}). Producción solo recibe lo validado en dev: llevar el cambio a la rama dev primero."
+            exit 1
+          fi
+          read -r ejecucion_dev sha <<<"$elegido"
+          tag=${sha::7}
+          echo "Se promociona $tag, validada en https://github.com/$GITHUB_REPOSITORY/actions/runs/$ejecucion_dev"
+
+          # Digests que publicó y validó esa ejecución
+          gh run download "$ejecucion_dev" -R "$GITHUB_REPOSITORY" -n "imagenes-$tag" -D "$RUNNER_TEMP/imagenes"
+          cat "$RUNNER_TEMP/imagenes/imagenes.tsv"
+          {
+            echo "tag=$tag"
+            for repositorio in gymscreen-backend gymscreen-frontend; do
+              echo "digest_${repositorio#gymscreen-}=$(awk -F'\t' -v r="$repositorio" -v t="$tag" '$1 == r && $2 == t { print $3 }' "$RUNNER_TEMP/imagenes/imagenes.tsv")"
+            done
+          } >> "$GITHUB_OUTPUT"
+          marca "promocion fin"
+
+      - name: Marca de etapa abortada
+        if: failure()
+        run: |
+          [ -f "$MARCAS" ] || exit 0
+          ultima=$(tail -n 1 "$MARCAS" | cut -f4)
+          case "$ultima" in *" inicio") marca "abortada ${ultima% inicio}" ;; esac
+
+      - name: Subir las marcas del job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: parte-${{ github.job }}
+          path: ${{ runner.temp }}/parte/
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: ignore
+
+  # ---------- Despliegue y verificación ----------
+  despliegue:
+    name: Despliegue (${{ needs.contexto.outputs.entorno }})
+    needs: [contexto, comprobaciones, construccion, promocion]
+    # Solo una de construccion y promocion se ejecuta; la otra queda omitida
+    if: >-
+      !cancelled()
+      && needs.comprobaciones.result == 'success'
+      && (needs.construccion.result == 'success' || needs.promocion.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: ${{ needs.contexto.outputs.entorno }}
+    # El mismo grupo que crear y destruir en infraestructura.yml: una operación a la vez por entorno
+    concurrency:
+      group: entorno-${{ needs.contexto.outputs.entorno }}
+      cancel-in-progress: false
+    env:
+      ENTORNO: ${{ needs.contexto.outputs.entorno }}
+      EJECUCION: ${{ needs.contexto.outputs.ejecucion }}
+      TAG: ${{ needs.construccion.outputs.tag || needs.promocion.outputs.tag }}
+      DIGEST_BACKEND: ${{ needs.construccion.outputs.digest_backend || needs.promocion.outputs.digest_backend }}
+      DIGEST_FRONTEND: ${{ needs.construccion.outputs.digest_frontend || needs.promocion.outputs.digest_frontend }}
+      ACR_SERVIDOR: ${{ vars.ACR_SERVIDOR }}
+      INFRA: terraform/entorno/azure/infraestructura/${{ needs.contexto.outputs.entorno }}
+      APLICACION: terraform/entorno/azure/aplicacion/${{ needs.contexto.outputs.entorno }}
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_suscripcion_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      - name: Registro
+        run: |
+          mkdir -p "$RUNNER_TEMP/parte"
+          cat > "$RUNNER_TEMP/funciones.sh" <<'EOF'
+          marca() { printf '%s\t%s\t%s\t%s\n' "${MARCA_HORA:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" "$EJECUCION" "$ENTORNO" "$*" | tee -a "$MARCAS"; }
+          fallos=0
+          comprobar() { local d=$1; shift; if "$@"; then echo "OK    $d"; else echo "FALLO $d"; fallos=$((fallos + 1)); fi; }
+          # Un despliegue no destruye nada: solo crea o cambia, y recrea el Job de migraciones,
+          # cuya plantilla no admite cambios (force_new en el módulo de aplicación)
+          sin_destrucciones() {
+            local plan; plan=$(terraform show -json plan.tfplan)
+            jq -r '.resource_changes[]? | select(.change.actions != ["no-op"] and .change.actions != ["read"])
+                   | "  \(.change.actions | join(",")) \(.address)"' <<<"$plan"
+            jq -e '[.resource_changes[]? | select((.change.actions | index("delete"))
+                     and (.address | startswith("module.aplicacion.kubectl_manifest.job[") | not))] | length == 0' <<<"$plan" >/dev/null
+          }
+          EOF
+          {
+            echo "BASH_ENV=$RUNNER_TEMP/funciones.sh"
+            echo "MARCAS=$RUNNER_TEMP/parte/marcas-$GITHUB_JOB.tsv"
+            echo "RAIZ=$GITHUB_WORKSPACE"
+            echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig"
+          } >> "$GITHUB_ENV"
+          source "$RUNNER_TEMP/funciones.sh"
+          MARCAS="$RUNNER_TEMP/parte/marcas-$GITHUB_JOB.tsv" marca "requisitos inicio"
+
+      - name: Obtener el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Iniciar sesión en Azure (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Iniciar sesión en AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: tfm-unir-despliegue-${{ github.run_id }}
+
+      - name: Herramientas
+        run: |
+          for h in az aws kubectl jq curl; do
+            command -v "$h" >/dev/null || { echo "::error::Falta la herramienta: $h"; exit 1; }
+          done
+          terraform version
+          # Tokens de az para los servicios que consultan los pasos siguientes (ver infraestructura.yml)
+          for recurso in https://management.azure.com/ https://storage.azure.com/ https://azconfig.io; do
+            az account get-access-token --resource "$recurso" -o none
+          done
+
+      - name: Preparar el despliegue
+        run: |
+          if [ -z "$TAG" ] || [ -z "$DIGEST_BACKEND" ] || [ -z "$DIGEST_FRONTEND" ]; then
+            echo "::error::Falta la etiqueta o algún digest de la etapa anterior"
+            exit 1
+          fi
+          cuenta=$(sed -n 's/^storage_account_name *= *"\([^"]*\)".*/\1/p' "$APLICACION/backend.hcl")
+          export TF_VAR_cuenta_estado=$cuenta
+          {
+            echo "TF_VAR_cuenta_estado=$cuenta"
+            echo "TF_VAR_bucket_estado_aws=$(sed -n 's/^bucket *= *"\([^"]*\)".*/\1/p' terraform/base/aws/backend.hcl)"
+            echo "TF_VAR_tag_imagenes=$TAG"
+          } >> "$GITHUB_ENV"
+
+          # Infraestructura del entorno: tiene que estar creada (workflow Infraestructura, crear)
+          cd "$RAIZ/$INFRA"
+          terraform init -reconfigure -backend-config=backend.hcl -no-color
+          if [ -z "$(terraform state list)" ]; then
+            echo "::error::La infraestructura de $ENTORNO no está creada: crear el entorno con el workflow Infraestructura."
+            exit 1
+          fi
+          az aks get-credentials -g "$(terraform output -raw grupo_recursos)" -n "$(terraform output -raw cluster_nombre)" \
+            --file "$KUBECONFIG" --overwrite-existing --only-show-errors
+
+          # Aplicación: el resto de valores de sesión, los mismos con que se aplicó
+          cd "$RAIZ/$APLICACION"
+          terraform init -reconfigure -backend-config=backend.hcl -no-color
+          git diff --exit-code .terraform.lock.hcl
+          if ! valores=$(terraform output -json valores_sesion 2>/dev/null); then
+            echo "::error::La aplicación de $ENTORNO no está aplicada, o se aplicó con una versión del código sin la salida valores_sesion: crear el entorno con el workflow Infraestructura."
+            exit 1
+          fi
+          echo "Etiqueta desplegada ahora: $(jq -r .tag_imagenes <<<"$valores"). Etiqueta nueva: $TAG"
+          {
+            echo "TF_VAR_emisor_certificado=$(jq -r .emisor_certificado <<<"$valores")"
+            if [ -n "$(jq -r '.respaldo_version // empty' <<<"$valores")" ]; then
+              echo "TF_VAR_respaldo_version=$(jq -r .respaldo_version <<<"$valores")"
+              echo "TF_VAR_conteos_version=$(jq -r .conteos_version <<<"$valores")"
+            fi
+          } >> "$GITHUB_ENV"
+
+          # La etiqueta apunta en el ACR a las mismas imágenes que se construyeron y validaron
+          acr_nombre=${ACR_SERVIDOR%%.*}
+          comprobar "gymscreen-backend:$TAG es $DIGEST_BACKEND" [ "$(az acr repository show -n "$acr_nombre" \
+            --image "gymscreen-backend:$TAG" --query digest -o tsv)" = "$DIGEST_BACKEND" ]
+          comprobar "gymscreen-frontend:$TAG es $DIGEST_FRONTEND" [ "$(az acr repository show -n "$acr_nombre" \
+            --image "gymscreen-frontend:$TAG" --query digest -o tsv)" = "$DIGEST_FRONTEND" ]
+          [ "$fallos" -eq 0 ]
+          marca "requisitos fin"
+
+      - name: Despliegue
+        working-directory: ${{ env.APLICACION }}
+        run: |
+          marca "despliegue inicio"
+          terraform plan -no-color -out=plan.tfplan
+          echo "Cambios del plan:"
+          if ! sin_destrucciones; then
+            echo "::error::El plan destruye recursos además del Job de migraciones. Un despliegue no destruye nada: revisar el cambio."
+            exit 1
+          fi
+          terraform apply -no-color plan.tfplan 2>&1 | tee -a "$RUNNER_TEMP/parte/$ENTORNO-aplicacion-apply.log"
+          marca "despliegue fin"
+
+      - name: Verificación
+        working-directory: ${{ env.APLICACION }}
+        run: |
+          marca "verificacion inicio"
+          # El estado refleja lo desplegado
+          comprobar "valores_sesion.tag_imagenes = $TAG" [ "$(terraform output -json valores_sesion | jq -r .tag_imagenes)" = "$TAG" ]
+
+          # Deployments actualizados y disponibles
+          for deployment in $(kubectl get deployments -n gymscreen -o name); do
+            comprobar "$deployment disponible" kubectl rollout status "$deployment" -n gymscreen --timeout=300s
+          done
+
+          # Los manifiestos usan la etiqueta, y los pods en marcha ejecutan exactamente esos digests
+          imagenes=$(kubectl get deployments,jobs -n gymscreen \
+            -o jsonpath='{range .items[*]}{range .spec.template.spec.containers[*]}{.image}{"\n"}{end}{end}')
+          echo "$imagenes"
+          comprobar "todas las imágenes con la etiqueta $TAG" [ -n "$imagenes" -a -z "$(grep -v ":$TAG\$" <<<"$imagenes")" ]
+          digests=$(kubectl get pods -n gymscreen -o json | jq -r '.items[]
+            | select(.status.phase == "Running" and .metadata.deletionTimestamp == null)
+            | .status.containerStatuses[].imageID | sub("^.*@"; "")' | sort -u)
+          echo "$digests"
+          comprobar "pods con los digests validados" [ -n "$digests" -a -z "$(grep -vxF -e "$DIGEST_BACKEND" -e "$DIGEST_FRONTEND" <<<"$digests")" ]
+
+          # Respuesta pública, y plan sin cambios (repite el GET del criterio de respuesta)
+          url=$(terraform output -raw url)
+          # Como el criterio del módulo de publicación: el certificado solo se verifica con letsencrypt-prod
+          opciones_curl=(-sSf -o /dev/null --retry 5 --retry-all-errors --retry-delay 10)
+          if [ "$TF_VAR_emisor_certificado" != letsencrypt-prod ]; then opciones_curl+=(--insecure); fi
+          comprobar "GET ${url}api/v1/muscle-groups/ responde 200" curl "${opciones_curl[@]}" "${url%/}/api/v1/muscle-groups/"
+          comprobar "plan sin cambios" terraform plan -detailed-exitcode -no-color
+          [ "$fallos" -eq 0 ]
+          marca "verificacion fin"
+
+      - name: Marca de etapa abortada
+        if: failure()
+        run: |
+          [ -f "$MARCAS" ] || exit 0
+          ultima=$(tail -n 1 "$MARCAS" | cut -f4)
+          case "$ultima" in *" inicio") marca "abortada ${ultima% inicio}" ;; esac
+
+      - name: Subir las marcas del job
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: parte-${{ github.job }}
+          path: ${{ runner.temp }}/parte/
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: ignore
+
+  # ---------- Registro de la ejecución ----------
+  registro:
+    name: Registro
+    needs: [contexto, comprobaciones, construccion, promocion, despliegue]
+    if: always() && needs.contexto.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      ENTORNO: ${{ needs.contexto.outputs.entorno }}
+      EJECUCION: ${{ needs.contexto.outputs.ejecucion }}
+    steps:
+      - name: Descargar las marcas de los jobs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: parte-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/partes
+
+      - name: Componer el registro
+        run: |
+          trabajo="$RUNNER_TEMP/mediciones/$EJECUCION"
+          mkdir -p "$trabajo"
+          # Una sola marcas.tsv, en orden de hora (la del commit es anterior a la ejecución)
+          cat "$RUNNER_TEMP"/partes/marcas-*.tsv | sort -s -k1,1 > "$trabajo/marcas.tsv"
+          if [ -f "$RUNNER_TEMP/partes/$ENTORNO-aplicacion-apply.log" ]; then
+            cp "$RUNNER_TEMP/partes/$ENTORNO-aplicacion-apply.log" "$trabajo/"
+          fi
+          ls -l "$trabajo"
+          {
+            echo "### Despliegue en $ENTORNO ($EJECUCION)"
+            echo "- Commit: ${GITHUB_SHA::7}"
+            echo "- Artefacto: mediciones-$EJECUCION"
+            echo
+            echo '```'
+            cat "$trabajo/marcas.tsv"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Subir el registro de la ejecución
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mediciones-${{ needs.contexto.outputs.ejecucion }}
+          path: ${{ runner.temp }}/mediciones/
+          overwrite: true

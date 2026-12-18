@@ -1,0 +1,936 @@
+name: Infraestructura
+
+# Capa de entorno de Azure (terraform/entorno/azure/), con sus dos configuraciones.
+#
+# En pull request, sobre los directorios de Terraform que toca el cambio. Nada de esto modifica
+# recursos ni estados:
+#   - formato (terraform fmt -check) y validación (terraform validate), sin credenciales;
+#   - plan de cada directorio de entorno afectado, sin bloquear el estado (-lock=false).
+#   La paridad entre entornos la comprueba comprobar-entornos.yml en el mismo pull request.
+#
+# A demanda (workflow_dispatch), con el entorno como entrada:
+#   - crear: infraestructura y después aplicación, pasos 0 a 9 de terraform/docs/runbook-capa-entorno.md;
+#   - destruir: aplicación y después infraestructura, pasos 10 y 11. Termina cuando
+#     scripts/inventario-recursos.sh confirma que no queda ningún recurso del entorno.
+# Cada ejecución a demanda sube el artefacto mediciones-<ejecucion>, con la carpeta <ejecucion>/ de
+# la sección «Hoja de registro» del runbook: marcas.tsv, la salida de cada apply y destroy, y los
+# inventarios.
+#
+# Requisitos, entradas y recogida de los artefactos: terraform/docs/runbook-workflows.md.
+
+on:
+  pull_request:
+    paths:
+      - terraform/**
+      - k8s/**
+      - db/**
+      - .github/workflows/infraestructura.yml
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: Crear o destruir el entorno
+        type: choice
+        options:
+          - crear
+          - destruir
+      entorno:
+        description: Entorno (directorio de la capa de entorno y entorno de GitHub)
+        type: choice
+        options:
+          - dev
+          - prod
+      ejecucion:
+        description: Identificador de la ejecución, DD-MM-AAAA-x. Al destruir, el mismo que al crear
+        type: string
+        required: true
+      tag_imagenes:
+        description: "Crear: etiqueta de las imágenes en el ACR (commit corto)"
+        type: string
+        required: false
+      emisor_certificado:
+        description: "Crear: emisor del certificado"
+        type: choice
+        options:
+          - letsencrypt-prod
+          - letsencrypt-staging
+        default: letsencrypt-prod
+      sin_refresco:
+        description: "Destruir: destruir la aplicación sin refrescar (aplicación caída, paso 10.2 del runbook)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write   # token OIDC para Azure y AWS
+  actions: read     # la destrucción recupera el artefacto de la creación
+
+env:
+  TF_VERSION: 1.17.1   # la misma versión que las ejecuciones desde la terminal
+  TF_INPUT: "0"
+
+defaults:
+  run:
+    shell: bash   # bash -eo pipefail: terraform ... | tee devuelve el código de terraform
+
+jobs:
+  # ======================================================================
+  # Pull request
+  # ======================================================================
+  cambios:
+    name: Directorios afectados
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      raices: ${{ steps.calcular.outputs.raices }}
+      planes: ${{ steps.calcular.outputs.planes }}
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Calcular los directorios
+        id: calcular
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Un directorio raíz de Terraform está afectado si cambia:
+          #   - un archivo suyo;
+          #   - un módulo de su configuración: todos los entornos de esa configuración;
+          #   - k8s/ o db/, que lee la configuración de aplicación: todos sus entornos;
+          #   - este workflow: todos los directorios de entorno.
+          entornos_de() {
+            find "terraform/entorno/azure/$1" -mindepth 1 -maxdepth 1 -type d ! -name modulos ! -name '.*' 2>/dev/null | sort
+          }
+          afectados() {
+            git diff --name-only "$BASE_SHA" HEAD | while IFS= read -r f; do
+              case "$f" in
+                terraform/entorno/azure/*/modulos/*) entornos_de "$(cut -d/ -f4 <<<"$f")" ;;
+                terraform/entorno/azure/*/*/*)       cut -d/ -f1-5 <<<"$f" ;;
+                terraform/base/*/*)                  cut -d/ -f1-3 <<<"$f" ;;
+                k8s/*|db/*)                          entornos_de aplicacion ;;
+                .github/workflows/infraestructura.yml)
+                  entornos_de infraestructura
+                  entornos_de aplicacion ;;
+              esac
+            done
+          }
+          # Solo directorios que existen en el pull request y contienen código de Terraform
+          raices=$(afectados | sort -u | while IFS= read -r d; do
+            if [ -d "$d" ] && [ -n "$(find "$d" -maxdepth 1 -name '*.tf' -print -quit)" ]; then echo "$d"; fi
+          done)
+
+          echo "Directorios afectados:"
+          printf '  %s\n' ${raices:-ninguno}
+
+          raices_json=$(printf '%s\n' "$raices" | jq -R -s -c 'split("\n") | map(select(length > 0))')
+          planes_json=$(jq -c 'map(select(startswith("terraform/entorno/"))
+                                | . as $d | split("/")
+                                | {directorio: $d, configuracion: .[3], entorno: .[4]})' <<<"$raices_json")
+          echo "raices=$raices_json" >> "$GITHUB_OUTPUT"
+          echo "planes=$planes_json" >> "$GITHUB_OUTPUT"
+
+  validar:
+    name: Formato y validación (${{ matrix.directorio }})
+    needs: cambios
+    if: needs.cambios.outputs.raices != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        directorio: ${{ fromJSON(needs.cambios.outputs.raices) }}
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Formato
+        env:
+          DIRECTORIO: ${{ matrix.directorio }}
+        run: |
+          # El directorio y, en la capa de entorno, los módulos de su configuración.
+          # Los terraform.tfvars de la capa base no están en el repositorio.
+          terraform fmt -check -diff -no-color "$DIRECTORIO"
+          case "$DIRECTORIO" in
+            terraform/entorno/*) terraform fmt -check -diff -no-color -recursive "$(dirname "$DIRECTORIO")/modulos" ;;
+          esac
+
+      - name: Validación
+        working-directory: ${{ matrix.directorio }}
+        run: |
+          # Sin backend: no lee ningún estado. -lockfile=readonly falla si el lock no cubre los proveedores.
+          terraform init -backend=false -lockfile=readonly -no-color
+          terraform validate -no-color
+
+  plan:
+    name: Plan (${{ matrix.configuracion }}/${{ matrix.entorno }})
+    needs: [cambios, validar]
+    if: needs.cambios.outputs.planes != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # El rol de AWS solo confía en el subject environment:<entorno>, y el plan de aplicación lee S3
+    environment: ${{ matrix.entorno }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.cambios.outputs.planes) }}
+    env:
+      ENTORNO: ${{ matrix.entorno }}
+      CONFIGURACION: ${{ matrix.configuracion }}
+      # Terraform pide sus propios tokens OIDC; az, los de azure/login
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_suscripcion_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.directorio }}
+    steps:
+      - name: Obtener el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Iniciar sesión en Azure (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Iniciar sesión en AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: tfm-unir-plan-${{ github.run_id }}
+
+      - name: Variables
+        env:
+          PR_NUMERO: ${{ github.event.pull_request.number }}
+        run: |
+          echo "TF_VAR_cuenta_estado=$(sed -n 's/^storage_account_name *= *"\([^"]*\)".*/\1/p' backend.hcl)" >> "$GITHUB_ENV"
+          if [ "$CONFIGURACION" = infraestructura ]; then
+            # Solo cambia la etiqueta ejecucion, que la infraestructura ignora después de crear
+            echo "TF_VAR_ejecucion=plan-pr-$PR_NUMERO" >> "$GITHUB_ENV"
+          fi
+
+      - name: Inicializar
+        run: |
+          terraform init -reconfigure -backend-config=backend.hcl -lockfile=readonly -no-color
+          git diff --exit-code .terraform.lock.hcl
+
+      - name: Infraestructura del entorno
+        id: infra
+        if: matrix.configuracion == 'aplicacion'
+        run: |
+          # El plan de aplicación lee las salidas de la infraestructura del mismo entorno. Con la
+          # infraestructura destruida no las hay, y el plan fallaría con Unsupported attribute.
+          # El estado contiene las credenciales del clúster: solo se consulta si tiene salidas.
+          contenedor=$(sed -n 's/^container_name *= *"\([^"]*\)".*/\1/p' backend.hcl)
+          estado=$(mktemp)
+          trap 'rm -f "$estado"' EXIT
+          if az storage blob download --auth-mode login --only-show-errors --no-progress \
+               --account-name "$TF_VAR_cuenta_estado" --container-name "$contenedor" \
+               --name "entorno-$ENTORNO-infraestructura.tfstate" --file "$estado" >/dev/null 2>&1 \
+             && jq -e '.outputs | has("cluster_host")' "$estado" >/dev/null; then
+            echo "aplicada=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "aplicada=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::La infraestructura de $ENTORNO no está aplicada: el plan de aplicación no se puede calcular. Formato y validación se comprobaron en el job anterior."
+          fi
+
+      - name: Valores de sesión de la aplicación
+        if: steps.infra.outputs.aplicada == 'true'
+        env:
+          PR_SHA: ${{ github.event.pull_request.head.sha }}
+          RESPALDO_VERSION: ${{ vars.RESPALDO_VERSION }}
+          CONTEOS_VERSION: ${{ vars.CONTEOS_VERSION }}
+        run: |
+          # Los de la última aplicación, para que el plan muestre solo el efecto del cambio. Si la
+          # aplicación no está aplicada: la etiqueta del commit del pull request, el emisor de
+          # pruebas y los VersionId del entorno de GitHub.
+          if valores=$(terraform output -json valores_sesion 2>/dev/null); then
+            tag=$(jq -r .tag_imagenes <<<"$valores")
+            emisor=$(jq -r .emisor_certificado <<<"$valores")
+            respaldo=$(jq -r '.respaldo_version // empty' <<<"$valores")
+            conteos=$(jq -r '.conteos_version // empty' <<<"$valores")
+          else
+            tag=${PR_SHA::7}
+            emisor=letsencrypt-staging
+            respaldo=$RESPALDO_VERSION
+            conteos=$CONTEOS_VERSION
+          fi
+          {
+            echo "TF_VAR_bucket_estado_aws=$(sed -n 's/^bucket *= *"\([^"]*\)".*/\1/p' ../../../../base/aws/backend.hcl)"
+            echo "TF_VAR_tag_imagenes=$tag"
+            echo "TF_VAR_emisor_certificado=$emisor"
+            if [ -n "$respaldo" ]; then echo "TF_VAR_respaldo_version=$respaldo"; fi
+            if [ -n "$conteos" ]; then echo "TF_VAR_conteos_version=$conteos"; fi
+          } >> "$GITHUB_ENV"
+          echo "Plan con tag_imagenes=$tag y emisor_certificado=$emisor"
+
+      - name: Plan
+        if: matrix.configuracion == 'infraestructura' || steps.infra.outputs.aplicada == 'true'
+        run: |
+          # -lock=false: el plan no escribe el estado, y así no espera ni bloquea a una creación o
+          # destrucción en curso del mismo entorno
+          terraform plan -lock=false -no-color | tee "$RUNNER_TEMP/plan.txt"
+
+      - name: Resumen
+        if: always()
+        env:
+          DIRECTORIO: ${{ matrix.directorio }}
+        run: |
+          {
+            echo "### Plan de $DIRECTORIO"
+            if [ -f "$RUNNER_TEMP/plan.txt" ]; then
+              echo '```'
+              grep -E '^(Plan:|No changes|Changes to Outputs)' "$RUNNER_TEMP/plan.txt" || echo "Sin resumen: ver el registro del paso Plan"
+              echo '```'
+            else
+              echo "Sin plan: ver los pasos anteriores."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ======================================================================
+  # Crear (a demanda): pasos 0 a 9 de terraform/docs/runbook-capa-entorno.md
+  # ======================================================================
+  crear:
+    name: Crear (${{ inputs.entorno }})
+    if: github.event_name == 'workflow_dispatch' && inputs.accion == 'crear'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: ${{ inputs.entorno }}
+    # Una sola operación a la vez sobre cada entorno, también con los despliegues
+    concurrency:
+      group: entorno-${{ inputs.entorno }}
+      cancel-in-progress: false
+    env:
+      ENTORNO: ${{ inputs.entorno }}
+      EJECUCION: ${{ inputs.ejecucion }}
+      TAG_IMAGENES: ${{ inputs.tag_imagenes }}
+      EMISOR: ${{ inputs.emisor_certificado }}
+      ACR_SERVIDOR: ${{ vars.ACR_SERVIDOR }}
+      RESPALDO_VERSION: ${{ vars.RESPALDO_VERSION }}
+      CONTEOS_VERSION: ${{ vars.CONTEOS_VERSION }}
+      INFRA: terraform/entorno/azure/infraestructura/${{ inputs.entorno }}
+      APLICACION: terraform/entorno/azure/aplicacion/${{ inputs.entorno }}
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+    steps:
+      # Hora de «requisitos inicio»: el tramo empieza aquí, antes del checkout. Se escribe en
+      # marcas.tsv en el paso Registro, después de comprobar la congelación.
+      - name: Hora de inicio
+        run: date -u +%Y-%m-%dT%H:%M:%SZ > "$RUNNER_TEMP/requisitos-inicio"
+
+      # ---- Congelación: antes de registrar nada (apartado 7 de terraform/docs/runbook-workflows.md) ----
+      - name: Obtener el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # historia y etiquetas ciclo-automatizado-<n>
+          persist-credentials: false
+
+      - name: Congelación del instrumento
+        run: bash scripts/comprobar-congelacion.sh "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # ---- Requisitos (fuera de la medición, como los del paso 0 del runbook) ----
+      - name: Registro de la ejecución
+        run: |
+          if ! [[ "$EJECUCION" =~ ^[0-9]{2}-[0-9]{2}-[0-9]{4}-[a-z0-9-]+$ ]]; then
+            echo "::error::ejecucion debe tener la forma DD-MM-AAAA-x, por ejemplo 18-12-2026-a: '$EJECUCION'"
+            exit 1
+          fi
+          if [ -z "$TAG_IMAGENES" ]; then
+            echo "::error::Crear necesita tag_imagenes: la etiqueta de las imágenes en el ACR"
+            exit 1
+          fi
+          trabajo="$RUNNER_TEMP/mediciones/$EJECUCION"
+          mkdir -p "$trabajo"
+          # Funciones de todos los pasos (BASH_ENV las carga en cada uno). marca escribe la misma
+          # línea que la del paso 0.1 del runbook: hora UTC, ejecución, entorno y marca. Con
+          # MARCA_HORA, la marca lleva esa hora en lugar de la actual.
+          cat > "$RUNNER_TEMP/funciones.sh" <<'EOF'
+          marca() { printf '%s\t%s\t%s\t%s\n' "${MARCA_HORA:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" "$EJECUCION" "$ENTORNO" "$*" | tee -a "$TRABAJO/marcas.tsv"; }
+          fallos=0
+          comprobar() { local d=$1; shift; if "$@"; then echo "OK    $d"; else echo "FALLO $d"; fallos=$((fallos + 1)); fi; }
+          valor_tfvars() { sed -n "s/^$1 *= *\"\([^\"]*\)\".*/\1/p" terraform.tfvars; }
+          # El plan guardado solo crea: ni cambia ni destruye nada, tampoco de la capa base
+          solo_creaciones() {
+            local plan; plan=$(terraform show -json plan.tfplan)
+            echo "Recursos que crea el plan: $(jq '[.resource_changes[]? | select(.change.actions == ["create"])] | length' <<<"$plan")"
+            jq -e '[.resource_changes[]? | select(.change.actions | (. != ["create"] and . != ["no-op"] and . != ["read"]))] | length == 0' <<<"$plan" >/dev/null
+          }
+          EOF
+          {
+            echo "TRABAJO=$trabajo"
+            echo "BASH_ENV=$RUNNER_TEMP/funciones.sh"
+            echo "RAIZ=$GITHUB_WORKSPACE"
+            echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig"
+          } >> "$GITHUB_ENV"
+          TRABAJO=$trabajo
+          source "$RUNNER_TEMP/funciones.sh"
+          MARCA_HORA=$(cat "$RUNNER_TEMP/requisitos-inicio") marca "requisitos inicio"
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Iniciar sesión en Azure (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Iniciar sesión en AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: tfm-unir-crear-${{ github.run_id }}
+          role-duration-seconds: 7200   # el máximo del rol en la capa base
+
+      - name: Herramientas
+        run: |
+          # Las del paso 0 del runbook: Terraform las usa en los comandos locales de la aplicación
+          for h in az aws kubectl jq python3; do
+            command -v "$h" >/dev/null || { echo "::error::Falta la herramienta: $h"; exit 1; }
+          done
+          terraform version
+          kubectl version --client
+          # Tokens de az para los servicios que consultan los pasos siguientes, obtenidos ahora,
+          # mientras el token OIDC de azure/login es válido. Terraform pide los suyos (ARM_USE_OIDC).
+          for recurso in https://management.azure.com/ https://storage.azure.com/ https://azconfig.io; do
+            az account get-access-token --resource "$recurso" -o none
+          done
+          marca "requisitos fin"
+
+      # ---- 0. Requisitos, registro y paridad ----
+      - name: 0. Paridad entre entornos
+        run: |
+          marca "0 inicio"
+          bash scripts/comprobar-entornos.sh
+          marca "0 fin"
+
+      # ---- Infraestructura ----
+      - name: 1. Infraestructura, variables y backend
+        working-directory: ${{ env.INFRA }}
+        run: |
+          marca "1 inicio"
+          # backend.hcl está versionado en cada directorio de entorno
+          test -f backend.hcl
+          {
+            echo "TF_VAR_suscripcion_id=$ARM_SUBSCRIPTION_ID"
+            echo "TF_VAR_cuenta_estado=$(sed -n 's/^storage_account_name *= *"\([^"]*\)".*/\1/p' backend.hcl)"
+            echo "TF_VAR_ejecucion=$EJECUCION"
+          } >> "$GITHUB_ENV"
+          # Verificación
+          comprobar "ninguna variable vacía" [ -z "$(grep -E '^[A-Za-z_]+=$' "$GITHUB_ENV")" ]
+          comprobar "entorno = \"$ENTORNO\" en terraform.tfvars" [ "$(valor_tfvars entorno)" = "$ENTORNO" ]
+          comprobar "clave entorno-$ENTORNO-infraestructura.tfstate en backend.tf" grep -q "entorno-$ENTORNO-infraestructura.tfstate" backend.tf
+          comprobar "cuenta del estado en backend.hcl" grep -q '^storage_account_name *= *"[^"]\+"' backend.hcl
+          [ "$fallos" -eq 0 ]
+          marca "1 fin"
+
+      - name: 2. Infraestructura, inicializar
+        working-directory: ${{ env.INFRA }}
+        run: |
+          marca "2 inicio"
+          terraform init -reconfigure -backend-config=backend.hcl -no-color
+          git diff --exit-code .terraform.lock.hcl
+          marca "2 fin"
+
+      - name: 3. Infraestructura, plan
+        working-directory: ${{ env.INFRA }}
+        run: |
+          marca "3 inicio"
+          terraform plan -no-color -out=plan.tfplan
+          solo_creaciones
+          marca "3 fin"
+
+      - name: 4. Infraestructura, aplicar
+        working-directory: ${{ env.INFRA }}
+        run: |
+          marca "4 inicio"
+          terraform apply -no-color plan.tfplan 2>&1 | tee -a "$TRABAJO/$ENTORNO-infraestructura-apply.log"
+          marca "4 fin"
+
+      - name: 5. Infraestructura, verificación
+        working-directory: ${{ env.INFRA }}
+        run: |
+          marca "5 inicio"
+          # 5.1 Plan limpio
+          comprobar "plan sin cambios" terraform plan -detailed-exitcode -no-color
+
+          # 5.2 Variables. Los valores esperados se leen de terraform.tfvars
+          RG=$(terraform output -raw grupo_recursos)
+          AKS=$(terraform output -raw cluster_nombre)
+          PG_HOST=$(terraform output -raw postgresql_fqdn)
+          PG=${PG_HOST%%.*}
+          APPCS_ENDPOINT=$(terraform output -raw app_configuration_endpoint)
+          IDENTIDAD=id-tfm-unir-$ENTORNO-backend
+          ETIQUETA=$(valor_tfvars etiqueta_entorno)
+          ZONA_PG=$(valor_tfvars zona_dns_postgresql)
+          SUBRED_AKS=$(sed -n 's/^subred_cluster.*prefijo *= *"\([^"]*\)".*/\1/p' terraform.tfvars)
+          SUBRED_PG=$(sed -n 's/^subred_base_datos.*nombre *= *"\([^"]*\)".*/\1/p' terraform.tfvars)
+          NODOS=$(sed -n 's/^nodos.*cantidad *= *\([0-9]*\).*/\1/p' terraform.tfvars)
+          CUENTA_SERVICIO=$(sed -n 's/^service_account_backend.*namespace *= *"\([^"]*\)".*nombre *= *"\([^"]*\)".*/\1:\2/p' terraform.tfvars)
+          az aks get-credentials -g "$RG" -n "$AKS" --file "$KUBECONFIG" --overwrite-existing --only-show-errors
+
+          # 5.3 Base de datos preparada
+          registros=$(kubectl logs job/arranque-base-datos -n default)
+          for texto in "CREATE ROLE" "GRANT ROLE" "CREATE DATABASE" "GRANT"; do
+            comprobar "arranque-base-datos: $texto" grep -q "$texto" <<<"$registros"
+          done
+
+          # 5.4 DB_HOST
+          comprobar "DB_HOST con etiqueta $ENTORNO = $PG_HOST" [ "$(az appconfig kv show --endpoint "$APPCS_ENDPOINT" \
+            --key DB_HOST --label "$ENTORNO" --auth-mode login --query value -o tsv)" = "$PG_HOST" ]
+
+          # 5.5 Nodos
+          listos=$(kubectl get nodes -o json \
+            | jq '[.items[] | select(any(.status.conditions[]; .type == "Ready" and .status == "True"))] | length')
+          comprobar "$NODOS nodos Ready" [ "$listos" = "$NODOS" ]
+          ips=$(kubectl get nodes -o jsonpath='{.items[*].status.addresses[?(@.type=="InternalIP")].address}')
+          comprobar "IP de los nodos en $SUBRED_AKS" python3 -c 'import ipaddress, sys
+          red = ipaddress.ip_network(sys.argv[1])
+          sys.exit(0 if all(ipaddress.ip_address(i) in red for i in sys.argv[2:]) else 1)' "$SUBRED_AKS" $ips
+
+          # 5.6 Controles de seguridad
+          comprobar "PostgreSQL sin acceso público" [ "$(az postgres flexible-server show -g "$RG" -n "$PG" \
+            --query network.publicNetworkAccess -o tsv)" = Disabled ]
+          reglas=$(az network nsg rule list -g "$RG" --nsg-name "nsg-$SUBRED_PG" -o json)
+          comprobar "NSG: 5432 permitido desde $SUBRED_AKS" jq -e --arg s "$SUBRED_AKS" \
+            'any(.[]; .direction == "Inbound" and .access == "Allow" and .destinationPortRange == "5432" and .sourceAddressPrefix == $s)' <<<"$reglas"
+          comprobar "NSG: resto de la VNet denegado" jq -e \
+            'any(.[]; .direction == "Inbound" and .access == "Deny" and .sourceAddressPrefix == "VirtualNetwork")' <<<"$reglas"
+          comprobar "zona DNS privada enlazada a la VNet" [ "$(az network private-dns link vnet list -g "$RG" -z "$ZONA_PG" \
+            --query 'length(@)' -o tsv)" -ge 1 ]
+          comprobar "credencial federada system:serviceaccount:$CUENTA_SERVICIO" [ "$(az identity federated-credential list \
+            -g "$RG" --identity-name "$IDENTIDAD" --query "[].subject" -o tsv)" = "system:serviceaccount:$CUENTA_SERVICIO" ]
+          comprobar "OIDC issuer y Workload Identity habilitados" [ "$(az aks show -g "$RG" -n "$AKS" \
+            --query "[oidcIssuerProfile.enabled, securityProfile.workloadIdentity.enabled]" -o tsv | tr -d '\r' | paste -sd' ')" = "true true" ]
+          comprobar "clúster sin claves SSH" [ -z "$(az aks show -g "$RG" -n "$AKS" --query linuxProfile -o tsv)" ]
+
+          # 5.7 Inventario. Con el entorno en pie, el script termina con código 1
+          codigo=0
+          SALIDA="$TRABAJO/inventario-5" bash "$RAIZ/scripts/inventario-recursos.sh" || codigo=$?
+          comprobar "inventario: código 1 con el entorno en pie" [ "$codigo" -eq 1 ]
+          echo "Recursos con entorno $ETIQUETA: $(awk -F'\t' -v e="$ETIQUETA" 'NR > 1 && $2 == e' "$TRABAJO/inventario-5.tsv" | wc -l)"
+          comprobar "inventario: todos los recursos de $ETIQUETA son de la ejecución $EJECUCION" [ "$(awk -F'\t' \
+            -v e="$ETIQUETA" -v x="$EJECUCION" 'NR > 1 && $2 == e && $3 != x' "$TRABAJO/inventario-5.tsv" | wc -l)" -eq 0 ]
+
+          [ "$fallos" -eq 0 ]
+          marca "5 fin"
+
+      # ---- Aplicación ----
+      - name: 6. Aplicación, requisitos y variables
+        working-directory: ${{ env.APLICACION }}
+        run: |
+          marca "6 inicio"
+          test -f backend.hcl
+          datos=$(valor_tfvars datos)
+          {
+            echo "TF_VAR_bucket_estado_aws=$(sed -n 's/^bucket *= *"\([^"]*\)".*/\1/p' ../../../../base/aws/backend.hcl)"
+            echo "TF_VAR_tag_imagenes=$TAG_IMAGENES"
+            echo "TF_VAR_emisor_certificado=$EMISOR"
+            if [ "$datos" = respaldo ]; then
+              echo "TF_VAR_respaldo_version=$RESPALDO_VERSION"
+              echo "TF_VAR_conteos_version=$CONTEOS_VERSION"
+            fi
+          } >> "$GITHUB_ENV"
+
+          # Verificación
+          if [ "$datos" = respaldo ]; then
+            comprobar "RESPALDO_VERSION y CONTEOS_VERSION en el entorno de GitHub $ENTORNO" [ -n "$RESPALDO_VERSION" -a -n "$CONTEOS_VERSION" ]
+          fi
+          acr_nombre=${ACR_SERVIDOR%%.*}
+          for repositorio in gymscreen-backend gymscreen-frontend; do
+            comprobar "$repositorio:$TAG_IMAGENES en el ACR" grep -qx "$TAG_IMAGENES" <<<"$(az acr repository show-tags \
+              -n "$acr_nombre" --repository "$repositorio" -o tsv)"
+          done
+          # $GITHUB_ENV tiene las variables de este paso; env, las de los anteriores
+          comprobar "ninguna variable vacía" [ -z "$(grep -E '^[A-Za-z_]+=$' "$GITHUB_ENV")" ]
+          comprobar "ningún TF_VAR_ termina en retorno de carro" [ "$({ env | grep '^TF_VAR_'; cat "$GITHUB_ENV"; } | grep -c $'\r')" -eq 0 ]
+          comprobar "entorno = \"$ENTORNO\" en terraform.tfvars" [ "$(valor_tfvars entorno)" = "$ENTORNO" ]
+          comprobar "clave entorno-$ENTORNO-aplicacion.tfstate en backend.tf" grep -q "entorno-$ENTORNO-aplicacion.tfstate" backend.tf
+          [ "$fallos" -eq 0 ]
+          marca "6 fin"
+
+      - name: 7. Aplicación, inicializar y plan
+        working-directory: ${{ env.APLICACION }}
+        run: |
+          marca "7 inicio"
+          terraform init -reconfigure -backend-config=backend.hcl -no-color
+          git diff --exit-code .terraform.lock.hcl
+          terraform plan -no-color -out=plan.tfplan
+          solo_creaciones
+          marca "7 fin"
+
+      - name: 8. Aplicación, aplicar
+        working-directory: ${{ env.APLICACION }}
+        run: |
+          marca "8 inicio"
+          terraform apply -no-color plan.tfplan 2>&1 | tee -a "$TRABAJO/$ENTORNO-aplicacion-apply.log"
+          marca "8 fin"
+
+      # ---- 9. Verificación de la aplicación (fuera de la medición) ----
+      - name: 9. Aplicación, verificación
+        working-directory: ${{ env.APLICACION }}
+        run: |
+          # 9.1 Salidas, para la hoja de registro
+          terraform output -no-color
+          grep -h '^module.aplicacion.terraform_data.restauracion.*RESTAURADO' "$TRABAJO/$ENTORNO-aplicacion-apply.log" || true
+
+          # 9.2 Plan limpio (repite el GET del criterio)
+          comprobar "plan sin cambios" terraform plan -detailed-exitcode -no-color
+
+          # 9.4 y 9.5 Pods, certificado y Gateway
+          kubectl get pods -n gymscreen
+          comprobar "Deployments disponibles" jq -e 'all(.items[]; .status.readyReplicas == .spec.replicas)' \
+            <<<"$(kubectl get deployments -n gymscreen -o json)"
+          comprobar "certificado gymscreen-tls Ready" [ "$(kubectl get certificate gymscreen-tls -n gymscreen \
+            -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')" = True ]
+          comprobar "listener https del Gateway Programmed" [ "$(kubectl get gateway gymscreen -n gymscreen -o json \
+            | jq -r '.status.listeners[] | select(.name == "https") | .conditions[] | select(.type == "Programmed") | .status')" = True ]
+
+          # 9.6 Balanceador del Gateway
+          gateway_ip=$(terraform output -raw gateway_ip)
+          comprobar "Service LoadBalancer con la IP del Gateway" grep -qx "$gateway_ip" <<<"$(kubectl get svc -n envoy-gateway-system \
+            --field-selector spec.type=LoadBalancer -o jsonpath='{.items[*].status.loadBalancer.ingress[*].ip}' | tr ' ' '\n')"
+          [ "$fallos" -eq 0 ]
+
+      # ---- Cierre ----
+      - name: Marca de ejecución abortada
+        if: failure()
+        run: |
+          # Si falló un paso medido, su última marca es «N inicio»: se marca «abortada N»
+          [ -f "$TRABAJO/marcas.tsv" ] || exit 0
+          ultima=$(tail -n 1 "$TRABAJO/marcas.tsv" | cut -f4)
+          case "$ultima" in
+            *" inicio") marca "abortada ${ultima% inicio}" ;;
+          esac
+
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "### Crear $ENTORNO ($EJECUCION)"
+            echo "- Commit: ${GITHUB_SHA::7}"
+            echo "- Imágenes: $TAG_IMAGENES"
+            echo "- Emisor: $EMISOR"
+            echo "- Artefacto: mediciones-$EJECUCION"
+            echo
+            echo '```'
+            cat "$TRABAJO/marcas.tsv" 2>/dev/null || echo "Sin marcas"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Subir el registro de la ejecución
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mediciones-${{ inputs.ejecucion }}
+          # La raíz del artefacto es mediciones/: dentro queda la carpeta <ejecucion>/
+          path: ${{ runner.temp }}/mediciones/
+          if-no-files-found: warn
+          overwrite: true
+
+  # ======================================================================
+  # Destruir (a demanda): pasos 10 y 11 de terraform/docs/runbook-capa-entorno.md
+  # ======================================================================
+  destruir:
+    name: Destruir (${{ inputs.entorno }})
+    if: github.event_name == 'workflow_dispatch' && inputs.accion == 'destruir'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    environment: ${{ inputs.entorno }}
+    concurrency:
+      group: entorno-${{ inputs.entorno }}
+      cancel-in-progress: false
+    env:
+      ENTORNO: ${{ inputs.entorno }}
+      EJECUCION: ${{ inputs.ejecucion }}
+      SIN_REFRESCO: ${{ inputs.sin_refresco }}
+      INFRA: terraform/entorno/azure/infraestructura/${{ inputs.entorno }}
+      APLICACION: terraform/entorno/azure/aplicacion/${{ inputs.entorno }}
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_suscripcion_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_ejecucion: ${{ inputs.ejecucion }}   # tiene que existir, aunque destruir no lo use
+    steps:
+      # Hora de «requisitos inicio»: el tramo empieza aquí, antes del checkout. Se escribe en
+      # marcas.tsv en el paso Registro, después de comprobar la congelación.
+      - name: Hora de inicio
+        run: date -u +%Y-%m-%dT%H:%M:%SZ > "$RUNNER_TEMP/requisitos-inicio"
+
+      # ---- Congelación: antes de registrar nada (apartado 7 de terraform/docs/runbook-workflows.md) ----
+      - name: Obtener el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # historia y etiquetas ciclo-automatizado-<n>
+          persist-credentials: false
+
+      - name: Congelación del instrumento
+        run: bash scripts/comprobar-congelacion.sh "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # ---- Requisitos (fuera de la medición) ----
+      - name: Registro de la ejecución
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! [[ "$EJECUCION" =~ ^[0-9]{2}-[0-9]{2}-[0-9]{4}-[a-z0-9-]+$ ]]; then
+            echo "::error::ejecucion debe tener la forma DD-MM-AAAA-x, por ejemplo 18-12-2026-a: '$EJECUCION'"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/mediciones"
+          # Registro de la creación: el artefacto mediciones-<ejecucion> más reciente. La destrucción
+          # añade sus marcas y archivos, y su artefacto tiene la carpeta completa del ciclo.
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=mediciones-$EJECUCION&per_page=20" \
+                 --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .id // empty')
+          if [ -n "$id" ]; then
+            curl -sSfL -H "Authorization: Bearer $GH_TOKEN" -o "$RUNNER_TEMP/creacion.zip" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip"
+            unzip -q -o "$RUNNER_TEMP/creacion.zip" -d "$RUNNER_TEMP/mediciones"
+            echo "Registro anterior recuperado (artefacto $id):"
+            ls -l "$RUNNER_TEMP/mediciones/$EJECUCION"
+          else
+            echo "::warning::No hay artefacto mediciones-$EJECUCION: el registro tendrá solo la destrucción."
+          fi
+          trabajo="$RUNNER_TEMP/mediciones/$EJECUCION"
+          mkdir -p "$trabajo"
+          cat > "$RUNNER_TEMP/funciones.sh" <<'EOF'
+          marca() { printf '%s\t%s\t%s\t%s\n' "${MARCA_HORA:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" "$EJECUCION" "$ENTORNO" "$*" | tee -a "$TRABAJO/marcas.tsv"; }
+          fallos=0
+          comprobar() { local d=$1; shift; if "$@"; then echo "OK    $d"; else echo "FALLO $d"; fallos=$((fallos + 1)); fi; }
+          EOF
+          {
+            echo "TRABAJO=$trabajo"
+            echo "BASH_ENV=$RUNNER_TEMP/funciones.sh"
+            echo "RAIZ=$GITHUB_WORKSPACE"
+            echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig"
+          } >> "$GITHUB_ENV"
+          TRABAJO=$trabajo
+          source "$RUNNER_TEMP/funciones.sh"
+          MARCA_HORA=$(cat "$RUNNER_TEMP/requisitos-inicio") marca "requisitos inicio"
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Iniciar sesión en Azure (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Iniciar sesión en AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: tfm-unir-destruir-${{ github.run_id }}
+          role-duration-seconds: 7200
+
+      - name: Herramientas
+        run: |
+          for h in az aws kubectl jq; do
+            command -v "$h" >/dev/null || { echo "::error::Falta la herramienta: $h"; exit 1; }
+          done
+          terraform version
+          for recurso in https://management.azure.com/ https://storage.azure.com/ https://azconfig.io; do
+            az account get-access-token --resource "$recurso" -o none
+          done
+
+      # En la terminal, la destrucción usa la sesión de la creación: las variables de los pasos 1, 6
+      # y 9.3 y los directorios ya inicializados. Aquí se preparan antes de la primera marca medida.
+      - name: Preparar la destrucción
+        run: |
+          cuenta=$(sed -n 's/^storage_account_name *= *"\([^"]*\)".*/\1/p' "$APLICACION/backend.hcl")
+          {
+            echo "TF_VAR_cuenta_estado=$cuenta"
+            echo "TF_VAR_bucket_estado_aws=$(sed -n 's/^bucket *= *"\([^"]*\)".*/\1/p' terraform/base/aws/backend.hcl)"
+          } >> "$GITHUB_ENV"
+          export TF_VAR_cuenta_estado=$cuenta
+
+          # Aplicación: los valores de sesión con que se aplicó (salida valores_sesion)
+          cd "$RAIZ/$APLICACION"
+          terraform init -reconfigure -backend-config=backend.hcl -no-color
+          git diff --exit-code .terraform.lock.hcl
+          if [ -n "$(terraform state list)" ]; then
+            if ! valores=$(terraform output -json valores_sesion 2>/dev/null); then
+              echo "::error::El estado de la aplicación de $ENTORNO no tiene la salida valores_sesion: se aplicó con una versión anterior del código. Destruirla desde la terminal (paso 10 del runbook de la capa de entorno)."
+              exit 1
+            fi
+            {
+              echo "APLICACION_APLICADA=true"
+              echo "TF_VAR_tag_imagenes=$(jq -r .tag_imagenes <<<"$valores")"
+              echo "TF_VAR_emisor_certificado=$(jq -r .emisor_certificado <<<"$valores")"
+              if [ "$(jq -r '.respaldo_version // empty' <<<"$valores")" != "" ]; then
+                echo "TF_VAR_respaldo_version=$(jq -r .respaldo_version <<<"$valores")"
+                echo "TF_VAR_conteos_version=$(jq -r .conteos_version <<<"$valores")"
+              fi
+              echo "GATEWAY_IP=$(terraform output -raw gateway_ip 2>/dev/null || true)"
+            } >> "$GITHUB_ENV"
+            if [ "$(sed -n 's/^datos *= *"\([^"]*\)".*/\1/p' terraform.tfvars)" = respaldo ]; then
+              echo "::warning::$ENTORNO restaura un respaldo y este workflow no hace el respaldo previo a S3: se pierden los datos escritos desde la última restauración (aviso del paso 10 del runbook)."
+            fi
+          else
+            echo "APLICACION_APLICADA=false" >> "$GITHUB_ENV"
+            echo "::notice::La aplicación de $ENTORNO no está aplicada: se empieza en el paso 11."
+          fi
+
+          # Infraestructura: variables de las verificaciones (paso 9.3) y kubeconfig
+          cd "$RAIZ/$INFRA"
+          terraform init -reconfigure -backend-config=backend.hcl -no-color
+          git diff --exit-code .terraform.lock.hcl
+          if [ -n "$(terraform state list)" ]; then
+            rg=$(terraform output -raw grupo_recursos)
+            aks=$(terraform output -raw cluster_nombre)
+            {
+              echo "INFRA_APLICADA=true"
+              echo "RG=$rg"
+              echo "MC_RG=$(az aks show -g "$rg" -n "$aks" --query nodeResourceGroup -o tsv)"
+              echo "APPCS_ENDPOINT=$(terraform output -raw app_configuration_endpoint)"
+            } >> "$GITHUB_ENV"
+            az aks get-credentials -g "$rg" -n "$aks" --file "$KUBECONFIG" --overwrite-existing --only-show-errors
+          else
+            echo "INFRA_APLICADA=false" >> "$GITHUB_ENV"
+            echo "::notice::La infraestructura de $ENTORNO no está aplicada."
+          fi
+          marca "requisitos fin"
+
+      # ---- 10. Destrucción de la aplicación ----
+      - name: 10. Destrucción de la aplicación
+        if: env.APLICACION_APLICADA == 'true'
+        working-directory: ${{ env.APLICACION }}
+        run: |
+          marca "10 inicio"
+          opciones=(-auto-approve -no-color)
+          # Paso 10.2: con la aplicación caída, destruir sin leer las fuentes de datos
+          if [ "$SIN_REFRESCO" = true ]; then opciones+=(-refresh=false); fi
+          # Si el directorio no es el de la aplicación del entorno, no se destruye nada
+          grep -q "entorno-$ENTORNO-aplicacion.tfstate" backend.tf || { echo "::error::backend.tf no es el de la aplicación de $ENTORNO"; exit 1; }
+          terraform destroy "${opciones[@]}" 2>&1 | tee -a "$TRABAJO/$ENTORNO-aplicacion-destroy.log"
+          marca "10 fin"
+
+      - name: 10. Verificación (fuera de la medición)
+        id: verificacion10
+        if: env.APLICACION_APLICADA == 'true'
+        continue-on-error: true   # la infraestructura se destruye igualmente; el job falla al final
+        working-directory: ${{ env.APLICACION }}
+        run: |
+          comprobar "estado de la aplicación vacío" [ -z "$(terraform state list)" ]
+          comprobar "ningún Service LoadBalancer" [ -z "$(kubectl get svc -A --field-selector spec.type=LoadBalancer -o name)" ]
+          if [ -n "$GATEWAY_IP" ]; then
+            comprobar "IP del Gateway $GATEWAY_IP borrada" [ -z "$(az network public-ip list -g "$MC_RG" \
+              --query "[?ipAddress=='$GATEWAY_IP'].name" -o tsv)" ]
+          fi
+          codigo=0
+          SALIDA="$TRABAJO/inventario-10" bash "$RAIZ/scripts/inventario-recursos.sh" || codigo=$?
+          comprobar "inventario: código 1 con la infraestructura en pie" [ "$codigo" -eq 1 ]
+          [ "$fallos" -eq 0 ]
+
+      # ---- 11. Destrucción de la infraestructura ----
+      - name: 11. Destrucción de la infraestructura
+        if: env.INFRA_APLICADA == 'true'
+        working-directory: ${{ env.INFRA }}
+        run: |
+          marca "11 inicio"
+          grep -q "entorno-$ENTORNO-infraestructura.tfstate" backend.tf || { echo "::error::backend.tf no es el de la infraestructura de $ENTORNO"; exit 1; }
+          terraform destroy -auto-approve -no-color 2>&1 | tee -a "$TRABAJO/$ENTORNO-infraestructura-destroy.log"
+          marca "11 fin"
+
+      - name: 11. Inventario final
+        run: |
+          # La destrucción termina cuando el inventario no encuentra recursos (código 0). Lo que Azure
+          # borra de forma asíncrona tarda en desaparecer: se consulta hasta 10 veces, cada 30 s.
+          marca "11 inventario inicio"
+          for intento in $(seq 1 10); do
+            codigo=0
+            SALIDA="$TRABAJO/inventario-11" bash "$RAIZ/scripts/inventario-recursos.sh" || codigo=$?
+            if [ "$codigo" -eq 0 ]; then break; fi
+            echo "Intento $intento: código $codigo"
+            if [ "$intento" -lt 10 ]; then sleep 30; fi
+          done
+          if [ "$codigo" -ne 0 ]; then
+            echo "::error::El inventario no confirma la destrucción (código $codigo). Ver la parte 2 y 3 de su salida."
+            exit 1
+          fi
+          marca "11 inventario fin"
+
+      - name: 11. Verificación (fuera de la medición)
+        id: verificacion11
+        if: env.INFRA_APLICADA == 'true'
+        continue-on-error: true
+        working-directory: ${{ env.INFRA }}
+        run: |
+          comprobar "grupo $RG borrado" [ "$(az group exists -n "$RG")" = false ]
+          comprobar "sin DB_HOST con etiqueta $ENTORNO" [ -z "$(az appconfig kv list --endpoint "$APPCS_ENDPOINT" \
+            --key DB_HOST --label "$ENTORNO" --auth-mode login --query '[].key' -o tsv)" ]
+          comprobar "estado de la infraestructura vacío" [ -z "$(terraform state list)" ]
+          [ "$fallos" -eq 0 ]
+
+      # ---- Cierre ----
+      - name: Resultado de las verificaciones
+        if: steps.verificacion10.outcome == 'failure' || steps.verificacion11.outcome == 'failure'
+        run: |
+          echo "::error::La destrucción terminó, pero alguna verificación falló: ver los pasos de verificación."
+          exit 1
+
+      - name: Marca de ejecución abortada
+        if: failure()
+        run: |
+          [ -f "$TRABAJO/marcas.tsv" ] || exit 0
+          ultima=$(tail -n 1 "$TRABAJO/marcas.tsv" | cut -f4)
+          case "$ultima" in
+            *" inicio") marca "abortada ${ultima% inicio}" ;;
+          esac
+
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "### Destruir $ENTORNO ($EJECUCION)"
+            echo "- Artefacto: mediciones-$EJECUCION (creación y destrucción)"
+            echo
+            echo '```'
+            cat "$TRABAJO/marcas.tsv" 2>/dev/null || echo "Sin marcas"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Subir el registro de la ejecución
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mediciones-${{ inputs.ejecucion }}
+          path: ${{ runner.temp }}/mediciones/
+          if-no-files-found: warn
+          overwrite: true
