@@ -1,0 +1,157 @@
+Autenticación OIDC (prod)	Set up job	﻿2026-12-13T14:05:55.2840430Z Current runner version: '2.338.2'
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2866610Z ##[group]Runner Image Provisioner
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2867417Z Hosted Compute Agent
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2867982Z Version: 20261111.635
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2868523Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2869125Z Build Date: 2026-11-11T01:49:01Z
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2869767Z Worker ID: {11beeb3b-9614-4d9f-b632-5260f96cc603}
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2870363Z Region: centralus
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2870953Z Cloud: Azure
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2871391Z ##[endgroup]
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2872678Z ##[group]Operating System
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2873312Z Ubuntu
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2873797Z 26.04.1
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2874278Z LTS
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2874722Z ##[endgroup]
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2875184Z ##[group]Runner Image
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2875968Z Image: ubuntu-26.04
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2876526Z Version: 20261129.15.1
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2877561Z Included Software: https://github.com/actions/runner-images/blob/ubuntu26/20261129.15/images/ubuntu/Ubuntu2604-Readme.md
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2879087Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu26%2F20261129.15
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2880446Z ##[endgroup]
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2881444Z ##[group]GITHUB_TOKEN Permissions
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2883563Z Contents: read
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2884070Z Metadata: read
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2884582Z ##[endgroup]
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2886770Z Secret source: Actions
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2887690Z Cache mode: write
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.2888337Z Prepare workflow directory
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.3235999Z Prepare all required actions
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.3282283Z Getting action download info
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.6467633Z Download action repository 'azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906' (SHA:a641126d1b8aa4d1fa005f4f92df94a3a4c4c906)
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:55.9119598Z Download action repository 'aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd' (SHA:e1253824e5c10ff9df46874f81ed3ec929e19cfd)
+Autenticación OIDC (prod)	Set up job	2026-12-13T14:05:56.3070229Z Complete job name: Autenticación OIDC (prod)
+Autenticación OIDC (prod)	Contexto de la ejecución	﻿2026-12-13T14:05:56.3563110Z ##[group]Run echo "Repositorio: ${GITHUB_REPOSITORY}"
+Autenticación OIDC (prod)	Contexto de la ejecución	2026-12-13T14:05:56.3563742Z [36;1mecho "Repositorio: ${GITHUB_REPOSITORY}"[0m
+Autenticación OIDC (prod)	Contexto de la ejecución	2026-12-13T14:05:56.3564131Z [36;1mecho "Entorno: ${ENTORNO}"[0m
+Autenticación OIDC (prod)	Contexto de la ejecución	2026-12-13T14:05:56.3564623Z [36;1mecho "Subject OIDC esperado: repo:${GITHUB_REPOSITORY}:environment:${ENTORNO}"[0m
+Autenticación OIDC (prod)	Contexto de la ejecución	2026-12-13T14:05:56.3596509Z shell: /usr/bin/bash -e {0}
+Autenticación OIDC (prod)	Contexto de la ejecución	2026-12-13T14:05:56.3597305Z env:
+Autenticación OIDC (prod)	Contexto de la ejecución	2026-12-13T14:05:56.3597695Z   ENTORNO: prod
+Autenticación OIDC (prod)	Contexto de la ejecución	2026-12-13T14:05:56.3597980Z ##[endgroup]
+Autenticación OIDC (prod)	Contexto de la ejecución	2026-12-13T14:05:56.3700967Z Repositorio: Javier-P-C/UNIR_TFM_DEVOPS
+Autenticación OIDC (prod)	Contexto de la ejecución	2026-12-13T14:05:56.3701717Z Entorno: prod
+Autenticación OIDC (prod)	Contexto de la ejecución	2026-12-13T14:05:56.3702220Z Subject OIDC esperado: repo:Javier-P-C/UNIR_TFM_DEVOPS:environment:prod
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	﻿2026-12-13T14:05:56.3823545Z ##[group]Run azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:05:56.3824026Z with:
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:05:56.3824318Z   client-id: 7e6f137d-021e-4fbd-9ea4-a3f20f12b435
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:05:56.3824746Z   tenant-id: 16961060-6994-4f92-86c6-5dbb62431d3b
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:05:56.3825149Z   subscription-id: db9cb9a1-5b2a-4b23-83b8-37242e615084
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:05:56.3825740Z   enable-AzPSSession: false
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:05:56.3826039Z   environment: azurecloud
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:05:56.3826336Z   allow-no-subscriptions: false
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:05:56.3826663Z   audience: api://AzureADTokenExchange
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:05:56.3826995Z   auth-type: SERVICE_PRINCIPAL
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:05:56.3827290Z   mask-client-id: true
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:05:56.3827557Z env:
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:05:56.3827792Z   ENTORNO: prod
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:05:56.3828049Z ##[endgroup]
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:05:56.5355054Z Running Azure CLI Login.
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:05:59.5712547Z [command]/usr/bin/az cloud set -n azurecloud
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:06:00.0986023Z Done setting cloud: "azurecloud"
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:06:00.3064275Z Federated token details:
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:06:00.3065038Z  issuer - https://token.actions.githubusercontent.com
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:06:00.3065750Z  subject claim - repo:Javier-P-C@65319311/UNIR_TFM_DEVOPS@1452027202:environment:prod
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:06:00.3066695Z  audience - api://AzureADTokenExchange
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:06:00.3067236Z  job_workflow_ref - Javier-P-C/UNIR_TFM_DEVOPS/.github/workflows/prueba-autenticacion.yml@refs/heads/master
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:06:00.3067760Z Attempting Azure CLI login by using OIDC...
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:06:02.0066790Z Subscription is set successfully.
+Autenticación OIDC (prod)	Iniciar sesión en Azure (OIDC)	2026-12-13T14:06:02.0134359Z Azure CLI login succeeds by using OIDC.
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	﻿2026-12-13T14:06:02.0180667Z ##[group]Run az account show --query "{suscripcion:name, id:id, tenant:tenantId, identidad:user.name}" -o table
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:02.0181369Z [36;1maz account show --query "{suscripcion:name, id:id, tenant:tenantId, identidad:user.name}" -o table[0m
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:02.0181856Z [36;1mecho "Recursos del proyecto visibles para esta identidad:"[0m
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:02.0182310Z [36;1maz resource list --tag proyecto=tfm-unir --query "[].{nombre:name, tipo:type}" -o table[0m
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:02.0221181Z shell: /usr/bin/bash -e {0}
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:02.0221529Z env:
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:02.0221729Z   ENTORNO: prod
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:02.0221924Z ##[endgroup]
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:02.2297493Z Suscripcion         Tenant                                Identidad
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:02.2298606Z ------------------  ------------------------------------  ------------------------------------
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:02.2300489Z Azure subscription  16961060-6994-4f92-86c6-5dbb62431d3b  ***
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:02.3050941Z Recursos del proyecto visibles para esta identidad:
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2271644Z Nombre                                        Tipo
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2272163Z --------------------------------------------  ------------------------------------------------
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2272641Z aks-nodepool1-28841208-vmss                   Microsoft.Compute/virtualMachineScaleSets
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2273160Z aks-tfm-unir-prod-agentpool                   Microsoft.ManagedIdentity/userAssignedIdentities
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2274727Z kubernetes                                    Microsoft.Network/loadBalancers
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2275255Z aks-agentpool-15696264-nsg                    Microsoft.Network/networkSecurityGroups
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2275829Z 35f07f52-2f30-47dc-a876-b63364f8c547          Microsoft.Network/publicIPAddresses
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2276288Z appcs-tfm-unir-4hue                           Microsoft.AppConfiguration/configurationStores
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2276725Z acrtfmunirk15bex                              Microsoft.ContainerRegistry/registries
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2277127Z kv-tfm-unir-dev-4hue                          Microsoft.KeyVault/vaults
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2277509Z kv-tfm-unir-prod-4hue                         Microsoft.KeyVault/vaults
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2277910Z sttfmestado10229                              Microsoft.Storage/storageAccounts
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2278325Z aks-tfm-unir-prod                             Microsoft.ContainerService/managedClusters
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2278800Z psql-tfm-unir-prod-chekz9                     Microsoft.DBforPostgreSQL/flexibleServers
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2279300Z id-tfm-unir-prod-backend                      Microsoft.ManagedIdentity/userAssignedIdentities
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2279797Z nsg-snet-postgres                             Microsoft.Network/networkSecurityGroups
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2280300Z tfm-prod.private.postgres.database.azure.com  Microsoft.Network/privateDnsZones
+Autenticación OIDC (prod)	Verificar identidad y acceso en Azure	2026-12-13T14:06:03.2306192Z vnet-tfm-unir-prod                            Microsoft.Network/virtualNetworks
+Autenticación OIDC (prod)	Iniciar sesión en AWS (OIDC)	﻿2026-12-13T14:06:03.3295809Z ##[group]Run aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd
+Autenticación OIDC (prod)	Iniciar sesión en AWS (OIDC)	2026-12-13T14:06:03.3296088Z with:
+Autenticación OIDC (prod)	Iniciar sesión en AWS (OIDC)	2026-12-13T14:06:03.3296268Z   role-to-assume: arn:aws:iam::897729131925:role/tfm-unir-github-actions
+Autenticación OIDC (prod)	Iniciar sesión en AWS (OIDC)	2026-12-13T14:06:03.3296472Z   aws-region: us-east-1
+Autenticación OIDC (prod)	Iniciar sesión en AWS (OIDC)	2026-12-13T14:06:03.3296625Z   role-session-name: tfm-unir-prueba-49119258275
+Autenticación OIDC (prod)	Iniciar sesión en AWS (OIDC)	2026-12-13T14:06:03.3296800Z   audience: sts.amazonaws.com
+Autenticación OIDC (prod)	Iniciar sesión en AWS (OIDC)	2026-12-13T14:06:03.3296942Z env:
+Autenticación OIDC (prod)	Iniciar sesión en AWS (OIDC)	2026-12-13T14:06:03.3297049Z   ENTORNO: prod
+Autenticación OIDC (prod)	Iniciar sesión en AWS (OIDC)	2026-12-13T14:06:03.3297167Z ##[endgroup]
+Autenticación OIDC (prod)	Iniciar sesión en AWS (OIDC)	2026-12-13T14:06:03.5614320Z Assuming role with OIDC
+Autenticación OIDC (prod)	Iniciar sesión en AWS (OIDC)	2026-12-13T14:06:03.7127186Z Authenticated as assumedRoleId AROA5CBGTOWKRDOI7EF6I:tfm-unir-prueba-49119258275
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	﻿2026-12-13T14:06:03.8330028Z ##[group]Run aws sts get-caller-identity
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:03.8330263Z [36;1maws sts get-caller-identity[0m
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:03.8330470Z [36;1mecho "Repositorios ECR visibles para esta identidad:"[0m
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:03.8330771Z [36;1maws ecr describe-repositories --query "repositories[].repositoryUri" --output table[0m
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:03.8358151Z shell: /usr/bin/bash -e {0}
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:03.8358324Z env:
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:03.8358447Z   ENTORNO: prod
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:03.8358588Z   AWS_DEFAULT_REGION: us-east-1
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:03.8358740Z   AWS_REGION: us-east-1
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:03.8359020Z   AWS_ACCESS_KEY_ID: ***
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:03.8359220Z   AWS_SECRET_ACCESS_KEY: ***
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:03.8361813Z   AWS_SESSION_TOKEN: ***
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:03.8361958Z ##[endgroup]
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:06.9090860Z {
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:06.9091324Z     "UserId": "AROA5CBGTOWKRDOI7EF6I:tfm-unir-prueba-49119258275",
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:06.9091681Z     "Account": "897729131925",
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:06.9097481Z     "Arn": "arn:aws:sts::897729131925:assumed-role/tfm-unir-github-actions/tfm-unir-prueba-49119258275"
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:06.9097990Z }
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:06.9796301Z Repositorios ECR visibles para esta identidad:
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:07.6323802Z --------------------------------------------------------------------
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:07.6324168Z |                       DescribeRepositories                       |
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:07.6324391Z +------------------------------------------------------------------+
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:07.6324638Z |  897729131925.dkr.ecr.us-east-1.amazonaws.com/tfm-unir/frontend  |
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:07.6324900Z |  897729131925.dkr.ecr.us-east-1.amazonaws.com/tfm-unir/backend   |
+Autenticación OIDC (prod)	Verificar identidad y acceso en AWS	2026-12-13T14:06:07.6325144Z +------------------------------------------------------------------+
+Autenticación OIDC (prod)	Resumen	﻿2026-12-13T14:06:07.7117400Z ##[group]Run {
+Autenticación OIDC (prod)	Resumen	2026-12-13T14:06:07.7117611Z [36;1m{[0m
+Autenticación OIDC (prod)	Resumen	2026-12-13T14:06:07.7117771Z [36;1m  echo "### Prueba de autenticación"[0m
+Autenticación OIDC (prod)	Resumen	2026-12-13T14:06:07.7117967Z [36;1m  echo "- Entorno: ${ENTORNO}"[0m
+Autenticación OIDC (prod)	Resumen	2026-12-13T14:06:07.7118158Z [36;1m  echo "- Azure: sesión iniciada con OIDC"[0m
+Autenticación OIDC (prod)	Resumen	2026-12-13T14:06:07.7118360Z [36;1m  echo "- AWS: sesión iniciada con OIDC"[0m
+Autenticación OIDC (prod)	Resumen	2026-12-13T14:06:07.7118542Z [36;1m} >> "$GITHUB_STEP_SUMMARY"[0m
+Autenticación OIDC (prod)	Resumen	2026-12-13T14:06:07.7145234Z shell: /usr/bin/bash -e {0}
+Autenticación OIDC (prod)	Resumen	2026-12-13T14:06:07.7145548Z env:
+Autenticación OIDC (prod)	Resumen	2026-12-13T14:06:07.7145668Z   ENTORNO: prod
+Autenticación OIDC (prod)	Resumen	2026-12-13T14:06:07.7145810Z   AWS_DEFAULT_REGION: us-east-1
+Autenticación OIDC (prod)	Resumen	2026-12-13T14:06:07.7145963Z   AWS_REGION: us-east-1
+Autenticación OIDC (prod)	Resumen	2026-12-13T14:06:07.7146236Z   AWS_ACCESS_KEY_ID: ***
+Autenticación OIDC (prod)	Resumen	2026-12-13T14:06:07.7146442Z   AWS_SECRET_ACCESS_KEY: ***
+Autenticación OIDC (prod)	Resumen	2026-12-13T14:06:07.7149061Z   AWS_SESSION_TOKEN: ***
+Autenticación OIDC (prod)	Resumen	2026-12-13T14:06:07.7149206Z ##[endgroup]
+Autenticación OIDC (prod)	Post Iniciar sesión en AWS (OIDC)	﻿2026-12-13T14:06:07.7317990Z Post job cleanup.
+Autenticación OIDC (prod)	Post Iniciar sesión en Azure (OIDC)	﻿2026-12-13T14:06:07.7911947Z Post job cleanup.
+Autenticación OIDC (prod)	Post Iniciar sesión en Azure (OIDC)	2026-12-13T14:06:07.8252926Z Clearing azure cli accounts from the local cache.
+Autenticación OIDC (prod)	Post Iniciar sesión en Azure (OIDC)	2026-12-13T14:06:07.8258011Z [command]/usr/bin/az account clear
+Autenticación OIDC (prod)	Complete job	﻿2026-12-13T14:06:08.2162628Z Cleaning up orphan processes
+Autenticación OIDC (prod)	Complete job	2026-12-13T14:06:08.2553257Z Terminate orphan process: pid (2328) (python3)

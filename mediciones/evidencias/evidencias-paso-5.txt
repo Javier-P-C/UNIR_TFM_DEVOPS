@@ -1,0 +1,16 @@
+== federated-credential ==
+system:serviceaccount:gymscreen:backend
+== oidc issuer y workload identity ==
+true
+true
+== acceso publico de postgresql ==
+Disabled
+== reglas del nsg de la subred de la base ==
+Name                               ResourceGroup     Priority    SourcePortRanges    SourceAddressPrefixes    SourceASG    Access    Protocol    Direction    DestinationPortRanges    DestinationAddressPrefixes    DestinationASG
+---------------------------------  ----------------  ----------  ------------------  -----------------------  -----------  --------  ----------  -----------  -----------------------  ----------------------------  ----------------
+denegar-resto-vnet                 rg-tfm-unir-prod  4000        *                   VirtualNetwork           None         Deny      *           Inbound      *                        *                             None
+permitir-postgresql-desde-cluster  rg-tfm-unir-prod  100         *                   10.20.0.0/22             None         Allow     Tcp         Inbound      5432                     10.20.4.0/24                  None
+== enlace de la zona dns privada ==
+LinkName                   ResourceGroup     RegistrationEnabled    VirtualNetwork                                                                                                                                      LinkState    ProvisioningState
+-------------------------  ----------------  ---------------------  --------------------------------------------------------------------------------------------------------------------------------------------------  -----------  -------------------
+enlace-vnet-tfm-unir-prod  rg-tfm-unir-prod  False                  /subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-prod/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-prod  Completed    Succeeded

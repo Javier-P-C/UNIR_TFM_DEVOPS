@@ -19,6 +19,13 @@ Hay una carpeta por ejecución, y su nombre es el identificador que la propia ej
 | `codigo/30-11-2026-b` | Código | producción | Repetición 2 |
 | `codigo/30-11-2026-c` | Código | producción | Repetición 3 |
 
+Junto a las dos carpetas de procedimiento hay una tercera, `evidencias`, que no contiene ejecuciones medidas. Guarda las salidas que respaldan las comprobaciones que cita el Anexo E.
+
+| Archivo | Qué demuestra |
+|---|---|
+| `evidencias/paso-5-controles-prod.txt` | Salida del paso 5.6 del runbook de la capa de entorno sobre el entorno de producción: credencial federada del backend, emisor OIDC e identidad de carga de trabajo del clúster, acceso público de PostgreSQL deshabilitado, reglas del grupo de seguridad de la subred de la base y enlace de la zona DNS privada |
+| `evidencias/oidc-github-prod.txt` | Registro completo del workflow de prueba de autenticación lanzado sobre el entorno `prod`. Muestra el token federado que emite GitHub, el inicio de sesión en Azure y en AWS por OIDC, y que las credenciales de AWS son temporales y quedan enmascaradas |
+
 ## Archivos
 
 - `marcas.tsv`: una línea por marca de tiempo, con la hora UTC, el identificador de la ejecución, el recorrido o el entorno, y el nombre de la marca. Lo escribe la función `marca` que define el paso 0 de cada runbook. De aquí salen todos los tiempos que reporta la memoria.
@@ -31,7 +38,10 @@ Hay una carpeta por ejecución, y su nombre es el identificador que la propia ej
 - Solo `codigo/30-11-2026-b` conserva el `inventario-10`, el intermedio entre las dos destrucciones. Es también una verificación fuera del tramo medido, en el paso 10.4, y se ejecutó una sola vez. El que sí existe cuenta los mismos trece recursos que el `inventario-5`, que es lo que el runbook predice mientras la infraestructura sigue en pie.
 - La ejecución de desarrollo es anterior a la convención de nombrar el inventario por su paso, así que sus archivos conservan la marca de tiempo local. El de las 17:23 es posterior a crear la infraestructura y el de las 18:30 posterior a destruirla. Los tres intermedios son comprobaciones repetidas durante la destrucción.
 - Las ejecuciones manuales no tienen registros de Terraform porque el procedimiento no lo usa.
+- Las evidencias se después de las series medidas. Comprueban controles que no cambian entre ejecuciones, de modo que no forman parte de ninguna medición y no aparecen en la tabla de ejecuciones.
 
 ## Contenido sensible
 
 Ningún archivo contiene secretos. Los inventarios listan tipos y nombres de recursos, incluidos los nombres de los secretos de Secrets Manager pero no sus valores. Las salidas de Terraform se generaron con `-no-color` y no incluyen valores marcados como sensibles.
+
+El registro del workflow contiene identificadores de suscripción, de tenant y de cuenta de AWS, además del ARN del rol que asume GitHub. No son secretos y sin credenciales no dan acceso a nada. El identificador de cliente de la aplicación de Azure y las credenciales temporales de AWS aparecen enmascarados, porque GitHub los trata como valores sensibles.
