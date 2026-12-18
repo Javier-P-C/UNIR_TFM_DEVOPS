@@ -4,6 +4,7 @@ backend/env.local
 *.tsv
 *.log
 !mediciones/**/*.tsv
+!mediciones/**/*.log
 
 __pycache__/
 *.pyc

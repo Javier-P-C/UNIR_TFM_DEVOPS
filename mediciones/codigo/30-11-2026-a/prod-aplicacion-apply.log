@@ -1,0 +1,88 @@
+Acquiring state lock. This may take a few moments...
+module.aplicacion.terraform_data.restauracion[0]: Creating...
+module.aplicacion.terraform_data.restauracion[0]: Provisioning with 'local-exec'...
+module.aplicacion.terraform_data.restauracion[0] (local-exec): Executing: ["bash" "../modulos/aplicacion/restaurar-respaldo.sh"]
+module.controladores.helm_release.envoy_gateway: Creating...
+module.aplicacion.terraform_data.restauracion[0] (local-exec): pod/restauracion-respaldo created
+module.aplicacion.terraform_data.restauracion[0] (local-exec): pod/restauracion-respaldo condition met
+module.aplicacion.terraform_data.restauracion[0] (local-exec): Base tfm sin esquema: se restaura s3://tfm-unir-respaldos-jpc/prod/linea-base/tfm.dump (versión 4ySapuLY.0uU.sUp37NDuOz.lduyy179)
+module.aplicacion.terraform_data.restauracion[0]: Still creating... [00m10s elapsed]
+module.controladores.helm_release.envoy_gateway: Still creating... [00m10s elapsed]
+module.aplicacion.terraform_data.restauracion[0] (local-exec): RESTAURADO: s3://tfm-unir-respaldos-jpc/prod/linea-base/tfm.dump (versión 4ySapuLY.0uU.sUp37NDuOz.lduyy179) en tfm
+module.aplicacion.terraform_data.restauracion[0]: Creation complete after 12s [id=5692fe36-914c-d320-d767-41ffa0ca6a43]
+module.controladores.helm_release.envoy_gateway: Still creating... [00m20s elapsed]
+module.controladores.helm_release.envoy_gateway: Still creating... [00m30s elapsed]
+module.controladores.helm_release.envoy_gateway: Creation complete after 32s [id=eg]
+module.controladores.terraform_data.espera_balanceador: Creating...
+module.controladores.terraform_data.espera_balanceador: Creation complete after 0s [id=7d819da4-9b4c-0cf5-8222-3c3bf3c99b12]
+module.controladores.kubectl_manifest.gatewayclass: Creating...
+module.controladores.helm_release.cert_manager: Creating...
+module.controladores.kubectl_manifest.gatewayclass: Creation complete after 0s [id=/apis/gateway.networking.k8s.io/v1/gatewayclasses/envoy]
+module.controladores.helm_release.cert_manager: Still creating... [00m10s elapsed]
+module.controladores.helm_release.cert_manager: Still creating... [00m20s elapsed]
+module.controladores.helm_release.cert_manager: Still creating... [00m30s elapsed]
+module.controladores.helm_release.cert_manager: Creation complete after 36s [id=cert-manager]
+module.controladores.kubectl_manifest.emisor["letsencrypt-staging"]: Creating...
+module.controladores.kubectl_manifest.emisor["letsencrypt-prod"]: Creating...
+module.controladores.kubectl_manifest.emisor["letsencrypt-prod"]: Creation complete after 0s [id=/apis/cert-manager.io/v1/clusterissuers/letsencrypt-prod]
+module.controladores.kubectl_manifest.emisor["letsencrypt-staging"]: Creation complete after 1s [id=/apis/cert-manager.io/v1/clusterissuers/letsencrypt-staging]
+module.aplicacion.terraform_data.controladores: Creating...
+module.aplicacion.terraform_data.controladores: Creation complete after 0s [id=c959b5d6-95b6-33c8-d16b-14163478c616]
+module.aplicacion.kubectl_manifest.namespace["Namespace/gymscreen"]: Creating...
+module.aplicacion.kubectl_manifest.namespace["Namespace/gymscreen"]: Creation complete after 0s [id=/api/v1/namespaces/gymscreen]
+module.aplicacion.kubectl_manifest.objeto["Service/frontend"]: Creating...
+module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen-redireccion"]: Creating...
+module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen"]: Creating...
+module.aplicacion.kubectl_manifest.objeto["Service/backend"]: Creating...
+module.aplicacion.kubectl_manifest.objeto["ServiceAccount/backend"]: Creating...
+module.aplicacion.kubectl_manifest.objeto["ConfigMap/backend-config-4gkmgc6728"]: Creating...
+module.aplicacion.kubectl_manifest.gateway["Gateway/gymscreen"]: Creating...
+module.aplicacion.kubectl_manifest.objeto["ServiceAccount/backend"]: Creation complete after 0s [id=/api/v1/namespaces/gymscreen/serviceaccounts/backend]
+module.aplicacion.kubectl_manifest.objeto["ConfigMap/backend-config-4gkmgc6728"]: Creation complete after 0s [id=/api/v1/namespaces/gymscreen/configmaps/backend-config-4gkmgc6728]
+module.aplicacion.kubectl_manifest.objeto["Service/frontend"]: Creation complete after 0s [id=/api/v1/namespaces/gymscreen/services/frontend]
+module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen-redireccion"]: Creation complete after 0s [id=/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/httproutes/gymscreen-redireccion]
+module.aplicacion.kubectl_manifest.objeto["Service/backend"]: Creation complete after 0s [id=/api/v1/namespaces/gymscreen/services/backend]
+module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen"]: Creation complete after 3s [id=/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/httproutes/gymscreen]
+module.aplicacion.kubectl_manifest.job["Job/migrate"]: Creating...
+module.aplicacion.kubectl_manifest.gateway["Gateway/gymscreen"]: Still creating... [00m10s elapsed]
+module.aplicacion.kubectl_manifest.gateway["Gateway/gymscreen"]: Creation complete after 12s [id=/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/gateways/gymscreen]
+module.aplicacion.data.kubernetes_resource.gateway["Gateway/gymscreen"]: Reading...
+module.aplicacion.kubectl_manifest.job["Job/migrate"]: Still creating... [00m10s elapsed]
+module.aplicacion.data.kubernetes_resource.gateway["Gateway/gymscreen"]: Read complete after 3s
+module.aplicacion.kubectl_manifest.job["Job/migrate"]: Creation complete after 15s [id=/apis/batch/v1/namespaces/gymscreen/jobs/migrate]
+module.aplicacion.kubectl_manifest.deployment["Deployment/backend"]: Creating...
+module.aplicacion.kubectl_manifest.deployment["Deployment/frontend"]: Creating...
+module.aplicacion.kubectl_manifest.deployment["Deployment/frontend"]: Creation complete after 5s [id=/apis/apps/v1/namespaces/gymscreen/deployments/frontend]
+module.aplicacion.kubectl_manifest.deployment["Deployment/backend"]: Creation complete after 6s [id=/apis/apps/v1/namespaces/gymscreen/deployments/backend]
+module.publicacion.aws_route53_record.host: Creating...
+module.publicacion.aws_route53_record.host: Still creating... [00m10s elapsed]
+module.publicacion.aws_route53_record.host: Still creating... [00m20s elapsed]
+module.publicacion.aws_route53_record.host: Still creating... [00m30s elapsed]
+module.publicacion.aws_route53_record.host: Creation complete after 31s [id=Z0419052V013OMK2HXPT_gymscreenapp.com_A]
+module.publicacion.kubectl_manifest.certificado: Creating...
+module.publicacion.kubectl_manifest.certificado: Still creating... [00m10s elapsed]
+module.publicacion.kubectl_manifest.certificado: Still creating... [00m20s elapsed]
+module.publicacion.kubectl_manifest.certificado: Creation complete after 26s [id=/apis/cert-manager.io/v1/namespaces/gymscreen/certificates/gymscreen-tls]
+module.publicacion.data.http.criterio: Reading...
+module.publicacion.data.http.criterio: Still reading... [00m10s elapsed]
+module.publicacion.data.http.criterio: Read complete after 12s [id=https://gymscreenapp.com/api/v1/muscle-groups/]
+Releasing state lock. This may take a few moments...
+
+Apply complete! Resources: 21 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+conteos = {
+  "Abdomen" = 0
+  "Bíceps" = 12
+  "Cuadríceps" = 9
+  "Espalda" = 14
+  "Gemelos" = 0
+  "Glúteos" = 14
+  "Hombros" = 14
+  "Isquiotibiales" = 0
+  "Pectorales" = 12
+  "Tríceps" = 12
+}
+gateway_ip = "20.12.117.52"
+url = "https://gymscreenapp.com/"
