@@ -445,35 +445,123 @@ marca "11 fin"
    - `terraform state list` no devuelve nada.
 
 ## Actualización de la aplicación
-Cambia la etiqueta de las imágenes en un entorno que ya está en pie. Es un procedimiento propio, con su propia medición. Ejecuta un subconjunto de los pasos anteriores tal como están, sin cambiarlos.
+Cambia la etiqueta de las imágenes en un entorno que ya está en pie. Es un procedimiento propio, con su propia medición, y se puede seguir sin el resto del runbook. Sus comandos son los de los pasos 6.2, 7 y 8, con las mismas marcas, para que los tiempos sean comparables con los de la creación.
 
-Requisitos, fuera de la medición:
+### Requisitos (fuera de la medición)
 - Entorno con la configuración de aplicación aplicada y sin destruir. Da igual si se levantó con los pasos 0 a 8 o con el workflow de infraestructura: los dos caminos escriben en el mismo estado y el plan de la actualización es el mismo. En la serie de mediciones se ejecuta sobre un entorno de producción levantado por el workflow, que es el mismo tipo de entorno al que despliega el workflow de despliegues.
-- Imágenes del backend y del frontend construidas y publicadas en el ACR con una etiqueta nueva, con los comandos del requisito P3 de `k8s/docs/runbook-linea-base-produccion.md`. Quedan fuera de la medición, igual que en la línea base.
-- Terminal preparada:
-  - el punto 0.1 con `EJECUCION=actualizacion-<n>` (`<n>`: 1, 2, 3…) y `TRABAJO=~/mediciones/$EJECUCION`;
-  - `RAIZ` del punto 0.2;
-  - `cd $RAIZ/terraform/entorno/azure/aplicacion/$ENTORNO`.
-- Terraform 1.17.1 y kubectl v1.35.10 con kustomize v5.7.1, las mismas versiones que fijan los workflows (párrafo «Versiones fijas» de `terraform/docs/runbook-workflows.md`). `terraform version | head -1` devuelve `Terraform v1.17.1`, y `kubectl version --client` devuelve `Client Version: v1.35.10` y `Kustomize Version: v5.7.1`. Si no coinciden, el plan del paso 7 saldrá distinto de `1 to add, 2 to change, 1 to destroy`, y la medición no sirve como referencia.
-- Los valores con que se aplicó la aplicación: `terraform output valores_sesion`. Salvo la etiqueta, el paso 6.2 los repite.
+- Terminal bash de WSL con `az`, `aws`, `docker`, `jq`, Terraform y kubectl. Todo el procedimiento se hace en una sola terminal: las variables y la función `marca` no pasan a otras.
+  - `az account show` muestra la suscripción del proyecto, y `aws sts get-caller-identity` la cuenta del proyecto.
+  - Terraform 1.17.1 y kubectl v1.35.10 con kustomize v5.7.1, las mismas versiones que fijan los workflows (párrafo «Versiones fijas» de `terraform/docs/runbook-workflows.md`). `terraform version | head -1` devuelve `Terraform v1.17.1`, y `kubectl version --client` devuelve `Client Version: v1.35.10` y `Kustomize Version: v5.7.1`. Si no coinciden, el plan saldrá distinto de `1 to add, 2 to change, 1 to destroy`, y la medición no sirve como referencia.
 
-Pasos:
+### Preparación (fuera de la medición)
+1. Registro de la ejecución, desde cualquier directorio del repositorio:
+   ```bash
+   export ENTORNO=prod                          # o dev
+   export EJECUCION=actualizacion-<n>           # 1, 2, 3…
+   export TRABAJO=~/mediciones/$EJECUCION       # archivos de la ejecución, fuera del repositorio
+   mkdir -p $TRABAJO
+   set -o pipefail                              # terraform ... | tee devuelve el código de terraform
+   marca() { printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$EJECUCION" "$ENTORNO" "$*" | tee -a $TRABAJO/marcas.tsv; }
+   export RAIZ=$(git rev-parse --show-toplevel)
+   ```
+   Verificación: `marca prueba` imprime una línea con la hora UTC. Después, `rm $TRABAJO/marcas.tsv` para que el registro empiece vacío.
+2. Imágenes con la etiqueta nueva. Se construyen desde la raíz del repositorio, sin cambios locales en lo que entra en la imagen, para que la etiqueta corresponda exactamente al código de la imagen. Hace falta `docker` con BuildKit:
+   ```bash
+   cd $RAIZ
+   git status --short -- backend frontend docker k8s db terraform   # debe salir vacío
+   export TAG=$(git rev-parse --short=7 HEAD)
+   export ACR_NOMBRE=$(terraform -chdir=terraform/base/azure output -raw acr_nombre)
+   export ACR_SERVIDOR=$(terraform -chdir=terraform/base/azure output -raw acr_servidor)
+   az acr login -n $ACR_NOMBRE --expose-token --query accessToken -o tsv \
+     | docker login $ACR_SERVIDOR -u 00000000-0000-0000-0000-000000000000 --password-stdin
+   docker build -f docker/backend/Dockerfile  -t $ACR_SERVIDOR/gymscreen-backend:$TAG .
+   docker build -f docker/frontend/Dockerfile -t $ACR_SERVIDOR/gymscreen-frontend:$TAG .
+   docker push $ACR_SERVIDOR/gymscreen-backend:$TAG
+   docker push $ACR_SERVIDOR/gymscreen-frontend:$TAG
+   ```
+   Verificación: `az acr repository show-tags -n $ACR_NOMBRE --repository gymscreen-backend -o tsv` incluye `$TAG`, y lo mismo con `gymscreen-frontend`.
+3. Directorio de la aplicación y valores con que se aplicó:
+   ```bash
+   cd $RAIZ/terraform/entorno/azure/aplicacion/$ENTORNO
+   test -f backend.hcl
+   terraform init -reconfigure -backend-config=backend.hcl
+   export VALORES=$(terraform output -json valores_sesion)
+   echo "$VALORES"
+   ```
+   Verificación:
+   - `echo "$VALORES"` muestra `tag_imagenes`, `emisor_certificado`, `respaldo_version` y `conteos_version`;
+   - `[ "$(jq -r .tag_imagenes <<<"$VALORES")" != "$TAG" ] && echo nueva` imprime `nueva`.
+
+   Si no imprime `nueva`, `$TAG` es la etiqueta ya desplegada. Desplegar la misma etiqueta no es una actualización medible: el plan termina con `No changes`, no hay nada que aplicar y la ejecución no se registra.
+
+### Variables
 ```bash
 marca "6 inicio"
 ```
-1. Paso 6, punto 2, con `TF_VAR_tag_imagenes` igual a la etiqueta nueva. Después, `marca "6 fin"`.
-2. Paso 7. La verificación del plan es distinta: `Plan: 1 to add, 2 to change, 1 to destroy`. Los dos Deployments cambian de imagen, y el Job `migrate` se destruye y se vuelve a crear porque su plantilla no admite cambios. Ningún otro recurso aparece.
-3. Paso 8, hasta `marca "8 fin"`.
-
-Medición: de «6 inicio» a «8 fin». Las marcas intermedias de los pasos 6, 7 y 8 se escriben igual que en la creación.
-
-Desplegar la misma etiqueta no es una actualización medible. Si `TF_VAR_tag_imagenes` es la que ya está desplegada, el plan del paso 7 termina con `No changes`. En ese caso no hay nada que aplicar y la ejecución no se registra.
-
-Registro: los archivos de `$TRABAJO` van a `mediciones/codigo/actualizacion-<n>/`. Son `marcas.tsv`, la salida del apply del paso 8 (`<entorno>-aplicacion-apply.log`) y el inventario, si se genera. La carpeta `codigo/` corresponde al instrumento, que es la terminal, y no al origen del entorno.
+Los valores de la sesión y de la cuenta. Todos, salvo la etiqueta, son los mismos con que se aplicó:
 ```bash
+export TF_VAR_suscripcion_id=$(terraform -chdir=../../../../base/azure output -raw suscripcion_id)
+# Solo el valor entre comillas: base/aws/backend.hcl puede tener finales de línea CRLF
+export TF_VAR_cuenta_estado=$(sed -n 's/^storage_account_name *= *"\([^"]*\)".*/\1/p' backend.hcl)
+export TF_VAR_bucket_estado_aws=$(sed -n 's/^bucket *= *"\([^"]*\)".*/\1/p' ../../../../base/aws/backend.hcl)
+export TF_VAR_tag_imagenes=$TAG
+export TF_VAR_emisor_certificado=$(jq -r .emisor_certificado <<<"$VALORES")
+# Solo con datos = "respaldo"
+export DATOS=$(sed -n 's/^datos *= *"\([^"]*\)".*/\1/p' terraform.tfvars)
+if [ "$DATOS" = respaldo ]; then
+  export TF_VAR_respaldo_version=$(jq -r .respaldo_version <<<"$VALORES")
+  export TF_VAR_conteos_version=$(jq -r .conteos_version <<<"$VALORES")
+fi
+```
+Verificación:
+- `env | grep TF_VAR_` muestra cinco valores, o siete con `datos = "respaldo"`, sin vacíos ni `null`;
+- `env | grep TF_VAR_ | grep -c $'\r'` devuelve `0`.
+
+```bash
+marca "6 fin"
+```
+
+### Inicializar y plan
+```bash
+marca "7 inicio"
+terraform init -reconfigure -backend-config=backend.hcl
+terraform plan -out=plan.tfplan
+```
+Verificación:
+- el init termina con `Terraform has been successfully initialized!`, y `git diff --exit-code .terraform.lock.hcl` termina con código `0`;
+- el plan termina con `Plan: 1 to add, 2 to change, 1 to destroy`. Los dos Deployments cambian de imagen, y el Job `migrate` se destruye y se vuelve a crear porque su plantilla no admite cambios. Ningún otro recurso aparece.
+
+Si el plan no da exactamente eso, no se aplica: la ejecución no sirve como referencia.
+
+```bash
+marca "7 fin"
+```
+
+### Aplicar
+```bash
+marca "8 inicio"
+terraform apply -no-color plan.tfplan 2>&1 | tee -a $TRABAJO/$ENTORNO-aplicacion-apply.log
+```
+El apply termina con `Apply complete! Resources: 1 added, 2 changed, 1 destroyed.`. Antes de terminar repite el `GET https://<host>/api/v1/muscle-groups/` del criterio de respuesta. Si falla, el error y su corrección se anotan en la hoja de registro. Corregida la causa, se genera otro plan y se vuelve a aplicar, guardando las dos salidas en el mismo archivo. El tiempo de la repetición queda dentro del tramo.
+```bash
+terraform plan -no-color -out=plan.tfplan 2>&1 | tee -a $TRABAJO/$ENTORNO-aplicacion-apply.log
+terraform apply -no-color plan.tfplan 2>&1 | tee -a $TRABAJO/$ENTORNO-aplicacion-apply.log
+```
+
+Cuando el apply termina bien:
+```bash
+marca "8 fin"
+```
+
+Medición: de «6 inicio» a «8 fin».
+
+### Registro (fuera de la medición)
+Los archivos de `$TRABAJO` van a `mediciones/codigo/actualizacion-<n>/`. Son `marcas.tsv`, la salida del apply (`<entorno>-aplicacion-apply.log`) y el inventario, si se genera. La carpeta `codigo/` corresponde al instrumento, que es la terminal, y no al origen del entorno.
+```bash
+rm -f plan.tfplan
 mkdir -p $RAIZ/mediciones/codigo/$EJECUCION && cp $TRABAJO/* $RAIZ/mediciones/codigo/$EJECUCION/
 ```
-En la hoja de registro, una fila con la ejecución, el commit, la etiqueta anterior y la nueva, y el tiempo de «6 inicio» a «8 fin».
+En la hoja de registro, una fila con la ejecución, el commit (`$TAG`), la etiqueta anterior (`tag_imagenes` de `$VALORES`) y la nueva, y el tiempo de «6 inicio» a «8 fin».
 
 La actualización no interviene en la medición de creación ni en la de destrucción del ciclo en el que se ejecuta, y tampoco hace falta para medirlas. No cambia el número de recursos del estado: los Deployments solo cambian de atributo y el Job se reemplaza. Por eso el inventario previo a la destrucción sigue dando los mismos recursos.
 
