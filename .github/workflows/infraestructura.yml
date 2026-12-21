@@ -67,6 +67,10 @@ permissions:
 env:
   TF_VERSION: 1.17.1   # la misma versión que las ejecuciones desde la terminal
   TF_INPUT: "0"
+  # kubectl fijo, el mismo binario que la terminal (kustomize v5.7.1): Terraform renderiza el
+  # overlay con kubectl kustomize, y otra versión podría generar otros manifiestos y otro plan
+  KUBECTL_VERSION: v1.35.10
+  KUBECTL_SHA256: c49a28f1f4efc4d475ed05f47f2ce8e563bf7bef69ed77fe1b924ea6d83b6327
 
 defaults:
   run:
@@ -222,6 +226,17 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: tfm-unir-plan-${{ github.run_id }}
 
+      - name: Instalar kubectl
+        run: |
+          # Versión fija (KUBECTL_VERSION): el plan de aplicación renderiza el overlay con su kustomize
+          dir="$RUNNER_TEMP/kubectl"
+          mkdir -p "$dir"
+          curl -fsSLo "$dir/kubectl" "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/amd64/kubectl"
+          echo "$KUBECTL_SHA256  $dir/kubectl" | sha256sum -c -
+          chmod +x "$dir/kubectl"
+          echo "$dir" >> "$GITHUB_PATH"
+          "$dir/kubectl" version --client
+
       - name: Variables
         env:
           PR_NUMERO: ${{ github.event.pull_request.number }}
@@ -343,7 +358,7 @@ jobs:
       - name: Hora de inicio
         run: date -u +%Y-%m-%dT%H:%M:%SZ > "$RUNNER_TEMP/requisitos-inicio"
 
-      # ---- Congelación: antes de registrar nada (apartado 7 de terraform/docs/runbook-workflows.md) ----
+      # ---- Congelación: antes de registrar nada (apartado 8 de terraform/docs/runbook-workflows.md) ----
       - name: Obtener el repositorio
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -411,6 +426,17 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: tfm-unir-crear-${{ github.run_id }}
           role-duration-seconds: 7200   # el máximo del rol en la capa base
+
+      - name: Instalar kubectl
+        run: |
+          # Versión fija (KUBECTL_VERSION): la aplicación renderiza el overlay con su kustomize
+          dir="$RUNNER_TEMP/kubectl"
+          mkdir -p "$dir"
+          curl -fsSLo "$dir/kubectl" "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/amd64/kubectl"
+          echo "$KUBECTL_SHA256  $dir/kubectl" | sha256sum -c -
+          chmod +x "$dir/kubectl"
+          echo "$dir" >> "$GITHUB_PATH"
+          "$dir/kubectl" version --client
 
       - name: Herramientas
         run: |
@@ -688,7 +714,7 @@ jobs:
       - name: Hora de inicio
         run: date -u +%Y-%m-%dT%H:%M:%SZ > "$RUNNER_TEMP/requisitos-inicio"
 
-      # ---- Congelación: antes de registrar nada (apartado 7 de terraform/docs/runbook-workflows.md) ----
+      # ---- Congelación: antes de registrar nada (apartado 8 de terraform/docs/runbook-workflows.md) ----
       - name: Obtener el repositorio
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -758,6 +784,17 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: tfm-unir-destruir-${{ github.run_id }}
           role-duration-seconds: 7200
+
+      - name: Instalar kubectl
+        run: |
+          # Versión fija (KUBECTL_VERSION): la aplicación renderiza el overlay con su kustomize
+          dir="$RUNNER_TEMP/kubectl"
+          mkdir -p "$dir"
+          curl -fsSLo "$dir/kubectl" "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/amd64/kubectl"
+          echo "$KUBECTL_SHA256  $dir/kubectl" | sha256sum -c -
+          chmod +x "$dir/kubectl"
+          echo "$dir" >> "$GITHUB_PATH"
+          "$dir/kubectl" version --client
 
       - name: Herramientas
         run: |

@@ -20,6 +20,10 @@ Hay una carpeta por ejecución, y su nombre es el identificador que la propia ej
 | `codigo/30-11-2026-c` | Código | producción | Repetición 3 |
 | `automatizado/<ejecucion>` | Automatizado | desarrollo o producción | Una carpeta por ejecución de un workflow, con el artefacto `mediciones-<ejecucion>` descargado tal cual (apartado 6 de `terraform/docs/runbook-workflows.md`). Un ciclo de creación y destrucción con `infraestructura.yml` lleva un identificador `DD-MM-AAAA-x`, y un despliegue con `despliegues.yml` uno `DD-MM-AAAA-<entorno>-<commit corto>` |
 
+La carpeta de una ejecución corresponde al instrumento con que se hizo, no al origen del entorno. Una ejecución desde la terminal va en `codigo/` aunque el entorno lo levantara un workflow.
+
+`automatizado/serie.tsv` es la hoja de la serie automatizada. Tiene una línea por ejecución, con la etiqueta de la serie a la que pertenece, su identificador, los de GitHub, el commit, la etiqueta, el resultado y las incidencias (apartado 7 de `terraform/docs/runbook-workflows.md`).
+
 Junto a las tres carpetas de procedimiento hay una cuarta, `evidencias`, que no contiene ejecuciones medidas. Guarda las salidas que respaldan las comprobaciones que cita el Anexo E.
 
 | Archivo | Qué demuestra |

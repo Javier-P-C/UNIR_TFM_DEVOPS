@@ -444,6 +444,39 @@ marca "11 fin"
    - `az appconfig kv list -n $APPCS_NOMBRE --key DB_HOST --label $ENTORNO --auth-mode login -o tsv` no devuelve nada.
    - `terraform state list` no devuelve nada.
 
+## Actualización de la aplicación
+Cambia la etiqueta de las imágenes en un entorno que ya está en pie. Es un procedimiento propio, con su propia medición. Ejecuta un subconjunto de los pasos anteriores tal como están, sin cambiarlos.
+
+Requisitos, fuera de la medición:
+- Entorno con la configuración de aplicación aplicada y sin destruir. Da igual si se levantó con los pasos 0 a 8 o con el workflow de infraestructura: los dos caminos escriben en el mismo estado y el plan de la actualización es el mismo. En la serie de mediciones se ejecuta sobre un entorno de producción levantado por el workflow, que es el mismo tipo de entorno al que despliega el workflow de despliegues.
+- Imágenes del backend y del frontend construidas y publicadas en el ACR con una etiqueta nueva, con los comandos del requisito P3 de `k8s/docs/runbook-linea-base-produccion.md`. Quedan fuera de la medición, igual que en la línea base.
+- Terminal preparada:
+  - el punto 0.1 con `EJECUCION=actualizacion-<n>` (`<n>`: 1, 2, 3…) y `TRABAJO=~/mediciones/$EJECUCION`;
+  - `RAIZ` del punto 0.2;
+  - `cd $RAIZ/terraform/entorno/azure/aplicacion/$ENTORNO`.
+- Terraform 1.17.1 y kubectl v1.35.10 con kustomize v5.7.1, las mismas versiones que fijan los workflows (párrafo «Versiones fijas» de `terraform/docs/runbook-workflows.md`). `terraform version | head -1` devuelve `Terraform v1.17.1`, y `kubectl version --client` devuelve `Client Version: v1.35.10` y `Kustomize Version: v5.7.1`. Si no coinciden, el plan del paso 7 saldrá distinto de `1 to add, 2 to change, 1 to destroy`, y la medición no sirve como referencia.
+- Los valores con que se aplicó la aplicación: `terraform output valores_sesion`. Salvo la etiqueta, el paso 6.2 los repite.
+
+Pasos:
+```bash
+marca "6 inicio"
+```
+1. Paso 6, punto 2, con `TF_VAR_tag_imagenes` igual a la etiqueta nueva. Después, `marca "6 fin"`.
+2. Paso 7. La verificación del plan es distinta: `Plan: 1 to add, 2 to change, 1 to destroy`. Los dos Deployments cambian de imagen, y el Job `migrate` se destruye y se vuelve a crear porque su plantilla no admite cambios. Ningún otro recurso aparece.
+3. Paso 8, hasta `marca "8 fin"`.
+
+Medición: de «6 inicio» a «8 fin». Las marcas intermedias de los pasos 6, 7 y 8 se escriben igual que en la creación.
+
+Desplegar la misma etiqueta no es una actualización medible. Si `TF_VAR_tag_imagenes` es la que ya está desplegada, el plan del paso 7 termina con `No changes`. En ese caso no hay nada que aplicar y la ejecución no se registra.
+
+Registro: los archivos de `$TRABAJO` van a `mediciones/codigo/actualizacion-<n>/`. Son `marcas.tsv`, la salida del apply del paso 8 (`<entorno>-aplicacion-apply.log`) y el inventario, si se genera. La carpeta `codigo/` corresponde al instrumento, que es la terminal, y no al origen del entorno.
+```bash
+mkdir -p $RAIZ/mediciones/codigo/$EJECUCION && cp $TRABAJO/* $RAIZ/mediciones/codigo/$EJECUCION/
+```
+En la hoja de registro, una fila con la ejecución, el commit, la etiqueta anterior y la nueva, y el tiempo de «6 inicio» a «8 fin».
+
+La actualización no interviene en la medición de creación ni en la de destrucción del ciclo en el que se ejecuta, y tampoco hace falta para medirlas. No cambia el número de recursos del estado: los Deployments solo cambian de atributo y el Job se reemplaza. Por eso el inventario previo a la destrucción sigue dando los mismos recursos.
+
 ## Hoja de registro
 Una fila por ejecución, con el resumen. El detalle está en `$TRABAJO`: `marcas.tsv`, las cuatro salidas de Terraform (`<entorno>-<configuración>-apply.log` y `-destroy.log`) y los tres inventarios (`inventario-5.tsv`, `inventario-10.tsv` e `inventario-11.tsv`). Se conservan junto a la hoja, y la fila solo las referencia.
 

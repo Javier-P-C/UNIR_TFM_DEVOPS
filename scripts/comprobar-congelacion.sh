@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Comprueba que lo que participa en el ciclo medido es idéntico a lo de la última etiqueta de
-# congelación, ciclo-automatizado-<n> (apartado 7 de terraform/docs/runbook-workflows.md).
+# congelación, ciclo-automatizado-<n> (apartado 8 de terraform/docs/runbook-workflows.md).
 #
 # Lo ejecutan como primer paso los workflows de la serie automatizada (infraestructura.yml al crear
 # y al destruir, y despliegues.yml), para que ninguna ejecución salga con el instrumento cambiado.
@@ -57,5 +57,5 @@ fi
 echo "RESULTADO: el instrumento difiere de $etiqueta:"
 git diff --stat "$base" "$commit" -- "${RUTAS[@]}" | sed 's/^/  /'
 siguiente=$(( ${etiqueta##*-} + 1 ))
-echo "Si el cambio es legítimo, la serie vuelve a empezar: crear ciclo-automatizado-$siguiente y anotar el motivo del descarte de $etiqueta (apartado 7 de terraform/docs/runbook-workflows.md)."
+echo "Si el cambio es legítimo, la serie vuelve a empezar: crear ciclo-automatizado-$siguiente y anotar el motivo del descarte de $etiqueta (apartado 8 de terraform/docs/runbook-workflows.md)."
 exit 1

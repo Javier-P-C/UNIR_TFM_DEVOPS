@@ -42,6 +42,10 @@ permissions:
 env:
   TF_VERSION: 1.17.1
   TF_INPUT: "0"
+  # kubectl fijo, el mismo binario que la terminal (kustomize v5.7.1): Terraform renderiza el
+  # overlay con kubectl kustomize, y otra versión podría generar otros manifiestos y otro plan
+  KUBECTL_VERSION: v1.35.10
+  KUBECTL_SHA256: c49a28f1f4efc4d475ed05f47f2ce8e563bf7bef69ed77fe1b924ea6d83b6327
 
 defaults:
   run:
@@ -57,7 +61,7 @@ jobs:
       entorno: ${{ steps.contexto.outputs.entorno }}
       ejecucion: ${{ steps.contexto.outputs.ejecucion }}
     steps:
-      # Congelación: antes de registrar nada (apartado 7 de terraform/docs/runbook-workflows.md).
+      # Congelación: antes de registrar nada (apartado 8 de terraform/docs/runbook-workflows.md).
       # Si falla, ningún job de la ejecución se lanza.
       - name: Obtener el repositorio
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -171,6 +175,17 @@ jobs:
           npm ci --no-audit --no-fund
           npm run lint    # oxlint
           npm run build   # tsc -b y vite build
+
+      - name: Instalar kubectl
+        run: |
+          # Versión fija (KUBECTL_VERSION): la misma con la que Terraform renderiza el overlay
+          dir="$RUNNER_TEMP/kubectl"
+          mkdir -p "$dir"
+          curl -fsSLo "$dir/kubectl" "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/amd64/kubectl"
+          echo "$KUBECTL_SHA256  $dir/kubectl" | sha256sum -c -
+          chmod +x "$dir/kubectl"
+          echo "$dir" >> "$GITHUB_PATH"
+          "$dir/kubectl" version --client
 
       - name: Manifiestos
         run: |
@@ -473,6 +488,17 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
           role-session-name: tfm-unir-despliegue-${{ github.run_id }}
+
+      - name: Instalar kubectl
+        run: |
+          # Versión fija (KUBECTL_VERSION): la aplicación renderiza el overlay con su kustomize
+          dir="$RUNNER_TEMP/kubectl"
+          mkdir -p "$dir"
+          curl -fsSLo "$dir/kubectl" "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/amd64/kubectl"
+          echo "$KUBECTL_SHA256  $dir/kubectl" | sha256sum -c -
+          chmod +x "$dir/kubectl"
+          echo "$dir" >> "$GITHUB_PATH"
+          "$dir/kubectl" version --client
 
       - name: Herramientas
         run: |

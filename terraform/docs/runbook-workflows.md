@@ -11,6 +11,8 @@ Este documento explica cómo se lanzan los workflows de `.github/workflows/`, qu
 
 En este documento, una ejecución **automatizada** es un ciclo completo hecho con el workflow. El mismo ciclo ejecutado con Terraform desde la terminal (`terraform/docs/runbook-capa-entorno.md`) se llama ejecución **desde la terminal**.
 
+**Versiones fijas.** Los workflows usan Terraform 1.17.1 y kubectl v1.35.10, con kustomize v5.7.1, las mismas que la terminal. kubectl se descarga de `dl.k8s.io` y se comprueba su SHA256 (`KUBECTL_SHA256`). Está fijado porque Terraform renderiza el overlay de `k8s/` con `kubectl kustomize`: otra versión podría generar otros manifiestos y otro plan, y la ejecución ya no se compararía con la de la terminal.
+
 ## 0. Configuración previa (una vez)
 1. Variables de repositorio del paso 7 de `terraform/docs/runbook-arranque-capa-base.md`: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AWS_ROLE_ARN`, `AWS_REGION` y `ACR_SERVIDOR`.
 2. Variables del entorno de GitHub `prod`, solo para entornos con `datos = "respaldo"`: los `VersionId` del respaldo y de los conteos que anota el paso 14 de `k8s/docs/runbook-linea-base-produccion.md` en la hoja de registro. Son los mismos `TF_VAR_respaldo_version` y `TF_VAR_conteos_version` del paso 6.2 del runbook de la capa de entorno.
@@ -64,7 +66,7 @@ El job «Crear» ejecuta, en este orden:
 
 | Parte del job | Paso del runbook | Marcas |
 |---|---|---|
-| Hora de inicio, repositorio, congelación del instrumento (apartado 7), registro, Terraform 1.17.1, sesiones de Azure y AWS, herramientas | Requisitos del paso 0 | `requisitos inicio`, con la hora del primer paso del job, y `requisitos fin` |
+| Hora de inicio, repositorio, congelación del instrumento (apartado 8), registro, Terraform 1.17.1, sesiones de Azure y AWS, herramientas | Requisitos del paso 0 | `requisitos inicio`, con la hora del primer paso del job, y `requisitos fin` |
 | Paridad entre entornos | 0.2 y 0.3 | `0 inicio`, `0 fin` |
 | Infraestructura | 1 a 5 | `1 inicio` a `5 fin` |
 | Aplicación | 6 a 8 | `6 inicio` a `8 fin` |
@@ -94,7 +96,7 @@ El job «Destruir» ejecuta, en este orden:
 
 | Parte del job | Paso del runbook | Marcas |
 |---|---|---|
-| Hora de inicio, repositorio, congelación del instrumento (apartado 7), registro (recupera el artefacto `mediciones-<ejecucion>` más reciente), Terraform, sesiones, `terraform init` de las dos configuraciones y variables de los pasos 1, 6 y 9.3 | Lo que la terminal ya tiene de la creación | `requisitos inicio`, con la hora del primer paso del job, y `requisitos fin` |
+| Hora de inicio, repositorio, congelación del instrumento (apartado 8), registro (recupera el artefacto `mediciones-<ejecucion>` más reciente), Terraform, sesiones, `terraform init` de las dos configuraciones y variables de los pasos 1, 6 y 9.3 | Lo que la terminal ya tiene de la creación | `requisitos inicio`, con la hora del primer paso del job, y `requisitos fin` |
 | Destrucción de la aplicación | 10.1 | `10 inicio`, `10 fin` |
 | Verificación de la aplicación e `inventario-10` | 10.4 | Ninguna |
 | Destrucción de la infraestructura | 11.1 | `11 inicio`, `11 fin` |
@@ -122,7 +124,7 @@ Requisito: el entorno creado, con el apartado 2 o desde la terminal con el códi
 
 | Job | Rama | Qué hace | Marcas |
 |---|---|---|---|
-| Contexto | Las dos | Comprueba la congelación del instrumento (apartado 7): si falla, no se lanza ningún otro job. Elige el entorno y el identificador de la ejecución, `DD-MM-AAAA-<entorno>-<commit corto>` | `commit` y `push`, con la hora del commit y la del push |
+| Contexto | Las dos | Comprueba la congelación del instrumento (apartado 8): si falla, no se lanza ningún otro job. Elige el entorno y el identificador de la ejecución, `DD-MM-AAAA-<entorno>-<commit corto>` | `commit` y `push`, con la hora del commit y la del push |
 | Comprobaciones | Las dos | `manage.py check`, `makemigrations --check --dry-run`, `npm ci`, `npm run lint` (oxlint), `npm run build` (tsc y vite) y `kubectl kustomize` del overlay | `comprobaciones inicio`, `comprobaciones fin` |
 | Construcción y publicación | `dev` | Construye las imágenes que todavía no están en el ACR con esa etiqueta, con los comandos del requisito P3 del runbook de la línea base, y las sube. Una etiqueta que ya existe no se sobrescribe. Guarda la etiqueta y el digest de cada imagen en el artefacto `imagenes-<etiqueta>` | `construccion inicio`, `construccion fin`, `publicacion inicio`, `publicacion fin` |
 | Promoción | `master` | Recorre las ejecuciones correctas de este workflow en la rama `dev`, de la más reciente a la más antigua, y elige la primera cuyo commit tiene el mismo contenido desplegable que el commit de `master`. Toma su etiqueta y sus digests del artefacto `imagenes-<etiqueta>` de esa ejecución | `promocion inicio`, `promocion fin` |
@@ -184,7 +186,73 @@ Los artefactos se conservan el plazo de retención del repositorio (Settings →
    - `cut -f2 mediciones/automatizado/<ejecucion>/marcas.tsv | sort -u` devuelve solo `<ejecucion>`;
    - `grep -c abortada mediciones/automatizado/<ejecucion>/marcas.tsv` devuelve `0` en una ejecución completa.
 
-## 7. Ejecuciones de ajuste y congelación
+## 7. Serie completa
+Procedimiento para ejecutar, desde la congelación hasta el último registro, la serie del apartado 8: ocho ciclos de infraestructura y diez despliegues.
+
+### Entradas
+| Entrada | Valor |
+|---|---|
+| Etiqueta de la serie | `ciclo-automatizado-<n>`, creada con el apartado 8 |
+| Ciclos por entorno | Cuántos de los ocho ciclos son de `dev` y cuántos de `prod`, y en qué orden |
+| Despliegues por entorno | Cuántos de los diez despliegues van a `dev` y cuántos a `prod`, y en qué ciclo se hace cada uno |
+
+### Dependencias
+- **Un entorno cada vez.** La cuota de la región no admite dos entornos a la vez. Un ciclo empieza cuando la destrucción del anterior ha terminado con el inventario final en código `0`, sea del entorno que sea.
+- **Un despliegue necesita su entorno en pie.** Se hace dentro de un ciclo de su entorno, entre el final de «Crear» y el lanzamiento de «Destruir». La destrucción de ese ciclo destruye la aplicación con la última etiqueta desplegada, que toma de `valores_sesion`.
+- **Un despliegue a `prod` necesita un despliegue correcto previo en la rama `dev` con el mismo contenido desplegable** (apartado 4, «Promoción»). Ese despliegue en la rama `dev` necesitó el entorno `dev` en pie cuando se hizo, así que cae dentro de un ciclo de `dev` anterior. Al promocionar, el entorno `dev` ya no tiene que existir: la promoción lee el historial de ejecuciones de la rama `dev` y el artefacto `imagenes-<etiqueta>`, y las imágenes siguen en el ACR. El despliegue a `prod` se hace antes de que caduque ese artefacto (apartado 4, «Limitación conocida»).
+- **Un despliegue a `dev` que falla cuenta en la serie y no se puede promocionar.** El despliegue a `prod` que dependía de él necesita antes otro despliegue correcto en la rama `dev` con ese contenido.
+
+### Orden
+1. Congelación (apartado 8) y hoja de la serie creada (abajo, «Hoja de la serie»).
+2. Para cada ciclo, en el orden de las entradas:
+   1. **Crear** el entorno (apartado 2):
+      - `ejecucion`: un identificador que no se haya usado antes, tampoco en una ejecución de ajuste, porque la destrucción recupera el artefacto más reciente con ese nombre;
+      - `tag_imagenes`: una etiqueta que esté en el ACR; en `prod`, una que ya se haya desplegado bien en la rama `dev`.
+   2. **Despliegues** de ese entorno que tocan en este ciclo, de uno en uno:
+      - a `dev`: un push a la rama `dev` con el commit del despliegue. Un push por despliegue: un push con varios commits lanza una sola ejecución, la del último;
+      - a `prod`: se lleva a `master` el commit cuyo despliegue en la rama `dev` fue correcto, por avance rápido (`git push origin <commit>:master`) o con un merge de ese commit. `master` no puede quedar con contenido desplegable que no estuviera en ese commit.
+   3. **Destruir** el entorno (apartado 3) con el mismo `ejecucion`, cuando el último despliegue del ciclo ha terminado.
+3. Después de cada ejecución, y antes de lanzar la siguiente: recoger su artefacto (apartado 6) y anotarla en la hoja de la serie.
+
+Mientras dura la serie, solo se hacen push a la rama `dev` o a `master` con contenido desplegable los previstos en el orden. Cualquier otro lanza un despliegue que cuenta en la serie, y falla si su entorno no está en pie. Los commits que solo tocan documentación no lanzan despliegues.
+
+### Concurrencia: una ejecución en vuelo por entorno
+Crear, destruir y los despliegues de un mismo entorno comparten el grupo de concurrencia `entorno-<entorno>`. GitHub ejecuta una ejecución del grupo y deja otra esperando. Si llega una tercera, cancela la que esperaba.
+
+Por eso cada ejecución se lanza, o cada push se hace, cuando la anterior del mismo entorno ha terminado: `gh run watch` sobre la anterior, o `gh run list --limit 5` sin ninguna en `queued` ni `in_progress`. Una ejecución cancelada después de la congelación se anota en la hoja como `cancelada`.
+
+### Artefacto de un ciclo: el de la destrucción
+Crear y destruir suben un artefacto con el mismo nombre, `mediciones-<ejecucion>`:
+- el de la creación llega hasta el paso 9;
+- el de la destrucción parte del de la creación y le añade sus marcas, las salidas de los dos destroy y los inventarios 10 y 11 (apartado 5).
+
+El de la destrucción es el registro completo del ciclo, y es el que se descarga, con el identificador de la ejecución de destruir. Si se descargaran los dos en `mediciones/automatizado/`, uno sobrescribiría al otro. Si la destrucción se repitió, se descarga el de la última. Una creación que falla también se destruye con el apartado 3, y se descarga el artefacto de esa destrucción.
+
+### Hoja de la serie
+Cada ejecución se anota al terminar, en `mediciones/automatizado/serie.tsv`. Tiene una línea por ejecución de la serie: un ciclo ocupa una línea, aunque sean dos ejecuciones de GitHub. Se crea con la cabecera:
+
+```bash
+printf 'serie\torden\ttipo\tentorno\tejecucion\tids_github\tcommit\tetiqueta\torigen\tresultado\tincidencia\n' \
+  > mediciones/automatizado/serie.tsv
+```
+
+| Columna | Contenido |
+|---|---|
+| `serie` | Etiqueta de congelación de la serie a la que pertenece la fila, `ciclo-automatizado-<n>` (apartado 8) |
+| `orden` | Posición en la serie, de `1` a `18`. Junto con `serie`, identifica la fila |
+| `tipo` | `ciclo` o `despliegue` |
+| `entorno` | `dev` o `prod` |
+| `ejecucion` | El identificador de la ejecución, que es también el nombre de su carpeta en `mediciones/automatizado/` |
+| `ids_github` | Identificadores de las ejecuciones de GitHub (`gh run list`): en un ciclo, el de crear y el de destruir separados por una coma; en un despliegue, el suyo |
+| `commit` | Commit corto ejecutado |
+| `etiqueta` | Etiqueta de las imágenes: `tag_imagenes` en un ciclo, la desplegada en un despliegue |
+| `origen` | En un despliegue a `prod`, el `ejecucion` del despliegue de la rama `dev` que promociona. Vacío en el resto |
+| `resultado` | `correcta`, `fallida <paso>` con el paso de la marca `abortada`, o `cancelada` |
+| `incidencia` | Qué pasó y qué se hizo, si algo se salió del procedimiento. Vacío si nada |
+
+Si la serie se descarta, se añade una última línea con su etiqueta en `serie`, `resultado` igual a `serie descartada` y el motivo en `incidencia`. Es la anotación del motivo del descarte del apartado 8. La serie siguiente continúa en el mismo archivo, después de esa línea, con su propia etiqueta en `serie` y `orden` desde `1`.
+
+## 8. Ejecuciones de ajuste y congelación
 Es la regla «Congelación» de `k8s/docs/runbook-linea-base-produccion.md`, aplicada a los workflows. La serie automatizada son **ocho ciclos de infraestructura** (crear y destruir) y **diez despliegues**. Como una serie larga es cara de repetir, los workflows se ponen a punto con ejecuciones de ajuste antes de congelar.
 
 ### Qué participa en el ciclo medido
