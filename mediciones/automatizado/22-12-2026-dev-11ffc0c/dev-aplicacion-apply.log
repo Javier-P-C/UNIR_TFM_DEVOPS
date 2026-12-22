@@ -1,0 +1,39 @@
+Acquiring state lock. This may take a few moments...
+module.aplicacion.kubectl_manifest.job["Job/migrate"]: Destroying... [id=/apis/batch/v1/namespaces/gymscreen/jobs/migrate]
+module.aplicacion.kubectl_manifest.job["Job/migrate"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.job["Job/migrate"]: Creating...
+module.aplicacion.kubectl_manifest.job["Job/migrate"]: Still creating... [00m10s elapsed]
+module.aplicacion.kubectl_manifest.job["Job/migrate"]: Creation complete after 11s [id=/apis/batch/v1/namespaces/gymscreen/jobs/migrate]
+module.aplicacion.kubectl_manifest.deployment["Deployment/frontend"]: Modifying... [id=/apis/apps/v1/namespaces/gymscreen/deployments/frontend]
+module.aplicacion.kubectl_manifest.deployment["Deployment/backend"]: Modifying... [id=/apis/apps/v1/namespaces/gymscreen/deployments/backend]
+module.aplicacion.kubectl_manifest.deployment["Deployment/frontend"]: Modifications complete after 8s [id=/apis/apps/v1/namespaces/gymscreen/deployments/frontend]
+module.aplicacion.kubectl_manifest.deployment["Deployment/backend"]: Still modifying... [id=/apis/apps/v1/namespaces/gymscreen/deployments/backend, 00m10s elapsed]
+module.aplicacion.kubectl_manifest.deployment["Deployment/backend"]: Modifications complete after 18s [id=/apis/apps/v1/namespaces/gymscreen/deployments/backend]
+module.publicacion.data.http.criterio: Reading...
+module.publicacion.data.http.criterio: Read complete after 0s [id=https://dev.gymscreenapp.com/api/v1/muscle-groups/]
+Releasing state lock. This may take a few moments...
+
+Apply complete! Resources: 1 added, 2 changed, 1 destroyed.
+
+Outputs:
+
+conteos = {
+  "Abdomen" = 0
+  "Bíceps" = 12
+  "Cuadríceps" = 9
+  "Espalda" = 14
+  "Gemelos" = 0
+  "Glúteos" = 14
+  "Hombros" = 14
+  "Isquiotibiales" = 0
+  "Pectorales" = 12
+  "Tríceps" = 12
+}
+gateway_ip = "135.224.138.228"
+url = "https://dev.gymscreenapp.com/"
+valores_sesion = {
+  "conteos_version" = tostring(null)
+  "emisor_certificado" = "letsencrypt-prod"
+  "respaldo_version" = tostring(null)
+  "tag_imagenes" = "11ffc0c"
+}

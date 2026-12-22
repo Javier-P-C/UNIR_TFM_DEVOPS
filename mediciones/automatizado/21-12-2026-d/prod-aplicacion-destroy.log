@@ -1,0 +1,1216 @@
+data.terraform_remote_state.base_aws: Reading...
+data.terraform_remote_state.base: Reading...
+data.terraform_remote_state.infraestructura: Reading...
+data.terraform_remote_state.base_aws: Read complete after 0s
+data.aws_s3_object.conteos_respaldo[0]: Reading...
+data.terraform_remote_state.base: Read complete after 0s
+data.terraform_remote_state.infraestructura: Read complete after 0s
+data.aws_s3_object.conteos_respaldo[0]: Read complete after 0s [id=tfm-unir-respaldos-jpc/prod/linea-base/conteos.json@M5iKccbCHYTPGInvs9gKgM0vBdIcBPgx]
+data.azurerm_app_configuration.base: Reading...
+module.controladores.data.kubectl_file_documents.emisores: Reading...
+module.controladores.data.kubectl_file_documents.emisores: Read complete after 0s [id=18d37f7b9cd78beb56115cffb8c92d82dd8797ee49b044e43ce34241d19ea08e]
+module.controladores.helm_release.envoy_gateway: Refreshing state... [id=eg]
+module.controladores.terraform_data.espera_balanceador: Refreshing state... [id=e0d80b81-878d-5a5d-84df-e0e39ebf4f8e]
+module.controladores.kubectl_manifest.gatewayclass: Refreshing state... [id=/apis/gateway.networking.k8s.io/v1/gatewayclasses/envoy]
+module.controladores.helm_release.cert_manager: Refreshing state... [id=cert-manager]
+module.controladores.kubectl_manifest.emisor["letsencrypt-staging"]: Refreshing state... [id=/apis/cert-manager.io/v1/clusterissuers/letsencrypt-staging]
+module.controladores.kubectl_manifest.emisor["letsencrypt-prod"]: Refreshing state... [id=/apis/cert-manager.io/v1/clusterissuers/letsencrypt-prod]
+module.aplicacion.terraform_data.controladores: Refreshing state... [id=5808a38a-4d58-84c8-22ad-d5939e35d59e]
+data.azurerm_app_configuration.base: Read complete after 1s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.AppConfiguration/configurationStores/appcs-tfm-unir-4hue]
+data.azurerm_app_configuration_key.cors: Reading...
+data.azurerm_app_configuration_key.db_port: Reading...
+data.azurerm_app_configuration_key.db_name: Reading...
+data.azurerm_app_configuration_key.db_user: Reading...
+data.azurerm_app_configuration_key.db_port: Read complete after 1s [id=https://appcs-tfm-unir-4hue.azconfig.io/kv/DB_PORT?label=prod]
+data.azurerm_app_configuration_key.db_name: Read complete after 1s [id=https://appcs-tfm-unir-4hue.azconfig.io/kv/DB_NAME?label=prod]
+data.azurerm_app_configuration_key.cors: Read complete after 1s [id=https://appcs-tfm-unir-4hue.azconfig.io/kv/CORS_ALLOWED_ORIGINS?label=prod]
+module.aplicacion.data.external.overlay: Reading...
+data.azurerm_app_configuration_key.db_user: Read complete after 1s [id=https://appcs-tfm-unir-4hue.azconfig.io/kv/DB_USER?label=prod]
+module.aplicacion.terraform_data.restauracion[0]: Refreshing state... [id=81aee6b3-5cf7-cf6e-aa5a-019772c87e9e]
+module.aplicacion.data.external.overlay: Read complete after 0s [id=-]
+module.aplicacion.data.kubectl_file_documents.overlay: Reading...
+module.aplicacion.data.kubectl_file_documents.overlay: Read complete after 0s [id=ff3c862dfd8e78c34aa41a9ec8116c62d70cb763d06b0b5ae3aaa52c4d90b655]
+module.aplicacion.kubectl_manifest.namespace["Namespace/gymscreen"]: Refreshing state... [id=/api/v1/namespaces/gymscreen]
+module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen"]: Refreshing state... [id=/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/httproutes/gymscreen]
+module.aplicacion.kubectl_manifest.objeto["Service/backend"]: Refreshing state... [id=/api/v1/namespaces/gymscreen/services/backend]
+module.aplicacion.kubectl_manifest.gateway["Gateway/gymscreen"]: Refreshing state... [id=/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/gateways/gymscreen]
+module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen-redireccion"]: Refreshing state... [id=/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/httproutes/gymscreen-redireccion]
+module.aplicacion.kubectl_manifest.objeto["ServiceAccount/backend"]: Refreshing state... [id=/api/v1/namespaces/gymscreen/serviceaccounts/backend]
+module.aplicacion.kubectl_manifest.objeto["Service/frontend"]: Refreshing state... [id=/api/v1/namespaces/gymscreen/services/frontend]
+module.aplicacion.kubectl_manifest.objeto["ConfigMap/backend-config-4gkmgc6728"]: Refreshing state... [id=/api/v1/namespaces/gymscreen/configmaps/backend-config-4gkmgc6728]
+module.aplicacion.kubectl_manifest.job["Job/migrate"]: Refreshing state... [id=/apis/batch/v1/namespaces/gymscreen/jobs/migrate]
+module.aplicacion.data.kubernetes_resource.gateway["Gateway/gymscreen"]: Reading...
+module.aplicacion.kubectl_manifest.deployment["Deployment/backend"]: Refreshing state... [id=/apis/apps/v1/namespaces/gymscreen/deployments/backend]
+module.aplicacion.kubectl_manifest.deployment["Deployment/frontend"]: Refreshing state... [id=/apis/apps/v1/namespaces/gymscreen/deployments/frontend]
+module.aplicacion.data.kubernetes_resource.gateway["Gateway/gymscreen"]: Read complete after 1s
+module.publicacion.aws_route53_record.host: Refreshing state... [id=Z0419052V013OMK2HXPT_gymscreenapp.com_A]
+module.publicacion.kubectl_manifest.certificado: Refreshing state... [id=/apis/cert-manager.io/v1/namespaces/gymscreen/certificates/gymscreen-tls]
+module.publicacion.data.http.criterio: Reading...
+module.publicacion.data.http.criterio: Read complete after 0s [id=https://gymscreenapp.com/api/v1/muscle-groups/]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  - destroy
+
+Terraform will perform the following actions:
+
+  # module.aplicacion.kubectl_manifest.deployment["Deployment/backend"] will be destroyed
+  - resource "kubectl_manifest" "deployment" {
+      - api_version         = "apps/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/apps/v1/namespaces/gymscreen/deployments/backend" -> null
+      - kind                = "Deployment" -> null
+      - live_uid            = "cc703072-faae-4774-9071-81d7fe392f1b" -> null
+      - name                = "backend" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "cc703072-faae-4774-9071-81d7fe392f1b" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              labels:
+                app.kubernetes.io/component: servidor
+                app.kubernetes.io/name: backend
+                app.kubernetes.io/part-of: gymscreen
+              name: backend
+              namespace: gymscreen
+            spec:
+              replicas: 2
+              selector:
+                matchLabels:
+                  app.kubernetes.io/name: backend
+              strategy:
+                rollingUpdate:
+                  maxSurge: 1
+                  maxUnavailable: 0
+                type: RollingUpdate
+              template:
+                metadata:
+                  labels:
+                    app.kubernetes.io/name: backend
+                    app.kubernetes.io/part-of: gymscreen
+                    azure.workload.identity/use: "true"
+                spec:
+                  containers:
+                  - envFrom:
+                    - configMapRef:
+                        name: backend-config-4gkmgc6728
+                    image: acrtfmunirk15bex.azurecr.io/gymscreen-backend:11ffc0c
+                    livenessProbe:
+                      failureThreshold: 3
+                      httpGet:
+                        path: /healthz
+                        port: http
+                      periodSeconds: 10
+                    name: backend
+                    ports:
+                    - containerPort: 8000
+                      name: http
+                    readinessProbe:
+                      failureThreshold: 3
+                      httpGet:
+                        path: /readyz
+                        port: http
+                      periodSeconds: 10
+                      timeoutSeconds: 3
+                    resources:
+                      limits:
+                        memory: 512Mi
+                      requests:
+                        cpu: 100m
+                        memory: 256Mi
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      capabilities:
+                        drop:
+                        - ALL
+                      readOnlyRootFilesystem: true
+                    startupProbe:
+                      failureThreshold: 24
+                      httpGet:
+                        path: /healthz
+                        port: http
+                      periodSeconds: 5
+                    volumeMounts:
+                    - mountPath: /tmp
+                      name: tmp
+                  securityContext:
+                    runAsNonRoot: true
+                    runAsUser: 10001
+                    seccompProfile:
+                      type: RuntimeDefault
+                  serviceAccountName: backend
+                  volumes:
+                  - emptyDir: {}
+                    name: tmp
+        EOT -> null
+        # (1 unchanged attribute hidden)
+
+      - timeouts {
+          - create = "10m" -> null
+          - update = "10m" -> null
+        }
+    }
+
+  # module.aplicacion.kubectl_manifest.deployment["Deployment/frontend"] will be destroyed
+  - resource "kubectl_manifest" "deployment" {
+      - api_version         = "apps/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/apps/v1/namespaces/gymscreen/deployments/frontend" -> null
+      - kind                = "Deployment" -> null
+      - live_uid            = "51fc60b3-544c-4f09-a441-bd16426ab907" -> null
+      - name                = "frontend" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "51fc60b3-544c-4f09-a441-bd16426ab907" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              labels:
+                app.kubernetes.io/component: servidor
+                app.kubernetes.io/name: frontend
+                app.kubernetes.io/part-of: gymscreen
+              name: frontend
+              namespace: gymscreen
+            spec:
+              replicas: 2
+              selector:
+                matchLabels:
+                  app.kubernetes.io/name: frontend
+              strategy:
+                rollingUpdate:
+                  maxSurge: 1
+                  maxUnavailable: 0
+                type: RollingUpdate
+              template:
+                metadata:
+                  labels:
+                    app.kubernetes.io/name: frontend
+                    app.kubernetes.io/part-of: gymscreen
+                spec:
+                  automountServiceAccountToken: false
+                  containers:
+                  - image: acrtfmunirk15bex.azurecr.io/gymscreen-frontend:11ffc0c
+                    livenessProbe:
+                      failureThreshold: 3
+                      httpGet:
+                        path: /healthz
+                        port: http
+                      periodSeconds: 10
+                    name: frontend
+                    ports:
+                    - containerPort: 8080
+                      name: http
+                    readinessProbe:
+                      failureThreshold: 3
+                      httpGet:
+                        path: /healthz
+                        port: http
+                      periodSeconds: 10
+                    resources:
+                      limits:
+                        memory: 128Mi
+                      requests:
+                        cpu: 50m
+                        memory: 64Mi
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      capabilities:
+                        drop:
+                        - ALL
+                      readOnlyRootFilesystem: true
+                    startupProbe:
+                      failureThreshold: 15
+                      httpGet:
+                        path: /healthz
+                        port: http
+                      periodSeconds: 2
+                    volumeMounts:
+                    - mountPath: /tmp
+                      name: tmp
+                  securityContext:
+                    runAsNonRoot: true
+                    runAsUser: 101
+                    seccompProfile:
+                      type: RuntimeDefault
+                  volumes:
+                  - emptyDir: {}
+                    name: tmp
+        EOT -> null
+        # (1 unchanged attribute hidden)
+
+      - timeouts {
+          - create = "10m" -> null
+          - update = "10m" -> null
+        }
+    }
+
+  # module.aplicacion.kubectl_manifest.gateway["Gateway/gymscreen"] will be destroyed
+  - resource "kubectl_manifest" "gateway" {
+      - api_version         = "gateway.networking.k8s.io/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/gateways/gymscreen" -> null
+      - kind                = "Gateway" -> null
+      - live_uid            = "6e65644e-2cdf-44e9-94c3-db2349e3b83a" -> null
+      - name                = "gymscreen" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "6e65644e-2cdf-44e9-94c3-db2349e3b83a" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = true -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: gateway.networking.k8s.io/v1
+            kind: Gateway
+            metadata:
+              labels:
+                app.kubernetes.io/part-of: gymscreen
+              name: gymscreen
+              namespace: gymscreen
+            spec:
+              gatewayClassName: envoy
+              listeners:
+              - allowedRoutes:
+                  namespaces:
+                    from: Same
+                hostname: gymscreenapp.com
+                name: http
+                port: 80
+                protocol: HTTP
+              - allowedRoutes:
+                  namespaces:
+                    from: Same
+                hostname: gymscreenapp.com
+                name: https
+                port: 443
+                protocol: HTTPS
+                tls:
+                  certificateRefs:
+                  - kind: Secret
+                    name: gymscreen-tls
+                  mode: Terminate
+        EOT -> null
+        # (1 unchanged attribute hidden)
+
+      - timeouts {
+          - create = "10m" -> null
+        }
+
+      - wait_for {
+          - field {
+              - key        = "status.addresses.0.value" -> null
+              - value      = "^[0-9a-fA-F.:]+$" -> null
+              - value_type = "regex" -> null
+            }
+        }
+    }
+
+  # module.aplicacion.kubectl_manifest.job["Job/migrate"] will be destroyed
+  - resource "kubectl_manifest" "job" {
+      - api_version         = "batch/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = true -> null
+      - id                  = "/apis/batch/v1/namespaces/gymscreen/jobs/migrate" -> null
+      - kind                = "Job" -> null
+      - live_uid            = "1c9be4c7-88f6-45d6-ab1f-f9fd7c29ff38" -> null
+      - name                = "migrate" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "1c9be4c7-88f6-45d6-ab1f-f9fd7c29ff38" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: batch/v1
+            kind: Job
+            metadata:
+              labels:
+                app.kubernetes.io/name: migrate
+                app.kubernetes.io/part-of: gymscreen
+              name: migrate
+              namespace: gymscreen
+            spec:
+              activeDeadlineSeconds: 600
+              backoffLimit: 2
+              template:
+                metadata:
+                  labels:
+                    app.kubernetes.io/name: migrate
+                    app.kubernetes.io/part-of: gymscreen
+                    azure.workload.identity/use: "true"
+                spec:
+                  containers:
+                  - command:
+                    - python
+                    - manage.py
+                    - migrate
+                    - --noinput
+                    envFrom:
+                    - configMapRef:
+                        name: backend-config-4gkmgc6728
+                    image: acrtfmunirk15bex.azurecr.io/gymscreen-backend:11ffc0c
+                    name: migrate
+                    resources:
+                      limits:
+                        memory: 512Mi
+                      requests:
+                        cpu: 100m
+                        memory: 256Mi
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      capabilities:
+                        drop:
+                        - ALL
+                      readOnlyRootFilesystem: true
+                    volumeMounts:
+                    - mountPath: /tmp
+                      name: tmp
+                  restartPolicy: Never
+                  securityContext:
+                    runAsNonRoot: true
+                    runAsUser: 10001
+                    seccompProfile:
+                      type: RuntimeDefault
+                  serviceAccountName: backend
+                  volumes:
+                  - emptyDir: {}
+                    name: tmp
+        EOT -> null
+        # (1 unchanged attribute hidden)
+
+      - timeouts {
+          - create = "15m" -> null
+          - update = "15m" -> null
+        }
+
+      - wait_for {
+          - condition {
+              - status = "True" -> null
+              - type   = "Complete" -> null
+            }
+        }
+    }
+
+  # module.aplicacion.kubectl_manifest.namespace["Namespace/gymscreen"] will be destroyed
+  - resource "kubectl_manifest" "namespace" {
+      - api_version         = "v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/api/v1/namespaces/gymscreen" -> null
+      - kind                = "Namespace" -> null
+      - live_uid            = "38e0f12e-3bad-4827-82f8-b850dd02c256" -> null
+      - name                = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "38e0f12e-3bad-4827-82f8-b850dd02c256" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = true -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: v1
+            kind: Namespace
+            metadata:
+              labels:
+                pod-security.kubernetes.io/enforce: restricted
+                pod-security.kubernetes.io/enforce-version: latest
+              name: gymscreen
+        EOT -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.aplicacion.kubectl_manifest.objeto["ConfigMap/backend-config-4gkmgc6728"] will be destroyed
+  - resource "kubectl_manifest" "objeto" {
+      - api_version         = "v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/api/v1/namespaces/gymscreen/configmaps/backend-config-4gkmgc6728" -> null
+      - kind                = "ConfigMap" -> null
+      - live_uid            = "bf826ef8-6b64-48f6-98b7-8a0b19d5934a" -> null
+      - name                = "backend-config-4gkmgc6728" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "bf826ef8-6b64-48f6-98b7-8a0b19d5934a" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: v1
+            data:
+              APP_CONFIG_ENDPOINT: https://appcs-tfm-unir-4hue.azconfig.io
+              ENV: prod
+              KEY_VAULT_URL: https://kv-tfm-unir-prod-4hue.vault.azure.net/
+            kind: ConfigMap
+            metadata:
+              name: backend-config-4gkmgc6728
+              namespace: gymscreen
+        EOT -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen"] will be destroyed
+  - resource "kubectl_manifest" "objeto" {
+      - api_version         = "gateway.networking.k8s.io/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/httproutes/gymscreen" -> null
+      - kind                = "HTTPRoute" -> null
+      - live_uid            = "6ffac108-7362-45ab-967a-264837967f2d" -> null
+      - name                = "gymscreen" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "6ffac108-7362-45ab-967a-264837967f2d" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: gateway.networking.k8s.io/v1
+            kind: HTTPRoute
+            metadata:
+              labels:
+                app.kubernetes.io/part-of: gymscreen
+              name: gymscreen
+              namespace: gymscreen
+            spec:
+              hostnames:
+              - gymscreenapp.com
+              parentRefs:
+              - name: gymscreen
+                sectionName: https
+              rules:
+              - backendRefs:
+                - name: backend
+                  port: 8000
+                matches:
+                - path:
+                    type: PathPrefix
+                    value: /api/v1
+              - backendRefs:
+                - name: frontend
+                  port: 8080
+                matches:
+                - path:
+                    type: PathPrefix
+                    value: /
+        EOT -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen-redireccion"] will be destroyed
+  - resource "kubectl_manifest" "objeto" {
+      - api_version         = "gateway.networking.k8s.io/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/httproutes/gymscreen-redireccion" -> null
+      - kind                = "HTTPRoute" -> null
+      - live_uid            = "0ce88781-6be2-4511-a2c2-1375c67c9fb4" -> null
+      - name                = "gymscreen-redireccion" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "0ce88781-6be2-4511-a2c2-1375c67c9fb4" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: gateway.networking.k8s.io/v1
+            kind: HTTPRoute
+            metadata:
+              labels:
+                app.kubernetes.io/part-of: gymscreen
+              name: gymscreen-redireccion
+              namespace: gymscreen
+            spec:
+              hostnames:
+              - gymscreenapp.com
+              parentRefs:
+              - name: gymscreen
+                sectionName: http
+              rules:
+              - filters:
+                - requestRedirect:
+                    scheme: https
+                    statusCode: 301
+                  type: RequestRedirect
+                matches:
+                - path:
+                    type: PathPrefix
+                    value: /
+        EOT -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.aplicacion.kubectl_manifest.objeto["Service/backend"] will be destroyed
+  - resource "kubectl_manifest" "objeto" {
+      - api_version         = "v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/api/v1/namespaces/gymscreen/services/backend" -> null
+      - kind                = "Service" -> null
+      - live_uid            = "a6c3f5a2-0f23-4df6-aff4-162e6eb43c12" -> null
+      - name                = "backend" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "a6c3f5a2-0f23-4df6-aff4-162e6eb43c12" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: v1
+            kind: Service
+            metadata:
+              labels:
+                app.kubernetes.io/name: backend
+                app.kubernetes.io/part-of: gymscreen
+              name: backend
+              namespace: gymscreen
+            spec:
+              ports:
+              - name: http
+                port: 8000
+                targetPort: http
+              selector:
+                app.kubernetes.io/name: backend
+              type: ClusterIP
+        EOT -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.aplicacion.kubectl_manifest.objeto["Service/frontend"] will be destroyed
+  - resource "kubectl_manifest" "objeto" {
+      - api_version         = "v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/api/v1/namespaces/gymscreen/services/frontend" -> null
+      - kind                = "Service" -> null
+      - live_uid            = "487d4dbd-5c96-40f7-9310-3e8ec4d22ff5" -> null
+      - name                = "frontend" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "487d4dbd-5c96-40f7-9310-3e8ec4d22ff5" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: v1
+            kind: Service
+            metadata:
+              labels:
+                app.kubernetes.io/name: frontend
+                app.kubernetes.io/part-of: gymscreen
+              name: frontend
+              namespace: gymscreen
+            spec:
+              ports:
+              - name: http
+                port: 8080
+                targetPort: http
+              selector:
+                app.kubernetes.io/name: frontend
+              type: ClusterIP
+        EOT -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.aplicacion.kubectl_manifest.objeto["ServiceAccount/backend"] will be destroyed
+  - resource "kubectl_manifest" "objeto" {
+      - api_version         = "v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/api/v1/namespaces/gymscreen/serviceaccounts/backend" -> null
+      - kind                = "ServiceAccount" -> null
+      - live_uid            = "fbce2fe2-ecc1-4a2e-b7bf-5a2c8391dd36" -> null
+      - name                = "backend" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "fbce2fe2-ecc1-4a2e-b7bf-5a2c8391dd36" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: v1
+            kind: ServiceAccount
+            metadata:
+              annotations:
+                azure.workload.identity/client-id: a1b44a54-1c25-4fb3-8a7c-cfed8de08286
+              labels:
+                app.kubernetes.io/name: backend
+                app.kubernetes.io/part-of: gymscreen
+              name: backend
+              namespace: gymscreen
+        EOT -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.aplicacion.terraform_data.controladores will be destroyed
+  - resource "terraform_data" "controladores" {
+      - id     = "5808a38a-4d58-84c8-22ad-d5939e35d59e" -> null
+      - input  = {
+          - emisores           = [
+              - "/apis/cert-manager.io/v1/clusterissuers/letsencrypt-prod",
+              - "/apis/cert-manager.io/v1/clusterissuers/letsencrypt-staging",
+            ]
+          - espera_balanceador = "e0d80b81-878d-5a5d-84df-e0e39ebf4f8e"
+          - gatewayclass       = "/apis/gateway.networking.k8s.io/v1/gatewayclasses/envoy"
+        } -> null
+      - output = {
+          - emisores           = [
+              - "/apis/cert-manager.io/v1/clusterissuers/letsencrypt-prod",
+              - "/apis/cert-manager.io/v1/clusterissuers/letsencrypt-staging",
+            ]
+          - espera_balanceador = "e0d80b81-878d-5a5d-84df-e0e39ebf4f8e"
+          - gatewayclass       = "/apis/gateway.networking.k8s.io/v1/gatewayclasses/envoy"
+        } -> null
+    }
+
+  # module.aplicacion.terraform_data.restauracion[0] will be destroyed
+  - resource "terraform_data" "restauracion" {
+      - id               = "81aee6b3-5cf7-cf6e-aa5a-019772c87e9e" -> null
+      - triggers_replace = [
+          - "psql-tfm-unir-prod-7v14pn.postgres.database.azure.com",
+          - "4ySapuLY.0uU.sUp37NDuOz.lduyy179",
+        ] -> null
+    }
+
+  # module.controladores.helm_release.cert_manager will be destroyed
+  - resource "helm_release" "cert_manager" {
+      - atomic                     = false -> null
+      - chart                      = "oci://quay.io/jetstack/charts/cert-manager" -> null
+      - cleanup_on_fail            = false -> null
+      - create_namespace           = true -> null
+      - dependency_update          = false -> null
+      - disable_crd_hooks          = false -> null
+      - disable_openapi_validation = false -> null
+      - disable_webhooks           = false -> null
+      - force_update               = false -> null
+      - id                         = "cert-manager" -> null
+      - lint                       = false -> null
+      - max_history                = 0 -> null
+      - metadata                   = {
+          - app_version    = "v1.21.3" -> null
+          - chart          = "cert-manager" -> null
+          - first_deployed = 1797900828 -> null
+          - last_deployed  = 1797900828 -> null
+          - name           = "cert-manager" -> null
+          - namespace      = "cert-manager" -> null
+          - notes          = <<-EOT
+                cert-manager v1.21.3 has been deployed successfully!
+                
+                In order to begin issuing certificates, you will need to set up a ClusterIssuer
+                or Issuer resource (for example, by creating a 'letsencrypt-staging' issuer).
+                
+                More information on the different types of issuers and how to configure them
+                can be found in our documentation:
+                
+                https://cert-manager.io/docs/configuration/
+                
+                For information on how to configure cert-manager to automatically provision
+                Certificates for Ingress resources, take a look at the `ingress-shim`
+                documentation:
+                
+                https://cert-manager.io/docs/usage/ingress/
+                
+                For information on how to configure cert-manager to automatically provision
+                Certificates for Gateway API resources, take a look at the `gateway resource`
+                documentation:
+                
+                https://cert-manager.io/docs/usage/gateway/
+            EOT -> null
+          - revision       = 1 -> null
+          - values         = jsonencode(
+                {
+                  - config = {
+                      - gatewayAPI = {
+                          - enabled = true
+                        }
+                    }
+                  - crds   = {
+                      - enabled = true
+                    }
+                }
+            ) -> null
+          - version        = "v1.21.3" -> null
+        } -> null
+      - name                       = "cert-manager" -> null
+      - namespace                  = "cert-manager" -> null
+      - pass_credentials           = false -> null
+      - recreate_pods              = false -> null
+      - render_subchart_notes      = true -> null
+      - replace                    = false -> null
+      - reset_values               = false -> null
+      - reuse_values               = false -> null
+      - set                        = [
+          - {
+              - name  = "crds.enabled" -> null
+              - value = "true" -> null
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - name  = "config.gatewayAPI.enabled" -> null
+              - value = "true" -> null
+                # (1 unchanged attribute hidden)
+            },
+        ] -> null
+      - set_wo                     = (write-only attribute) -> null
+      - skip_crds                  = false -> null
+      - status                     = "deployed" -> null
+      - take_ownership             = false -> null
+      - timeout                    = 300 -> null
+      - upgrade_install            = false -> null
+      - verify                     = false -> null
+      - version                    = "v1.21.3" -> null
+      - wait                       = true -> null
+      - wait_for_jobs              = false -> null
+    }
+
+  # module.controladores.helm_release.envoy_gateway will be destroyed
+  - resource "helm_release" "envoy_gateway" {
+      - atomic                     = false -> null
+      - chart                      = "oci://docker.io/envoyproxy/gateway-helm" -> null
+      - cleanup_on_fail            = false -> null
+      - create_namespace           = true -> null
+      - dependency_update          = false -> null
+      - disable_crd_hooks          = false -> null
+      - disable_openapi_validation = false -> null
+      - disable_webhooks           = false -> null
+      - force_update               = false -> null
+      - id                         = "eg" -> null
+      - lint                       = false -> null
+      - max_history                = 0 -> null
+      - metadata                   = {
+          - app_version    = "v1.9.3" -> null
+          - chart          = "gateway-helm" -> null
+          - first_deployed = 1797900808 -> null
+          - last_deployed  = 1797900808 -> null
+          - name           = "eg" -> null
+          - namespace      = "envoy-gateway-system" -> null
+          - notes          = <<-EOT
+                **************************************************************************
+                *** PLEASE BE PATIENT: Envoy Gateway may take a few minutes to install ***
+                **************************************************************************
+                
+                Envoy Gateway is an open source project for managing Envoy Proxy as a standalone or Kubernetes-based application gateway.
+                
+                Thank you for installing Envoy Gateway! 🎉
+                
+                Your release is named: eg. 🎉
+                
+                Your release is in namespace: envoy-gateway-system. 🎉
+                
+                To learn more about the release, try:
+                
+                  $ helm status eg -n envoy-gateway-system
+                  $ helm get all eg -n envoy-gateway-system
+                
+                To have a quickstart of Envoy Gateway, please refer to https://gateway.envoyproxy.io/latest/tasks/quickstart.
+                
+                To get more details, please visit https://gateway.envoyproxy.io and https://github.com/envoyproxy/gateway.
+            EOT -> null
+          - revision       = 1 -> null
+          - values         = jsonencode({})
+          - version        = "v1.9.3" -> null
+        } -> null
+      - name                       = "eg" -> null
+      - namespace                  = "envoy-gateway-system" -> null
+      - pass_credentials           = false -> null
+      - recreate_pods              = false -> null
+      - render_subchart_notes      = true -> null
+      - replace                    = false -> null
+      - reset_values               = false -> null
+      - reuse_values               = false -> null
+      - set_wo                     = (write-only attribute) -> null
+      - skip_crds                  = false -> null
+      - status                     = "deployed" -> null
+      - take_ownership             = false -> null
+      - timeout                    = 300 -> null
+      - upgrade_install            = false -> null
+      - verify                     = false -> null
+      - version                    = "v1.9.3" -> null
+      - wait                       = true -> null
+      - wait_for_jobs              = false -> null
+    }
+
+  # module.controladores.kubectl_manifest.emisor["letsencrypt-prod"] will be destroyed
+  - resource "kubectl_manifest" "emisor" {
+      - api_version         = "cert-manager.io/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/cert-manager.io/v1/clusterissuers/letsencrypt-prod" -> null
+      - kind                = "ClusterIssuer" -> null
+      - live_uid            = "47d257b7-411c-40c0-b4de-9e41f6d38ac4" -> null
+      - name                = "letsencrypt-prod" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "47d257b7-411c-40c0-b4de-9e41f6d38ac4" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: cert-manager.io/v1
+            kind: ClusterIssuer
+            metadata:
+              name: letsencrypt-prod
+            spec:
+              acme:
+                privateKeySecretRef:
+                  name: letsencrypt-prod-cuenta
+                server: https://acme-v02.api.letsencrypt.org/directory
+                solvers:
+                - http01:
+                    gatewayHTTPRoute:
+                      parentRefs:
+                      - kind: Gateway
+                        name: gymscreen
+                        namespace: gymscreen
+                        sectionName: http
+        EOT -> null
+        # (1 unchanged attribute hidden)
+
+      - wait_for {
+          - condition {
+              - status = "True" -> null
+              - type   = "Ready" -> null
+            }
+        }
+    }
+
+  # module.controladores.kubectl_manifest.emisor["letsencrypt-staging"] will be destroyed
+  - resource "kubectl_manifest" "emisor" {
+      - api_version         = "cert-manager.io/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/cert-manager.io/v1/clusterissuers/letsencrypt-staging" -> null
+      - kind                = "ClusterIssuer" -> null
+      - live_uid            = "0033955e-2408-478b-9070-8d0bc0ca4891" -> null
+      - name                = "letsencrypt-staging" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "0033955e-2408-478b-9070-8d0bc0ca4891" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: cert-manager.io/v1
+            kind: ClusterIssuer
+            metadata:
+              name: letsencrypt-staging
+            spec:
+              acme:
+                privateKeySecretRef:
+                  name: letsencrypt-staging-cuenta
+                server: https://acme-staging-v02.api.letsencrypt.org/directory
+                solvers:
+                - http01:
+                    gatewayHTTPRoute:
+                      parentRefs:
+                      - kind: Gateway
+                        name: gymscreen
+                        namespace: gymscreen
+                        sectionName: http
+        EOT -> null
+        # (1 unchanged attribute hidden)
+
+      - wait_for {
+          - condition {
+              - status = "True" -> null
+              - type   = "Ready" -> null
+            }
+        }
+    }
+
+  # module.controladores.kubectl_manifest.gatewayclass will be destroyed
+  - resource "kubectl_manifest" "gatewayclass" {
+      - api_version         = "gateway.networking.k8s.io/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/gateway.networking.k8s.io/v1/gatewayclasses/envoy" -> null
+      - kind                = "GatewayClass" -> null
+      - live_uid            = "66f48fd5-7d2c-4f4a-b7b0-10b6ecb5864f" -> null
+      - name                = "envoy" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "66f48fd5-7d2c-4f4a-b7b0-10b6ecb5864f" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: gateway.networking.k8s.io/v1
+            kind: GatewayClass
+            metadata:
+              name: envoy
+            spec:
+              controllerName: gateway.envoyproxy.io/gatewayclass-controller
+        EOT -> null
+        # (1 unchanged attribute hidden)
+
+      - wait_for {
+          - condition {
+              - status = "True" -> null
+              - type   = "Accepted" -> null
+            }
+        }
+    }
+
+  # module.controladores.terraform_data.espera_balanceador will be destroyed
+  - resource "terraform_data" "espera_balanceador" {
+      - id     = "e0d80b81-878d-5a5d-84df-e0e39ebf4f8e" -> null
+      - input  = {
+          - cluster        = "aks-tfm-unir-prod"
+          - grupo_recursos = "rg-tfm-unir-prod"
+          - namespace      = "envoy-gateway-system"
+          - suscripcion    = "db9cb9a1-5b2a-4b23-83b8-37242e615084"
+        } -> null
+      - output = {
+          - cluster        = "aks-tfm-unir-prod"
+          - grupo_recursos = "rg-tfm-unir-prod"
+          - namespace      = "envoy-gateway-system"
+          - suscripcion    = "db9cb9a1-5b2a-4b23-83b8-37242e615084"
+        } -> null
+    }
+
+  # module.publicacion.aws_route53_record.host will be destroyed
+  - resource "aws_route53_record" "host" {
+      - allow_overwrite                  = true -> null
+      - fqdn                             = "gymscreenapp.com" -> null
+      - id                               = "Z0419052V013OMK2HXPT_gymscreenapp.com_A" -> null
+      - multivalue_answer_routing_policy = false -> null
+      - name                             = "gymscreenapp.com" -> null
+      - records                          = [
+          - "48.204.180.39",
+        ] -> null
+      - ttl                              = 60 -> null
+      - type                             = "A" -> null
+      - zone_id                          = "Z0419052V013OMK2HXPT" -> null
+        # (2 unchanged attributes hidden)
+    }
+
+  # module.publicacion.kubectl_manifest.certificado will be destroyed
+  - resource "kubectl_manifest" "certificado" {
+      - api_version         = "cert-manager.io/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/cert-manager.io/v1/namespaces/gymscreen/certificates/gymscreen-tls" -> null
+      - kind                = "Certificate" -> null
+      - live_uid            = "11152a45-d2f4-4017-8ac8-5609c62740ff" -> null
+      - name                = "gymscreen-tls" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "11152a45-d2f4-4017-8ac8-5609c62740ff" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: cert-manager.io/v1
+            kind: Certificate
+            metadata:
+              labels:
+                app.kubernetes.io/part-of: gymscreen
+              name: gymscreen-tls
+              namespace: gymscreen
+            spec:
+              dnsNames:
+              - gymscreenapp.com
+              issuerRef:
+                group: cert-manager.io
+                kind: ClusterIssuer
+                name: letsencrypt-prod
+              secretName: gymscreen-tls
+        EOT -> null
+        # (1 unchanged attribute hidden)
+
+      - timeouts {
+          - create = "15m" -> null
+          - update = "15m" -> null
+        }
+
+      - wait_for {
+          - condition {
+              - status = "True" -> null
+              - type   = "Ready" -> null
+            }
+        }
+    }
+
+Plan: 0 to add, 0 to change, 21 to destroy.
+
+Changes to Outputs:
+  - conteos        = {
+      - Abdomen        = 0
+      - Bíceps         = 12
+      - Cuadríceps     = 9
+      - Espalda        = 14
+      - Gemelos        = 0
+      - Glúteos        = 14
+      - Hombros        = 14
+      - Isquiotibiales = 0
+      - Pectorales     = 12
+      - Tríceps        = 12
+    } -> null
+  - gateway_ip     = "48.204.180.39" -> null
+  - url            = "https://gymscreenapp.com/" -> null
+  - valores_sesion = {
+      - conteos_version    = "M5iKccbCHYTPGInvs9gKgM0vBdIcBPgx"
+      - emisor_certificado = "letsencrypt-prod"
+      - respaldo_version   = "4ySapuLY.0uU.sUp37NDuOz.lduyy179"
+      - tag_imagenes       = "11ffc0c"
+    } -> null
+module.publicacion.kubectl_manifest.certificado: Destroying... [id=/apis/cert-manager.io/v1/namespaces/gymscreen/certificates/gymscreen-tls]
+module.publicacion.kubectl_manifest.certificado: Destruction complete after 0s
+module.publicacion.aws_route53_record.host: Destroying... [id=Z0419052V013OMK2HXPT_gymscreenapp.com_A]
+module.publicacion.aws_route53_record.host: Still destroying... [id=Z0419052V013OMK2HXPT_gymscreenapp.com_A, 00m10s elapsed]
+module.publicacion.aws_route53_record.host: Still destroying... [id=Z0419052V013OMK2HXPT_gymscreenapp.com_A, 00m20s elapsed]
+module.publicacion.aws_route53_record.host: Still destroying... [id=Z0419052V013OMK2HXPT_gymscreenapp.com_A, 00m30s elapsed]
+module.publicacion.aws_route53_record.host: Destruction complete after 31s
+module.aplicacion.kubectl_manifest.deployment["Deployment/frontend"]: Destroying... [id=/apis/apps/v1/namespaces/gymscreen/deployments/frontend]
+module.aplicacion.kubectl_manifest.deployment["Deployment/backend"]: Destroying... [id=/apis/apps/v1/namespaces/gymscreen/deployments/backend]
+module.aplicacion.kubectl_manifest.gateway["Gateway/gymscreen"]: Destroying... [id=/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/gateways/gymscreen]
+module.aplicacion.kubectl_manifest.deployment["Deployment/frontend"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.deployment["Deployment/backend"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.job["Job/migrate"]: Destroying... [id=/apis/batch/v1/namespaces/gymscreen/jobs/migrate]
+module.aplicacion.kubectl_manifest.job["Job/migrate"]: Destruction complete after 0s
+module.aplicacion.terraform_data.restauracion[0]: Destroying... [id=81aee6b3-5cf7-cf6e-aa5a-019772c87e9e]
+module.aplicacion.terraform_data.restauracion[0]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.objeto["ConfigMap/backend-config-4gkmgc6728"]: Destroying... [id=/api/v1/namespaces/gymscreen/configmaps/backend-config-4gkmgc6728]
+module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen-redireccion"]: Destroying... [id=/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/httproutes/gymscreen-redireccion]
+module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen"]: Destroying... [id=/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/httproutes/gymscreen]
+module.aplicacion.kubectl_manifest.objeto["ServiceAccount/backend"]: Destroying... [id=/api/v1/namespaces/gymscreen/serviceaccounts/backend]
+module.aplicacion.kubectl_manifest.objeto["Service/frontend"]: Destroying... [id=/api/v1/namespaces/gymscreen/services/frontend]
+module.aplicacion.kubectl_manifest.objeto["Service/backend"]: Destroying... [id=/api/v1/namespaces/gymscreen/services/backend]
+module.aplicacion.kubectl_manifest.objeto["ConfigMap/backend-config-4gkmgc6728"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.objeto["ServiceAccount/backend"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen-redireccion"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.gateway["Gateway/gymscreen"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.objeto["Service/frontend"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.objeto["Service/backend"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.namespace["Namespace/gymscreen"]: Destroying... [id=/api/v1/namespaces/gymscreen]
+module.aplicacion.kubectl_manifest.namespace["Namespace/gymscreen"]: Destruction complete after 6s
+module.aplicacion.terraform_data.controladores: Destroying... [id=5808a38a-4d58-84c8-22ad-d5939e35d59e]
+module.aplicacion.terraform_data.controladores: Destruction complete after 0s
+module.controladores.terraform_data.espera_balanceador: Destroying... [id=e0d80b81-878d-5a5d-84df-e0e39ebf4f8e]
+module.controladores.terraform_data.espera_balanceador: Provisioning with 'local-exec'...
+module.controladores.terraform_data.espera_balanceador (local-exec): Executing: ["bash" "-c" "set -eu\ntrabajo=$(mktemp -d)\ntrap 'rm -rf \"$trabajo\"' EXIT\nkubeconfig=\"$trabajo/kubeconfig\"\naz aks get-credentials --subscription \"$SUSCRIPCION\" -g \"$GRUPO_RECURSOS\" -n \"$CLUSTER\" \\\n  --file \"$kubeconfig\" --only-show-errors\nfor intento in $(seq 1 60); do\n  restantes=$(kubectl --kubeconfig \"$kubeconfig\" get service -n \"$NAMESPACE\" \\\n    -o jsonpath='{.items[?(@.spec.type==\"LoadBalancer\")].metadata.name}')\n  if [ -z \"$restantes\" ]; then\n    echo \"Sin Service LoadBalancer en $NAMESPACE\"\n    exit 0\n  fi\n  echo \"Esperando a que Envoy Gateway borre: $restantes\"\n  sleep 5\ndone\necho \"Tiempo agotado: siguen los Service LoadBalancer $restantes\" >&2\nexit 1\n"]
+module.controladores.kubectl_manifest.emisor["letsencrypt-prod"]: Destroying... [id=/apis/cert-manager.io/v1/clusterissuers/letsencrypt-prod]
+module.controladores.kubectl_manifest.gatewayclass: Destroying... [id=/apis/gateway.networking.k8s.io/v1/gatewayclasses/envoy]
+module.controladores.kubectl_manifest.emisor["letsencrypt-staging"]: Destroying... [id=/apis/cert-manager.io/v1/clusterissuers/letsencrypt-staging]
+module.controladores.kubectl_manifest.emisor["letsencrypt-staging"]: Destruction complete after 0s
+module.controladores.kubectl_manifest.emisor["letsencrypt-prod"]: Destruction complete after 0s
+module.controladores.kubectl_manifest.gatewayclass: Destruction complete after 0s
+module.controladores.helm_release.cert_manager: Destroying... [id=cert-manager]
+module.controladores.terraform_data.espera_balanceador (local-exec): Esperando a que Envoy Gateway borre: envoy-gymscreen-gymscreen-05a5ae0b
+module.controladores.helm_release.cert_manager: Destruction complete after 2s
+module.controladores.terraform_data.espera_balanceador (local-exec): Esperando a que Envoy Gateway borre: envoy-gymscreen-gymscreen-05a5ae0b
+module.controladores.terraform_data.espera_balanceador: Still destroying... [id=e0d80b81-878d-5a5d-84df-e0e39ebf4f8e, 00m10s elapsed]
+module.controladores.terraform_data.espera_balanceador (local-exec): Esperando a que Envoy Gateway borre: envoy-gymscreen-gymscreen-05a5ae0b
+module.controladores.terraform_data.espera_balanceador (local-exec): Sin Service LoadBalancer en envoy-gateway-system
+module.controladores.terraform_data.espera_balanceador: Destruction complete after 16s
+module.controladores.helm_release.envoy_gateway: Destroying... [id=eg]
+module.controladores.helm_release.envoy_gateway: Destruction complete after 1s
+
+Warning: Helm uninstall returned an information message
+
+These resources were kept due to the resource policy:
+[CustomResourceDefinition] challenges.acme.cert-manager.io
+[CustomResourceDefinition] orders.acme.cert-manager.io
+[CustomResourceDefinition] certificaterequests.cert-manager.io
+[CustomResourceDefinition] certificates.cert-manager.io
+[CustomResourceDefinition] clusterissuers.cert-manager.io
+[CustomResourceDefinition] issuers.cert-manager.io
+
+
+Destroy complete! Resources: 21 destroyed.

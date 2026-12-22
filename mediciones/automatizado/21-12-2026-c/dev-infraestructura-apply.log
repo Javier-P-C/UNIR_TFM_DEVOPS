@@ -1,0 +1,156 @@
+Acquiring state lock. This may take a few moments...
+module.base_datos.random_password.admin: Creating...
+module.base_datos.random_string.sufijo: Creating...
+module.base_datos.random_string.sufijo: Creation complete after 0s [id=doan0h]
+module.base_datos.random_password.admin: Creation complete after 0s [id=none]
+module.red.azurerm_resource_group.entorno: Creating...
+module.red.azurerm_resource_group.entorno: Still creating... [00m10s elapsed]
+module.red.azurerm_resource_group.entorno: Still creating... [00m20s elapsed]
+module.red.azurerm_resource_group.entorno: Creation complete after 23s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev]
+module.identidad_backend.azurerm_user_assigned_identity.identidad: Creating...
+module.base_datos.azurerm_private_dns_zone.base_datos: Creating...
+module.red.azurerm_virtual_network.entorno: Creating...
+module.red.azurerm_network_security_group.base_datos: Creating...
+module.red.azurerm_network_security_group.base_datos: Creation complete after 4s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/networkSecurityGroups/nsg-snet-postgres]
+module.red.azurerm_virtual_network.entorno: Creation complete after 6s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev]
+module.red.azurerm_subnet.cluster: Creating...
+module.red.azurerm_subnet.base_datos: Creating...
+module.identidad_backend.azurerm_user_assigned_identity.identidad: Still creating... [00m10s elapsed]
+module.base_datos.azurerm_private_dns_zone.base_datos: Still creating... [00m10s elapsed]
+module.red.azurerm_subnet.cluster: Creation complete after 6s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-aks]
+module.cluster.azurerm_kubernetes_cluster.cluster: Creating...
+module.red.azurerm_subnet.base_datos: Still creating... [00m10s elapsed]
+module.red.azurerm_subnet.base_datos: Creation complete after 12s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-postgres]
+module.red.azurerm_subnet_network_security_group_association.base_datos: Creating...
+module.identidad_backend.azurerm_user_assigned_identity.identidad: Still creating... [00m20s elapsed]
+module.base_datos.azurerm_private_dns_zone.base_datos: Still creating... [00m20s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [00m10s elapsed]
+module.red.azurerm_subnet_network_security_group_association.base_datos: Creation complete after 6s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-postgres]
+module.identidad_backend.azurerm_user_assigned_identity.identidad: Creation complete after 30s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-tfm-unir-dev-backend]
+module.identidad_backend.azurerm_role_assignment.app_configuration: Creating...
+module.identidad_backend.azurerm_role_assignment.key_vault: Creating...
+module.base_datos.azurerm_private_dns_zone.base_datos: Still creating... [00m30s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [00m20s elapsed]
+module.base_datos.azurerm_private_dns_zone.base_datos: Creation complete after 34s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/privateDnsZones/tfm-dev.private.postgres.database.azure.com]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Creating...
+module.identidad_backend.azurerm_role_assignment.app_configuration: Still creating... [00m10s elapsed]
+module.identidad_backend.azurerm_role_assignment.key_vault: Still creating... [00m10s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [00m30s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Still creating... [00m10s elapsed]
+module.identidad_backend.azurerm_role_assignment.app_configuration: Still creating... [00m20s elapsed]
+module.identidad_backend.azurerm_role_assignment.key_vault: Still creating... [00m20s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [00m40s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Still creating... [00m20s elapsed]
+module.identidad_backend.azurerm_role_assignment.app_configuration: Still creating... [00m30s elapsed]
+module.identidad_backend.azurerm_role_assignment.key_vault: Still creating... [00m30s elapsed]
+module.identidad_backend.azurerm_role_assignment.key_vault: Creation complete after 31s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.KeyVault/vaults/kv-tfm-unir-dev-4hue/providers/Microsoft.Authorization/roleAssignments/7a060898-f48e-5373-a14a-216da9b16f0b]
+module.identidad_backend.azurerm_role_assignment.app_configuration: Creation complete after 32s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.AppConfiguration/configurationStores/appcs-tfm-unir-4hue/providers/Microsoft.Authorization/roleAssignments/4bbd44b9-8f37-57ee-8724-6ea212b3e7d9]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [00m50s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Still creating... [00m30s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Creation complete after 33s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/privateDnsZones/tfm-dev.private.postgres.database.azure.com/virtualNetworkLinks/enlace-vnet-tfm-unir-dev]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Creating...
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [01m00s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [00m10s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [01m10s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [00m20s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [01m20s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [00m30s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [01m30s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [00m40s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [01m40s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [00m50s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [01m50s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [01m00s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [02m00s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [01m10s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [02m10s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [01m20s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [02m20s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [01m30s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [02m30s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [01m40s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [02m40s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [01m50s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [02m50s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [02m00s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [03m00s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [02m10s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [03m10s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [02m20s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [03m20s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [02m30s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [03m30s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [02m40s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [03m40s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [02m50s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [03m50s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [03m00s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still creating... [04m00s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Creation complete after 4m4s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.ContainerService/managedClusters/aks-tfm-unir-dev]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [03m10s elapsed]
+module.cluster.azurerm_role_assignment.acr_pull: Creating...
+module.cluster.azurerm_role_assignment.red_cluster: Creating...
+module.identidad_backend.azurerm_federated_identity_credential.service_account: Creating...
+kubernetes_secret_v1.arranque_base_datos: Creating...
+kubernetes_secret_v1.arranque_base_datos: Creation complete after 0s [id=default/arranque-base-datos]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [03m20s elapsed]
+module.cluster.azurerm_role_assignment.acr_pull: Still creating... [00m10s elapsed]
+module.cluster.azurerm_role_assignment.red_cluster: Still creating... [00m10s elapsed]
+module.identidad_backend.azurerm_federated_identity_credential.service_account: Still creating... [00m10s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [03m30s elapsed]
+module.cluster.azurerm_role_assignment.acr_pull: Still creating... [00m20s elapsed]
+module.identidad_backend.azurerm_federated_identity_credential.service_account: Still creating... [00m20s elapsed]
+module.cluster.azurerm_role_assignment.red_cluster: Still creating... [00m20s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [03m40s elapsed]
+module.identidad_backend.azurerm_federated_identity_credential.service_account: Creation complete after 30s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-tfm-unir-dev-backend/federatedIdentityCredentials/backend]
+module.cluster.azurerm_role_assignment.red_cluster: Still creating... [00m30s elapsed]
+module.cluster.azurerm_role_assignment.acr_pull: Still creating... [00m30s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [03m50s elapsed]
+module.cluster.azurerm_role_assignment.acr_pull: Still creating... [00m40s elapsed]
+module.cluster.azurerm_role_assignment.red_cluster: Still creating... [00m40s elapsed]
+module.cluster.azurerm_role_assignment.acr_pull: Creation complete after 45s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.ContainerRegistry/registries/acrtfmunirk15bex/providers/Microsoft.Authorization/roleAssignments/863e2103-f778-5ad8-8f33-3320341aed30]
+module.cluster.azurerm_role_assignment.red_cluster: Creation complete after 45s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-aks/providers/Microsoft.Authorization/roleAssignments/907f0659-e247-572d-8aa3-9167cd67af1a]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [04m00s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [04m10s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [04m20s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [04m30s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [04m40s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [04m50s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [05m00s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [05m10s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [05m20s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [05m30s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [05m40s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [05m50s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still creating... [06m00s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Creation complete after 6m8s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.DBforPostgreSQL/flexibleServers/psql-tfm-unir-dev-doan0h]
+module.base_datos.azurerm_app_configuration_key.db_host: Creating...
+kubernetes_job_v1.arranque_base_datos: Creating...
+module.base_datos.azurerm_app_configuration_key.db_host: Still creating... [00m10s elapsed]
+kubernetes_job_v1.arranque_base_datos: Still creating... [00m10s elapsed]
+kubernetes_job_v1.arranque_base_datos: Creation complete after 16s [id=default/arranque-base-datos]
+module.base_datos.azurerm_app_configuration_key.db_host: Still creating... [00m20s elapsed]
+module.base_datos.azurerm_app_configuration_key.db_host: Still creating... [00m30s elapsed]
+module.base_datos.azurerm_app_configuration_key.db_host: Creation complete after 40s [id=https://appcs-tfm-unir-4hue.azconfig.io/kv/DB_HOST?label=dev]
+Releasing state lock. This may take a few moments...
+
+Apply complete! Resources: 21 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+acr_servidor = "acrtfmunirk15bex.azurecr.io"
+app_configuration_endpoint = "https://appcs-tfm-unir-4hue.azconfig.io"
+backend_client_id = "f6bfea76-45e8-4a6e-9937-c82968d0d350"
+cluster_certificado_ca = <sensitive>
+cluster_certificado_cliente = <sensitive>
+cluster_clave_cliente = <sensitive>
+cluster_host = <sensitive>
+cluster_nombre = "aks-tfm-unir-dev"
+grupo_recursos = "rg-tfm-unir-dev"
+key_vault_uri = "https://kv-tfm-unir-dev-4hue.vault.azure.net/"
+postgresql_fqdn = "psql-tfm-unir-dev-doan0h.postgres.database.azure.com"
+secreto_base_datos = {
+  "clave" = "APP_PASS"
+  "namespace" = "default"
+  "nombre" = "arranque-base-datos"
+}

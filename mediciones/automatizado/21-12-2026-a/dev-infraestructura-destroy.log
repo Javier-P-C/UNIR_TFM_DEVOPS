@@ -1,0 +1,929 @@
+Acquiring state lock. This may take a few moments...
+data.terraform_remote_state.base: Reading...
+module.base_datos.random_string.sufijo: Refreshing state... [id=ag9q0b]
+module.base_datos.random_password.admin: Refreshing state... [id=none]
+module.red.azurerm_resource_group.entorno: Refreshing state... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev]
+data.terraform_remote_state.base: Read complete after 0s
+data.azurerm_key_vault.entorno: Reading...
+data.azurerm_container_registry.base: Reading...
+data.azurerm_app_configuration.base: Reading...
+module.red.azurerm_virtual_network.entorno: Refreshing state... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev]
+module.identidad_backend.azurerm_user_assigned_identity.identidad: Refreshing state... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-tfm-unir-dev-backend]
+module.base_datos.azurerm_private_dns_zone.base_datos: Refreshing state... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/privateDnsZones/tfm-dev.private.postgres.database.azure.com]
+data.azurerm_container_registry.base: Read complete after 1s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.ContainerRegistry/registries/acrtfmunirk15bex]
+data.azurerm_key_vault.entorno: Read complete after 1s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.KeyVault/vaults/kv-tfm-unir-dev-4hue]
+data.azurerm_key_vault_secret.db_password: Reading...
+module.identidad_backend.azurerm_role_assignment.key_vault: Refreshing state... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.KeyVault/vaults/kv-tfm-unir-dev-4hue/providers/Microsoft.Authorization/roleAssignments/4017486a-4eb9-5a27-91d7-cd606820c6d4]
+module.red.azurerm_subnet.cluster: Refreshing state... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-aks]
+module.red.azurerm_subnet.base_datos: Refreshing state... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-postgres]
+module.cluster.azurerm_kubernetes_cluster.cluster: Refreshing state... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.ContainerService/managedClusters/aks-tfm-unir-dev]
+data.azurerm_key_vault_secret.db_password: Read complete after 0s [id=https://kv-tfm-unir-dev-4hue.vault.azure.net/secrets/DB-PASSWORD/d5a945e6ae0c40c0863b0fdeea9d09a8]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Refreshing state... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/privateDnsZones/tfm-dev.private.postgres.database.azure.com/virtualNetworkLinks/enlace-vnet-tfm-unir-dev]
+data.azurerm_app_configuration.base: Read complete after 2s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.AppConfiguration/configurationStores/appcs-tfm-unir-4hue]
+data.azurerm_app_configuration_key.db_name: Reading...
+data.azurerm_app_configuration_key.db_user: Reading...
+data.azurerm_app_configuration_key.db_port: Reading...
+module.identidad_backend.azurerm_role_assignment.app_configuration: Refreshing state... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.AppConfiguration/configurationStores/appcs-tfm-unir-4hue/providers/Microsoft.Authorization/roleAssignments/4479f31a-a2a6-53ad-9c2e-b3efd14b161d]
+data.azurerm_app_configuration_key.db_port: Read complete after 0s [id=https://appcs-tfm-unir-4hue.azconfig.io/kv/DB_PORT?label=dev]
+module.red.azurerm_network_security_group.base_datos: Refreshing state... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/networkSecurityGroups/nsg-snet-postgres]
+data.azurerm_app_configuration_key.db_name: Read complete after 0s [id=https://appcs-tfm-unir-4hue.azconfig.io/kv/DB_NAME?label=dev]
+data.azurerm_app_configuration_key.db_user: Read complete after 0s [id=https://appcs-tfm-unir-4hue.azconfig.io/kv/DB_USER?label=dev]
+module.red.azurerm_subnet_network_security_group_association.base_datos: Refreshing state... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-postgres]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Refreshing state... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.DBforPostgreSQL/flexibleServers/psql-tfm-unir-dev-ag9q0b]
+module.base_datos.azurerm_app_configuration_key.db_host: Refreshing state... [id=https://appcs-tfm-unir-4hue.azconfig.io/kv/DB_HOST?label=dev]
+module.cluster.azurerm_role_assignment.red_cluster: Refreshing state... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-aks/providers/Microsoft.Authorization/roleAssignments/7aa4b990-4d75-564b-9932-fec69799b694]
+module.identidad_backend.azurerm_federated_identity_credential.service_account: Refreshing state... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-tfm-unir-dev-backend/federatedIdentityCredentials/backend]
+module.cluster.azurerm_role_assignment.acr_pull: Refreshing state... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.ContainerRegistry/registries/acrtfmunirk15bex/providers/Microsoft.Authorization/roleAssignments/69545fdd-00ef-538e-a2b1-3d086cd41594]
+kubernetes_secret_v1.arranque_base_datos: Refreshing state... [id=default/arranque-base-datos]
+kubernetes_job_v1.arranque_base_datos: Refreshing state... [id=default/arranque-base-datos]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  - destroy
+
+Terraform will perform the following actions:
+
+  # kubernetes_job_v1.arranque_base_datos will be destroyed
+  - resource "kubernetes_job_v1" "arranque_base_datos" {
+      - id                  = "default/arranque-base-datos" -> null
+      - wait_for_completion = true -> null
+
+      - metadata {
+          - annotations      = {} -> null
+          - generation       = 1 -> null
+          - labels           = {} -> null
+          - name             = "arranque-base-datos" -> null
+          - namespace        = "default" -> null
+          - resource_version = "2366" -> null
+          - uid              = "e06cd73b-bd70-426e-bad5-be92d25dd218" -> null
+            # (1 unchanged attribute hidden)
+        }
+
+      - spec {
+          - active_deadline_seconds    = 600 -> null
+          - backoff_limit              = 4 -> null
+          - backoff_limit_per_index    = 0 -> null
+          - completion_mode            = "NonIndexed" -> null
+          - completions                = 1 -> null
+          - manual_selector            = false -> null
+          - max_failed_indexes         = 0 -> null
+          - parallelism                = 1 -> null
+            # (1 unchanged attribute hidden)
+
+          - selector {
+            }
+
+          - template {
+              - metadata {
+                  - annotations      = {} -> null
+                  - generation       = 0 -> null
+                  - labels           = {} -> null
+                    name             = null
+                    # (3 unchanged attributes hidden)
+                }
+              - spec {
+                  - active_deadline_seconds          = 0 -> null
+                  - automount_service_account_token  = true -> null
+                  - dns_policy                       = "ClusterFirst" -> null
+                  - enable_service_links             = true -> null
+                  - host_ipc                         = false -> null
+                  - host_network                     = false -> null
+                  - host_pid                         = false -> null
+                  - node_selector                    = {} -> null
+                  - restart_policy                   = "Never" -> null
+                  - scheduler_name                   = "default-scheduler" -> null
+                  - share_process_namespace          = false -> null
+                  - termination_grace_period_seconds = 30 -> null
+                    # (6 unchanged attributes hidden)
+
+                  - container {
+                      - args                       = [] -> null
+                      - command                    = [
+                          - "sh",
+                          - "-c",
+                          - "printf '%s\\n' \"$SQL_ARRANQUE\" | psql -v ON_ERROR_STOP=1 -v db_user=\"$DB_USER\" -v db_name=\"$DB_NAME\" -v app_pass=\"$APP_PASS\"",
+                        ] -> null
+                      - image                      = "postgres:18" -> null
+                      - image_pull_policy          = "IfNotPresent" -> null
+                      - name                       = "psql" -> null
+                      - stdin                      = false -> null
+                      - stdin_once                 = false -> null
+                      - termination_message_path   = "/dev/termination-log" -> null
+                      - termination_message_policy = "File" -> null
+                      - tty                        = false -> null
+                        # (2 unchanged attributes hidden)
+
+                      - env {
+                          - name  = "PGHOST" -> null
+                          - value = "psql-tfm-unir-dev-ag9q0b.postgres.database.azure.com" -> null
+                        }
+                      - env {
+                          - name  = "PGPORT" -> null
+                          - value = "5432" -> null
+                        }
+                      - env {
+                          - name  = "PGUSER" -> null
+                          - value = "pgadmin" -> null
+                        }
+                      - env {
+                          - name  = "PGDATABASE" -> null
+                          - value = "postgres" -> null
+                        }
+                      - env {
+                          - name  = "PGSSLMODE" -> null
+                          - value = "require" -> null
+                        }
+                      - env {
+                          - name  = "DB_USER" -> null
+                          - value = "tfm_app" -> null
+                        }
+                      - env {
+                          - name  = "DB_NAME" -> null
+                          - value = "tfm" -> null
+                        }
+                      - env {
+                          - name  = "SQL_ARRANQUE" -> null
+                          - value = <<-EOT
+                                -- Rol y base de la aplicación. Lo ejecuta el administrador del servidor desde el Job de arranque-base-datos.tf.
+                                -- Variables de psql: db_user, db_name, app_pass.
+                                -- Idempotente: si el pod se reintenta tras un fallo parcial, no falla por objetos que ya existen.
+                                
+                                SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', :'db_user', :'app_pass')
+                                WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'db_user')
+                                \gexec
+                                
+                                -- En PostgreSQL 16+ el administrador debe pertenecer al rol para asignarlo como dueño de la base
+                                GRANT :"db_user" TO CURRENT_USER;
+                                
+                                -- CREATE DATABASE no admite IF NOT EXISTS ni puede ir en un bloque DO
+                                SELECT format('CREATE DATABASE %I OWNER %I', :'db_name', :'db_user')
+                                WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'db_name')
+                                \gexec
+                                
+                                -- En Azure el dueño del esquema public es azure_pg_admin, no el dueño de la base:
+                                -- sin este permiso las migraciones no pueden crear tablas
+                                \connect :"db_name"
+                                GRANT USAGE, CREATE ON SCHEMA public TO :"db_user";
+                            EOT -> null
+                        }
+                      - env {
+                          - name  = "PGPASSWORD" -> null
+                            # (1 unchanged attribute hidden)
+
+                          - value_from {
+                              - secret_key_ref {
+                                  - key      = "PGPASSWORD" -> null
+                                  - name     = "arranque-base-datos" -> null
+                                  - optional = false -> null
+                                }
+                            }
+                        }
+                      - env {
+                          - name  = "APP_PASS" -> null
+                            # (1 unchanged attribute hidden)
+
+                          - value_from {
+                              - secret_key_ref {
+                                  - key      = "APP_PASS" -> null
+                                  - name     = "arranque-base-datos" -> null
+                                  - optional = false -> null
+                                }
+                            }
+                        }
+
+                      - resources {
+                          - limits   = {} -> null
+                          - requests = {} -> null
+                        }
+
+                      - security_context {
+                          - allow_privilege_escalation = false -> null
+                          - privileged                 = false -> null
+                          - read_only_root_filesystem  = false -> null
+                          - run_as_non_root            = false -> null
+                            # (2 unchanged attributes hidden)
+
+                          - capabilities {
+                              - add  = [] -> null
+                              - drop = [
+                                  - "ALL",
+                                ] -> null
+                            }
+                        }
+                    }
+
+                  - security_context {
+                      - run_as_non_root        = true -> null
+                      - run_as_user            = "999" -> null
+                      - supplemental_groups    = [] -> null
+                        # (3 unchanged attributes hidden)
+
+                      - seccomp_profile {
+                          - type              = "RuntimeDefault" -> null
+                            # (1 unchanged attribute hidden)
+                        }
+                    }
+                }
+            }
+        }
+
+      - timeouts {
+          - create = "15m" -> null
+        }
+    }
+
+  # kubernetes_secret_v1.arranque_base_datos will be destroyed
+  - resource "kubernetes_secret_v1" "arranque_base_datos" {
+      - binary_data_wo                 = (write-only attribute) -> null
+      - data                           = (sensitive value) -> null
+      - data_wo                        = (write-only attribute) -> null
+      - id                             = "default/arranque-base-datos" -> null
+      - immutable                      = false -> null
+      - type                           = "Opaque" -> null
+      - wait_for_service_account_token = true -> null
+
+      - metadata {
+          - annotations      = {} -> null
+          - generation       = 0 -> null
+          - labels           = {} -> null
+          - name             = "arranque-base-datos" -> null
+          - namespace        = "default" -> null
+          - resource_version = "1663" -> null
+          - uid              = "d5783edd-9e43-4d01-aa92-2bed1500a822" -> null
+            # (1 unchanged attribute hidden)
+        }
+    }
+
+  # module.base_datos.azurerm_app_configuration_key.db_host will be destroyed
+  - resource "azurerm_app_configuration_key" "db_host" {
+      - configuration_store_id = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.AppConfiguration/configurationStores/appcs-tfm-unir-4hue" -> null
+      - etag                   = "egOLxq3h6fVRbfsKSfx7G3jGYwNYOh-kIKhiqEcL_ew" -> null
+      - id                     = "https://appcs-tfm-unir-4hue.azconfig.io/kv/DB_HOST?label=dev" -> null
+      - key                    = "DB_HOST" -> null
+      - label                  = "dev" -> null
+      - locked                 = false -> null
+      - tags                   = {} -> null
+      - type                   = "kv" -> null
+      - value                  = "psql-tfm-unir-dev-ag9q0b.postgres.database.azure.com" -> null
+        # (2 unchanged attributes hidden)
+    }
+
+  # module.base_datos.azurerm_postgresql_flexible_server.base_datos will be destroyed
+  - resource "azurerm_postgresql_flexible_server" "base_datos" {
+      - administrator_login               = "pgadmin" -> null
+      - administrator_password_wo         = (write-only attribute) -> null
+      - administrator_password_wo_version = 1 -> null
+      - auto_grow_enabled                 = false -> null
+      - backup_retention_days             = 7 -> null
+      - delegated_subnet_id               = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-postgres" -> null
+      - fqdn                              = "psql-tfm-unir-dev-ag9q0b.postgres.database.azure.com" -> null
+      - geo_redundant_backup_enabled      = false -> null
+      - id                                = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.DBforPostgreSQL/flexibleServers/psql-tfm-unir-dev-ag9q0b" -> null
+      - location                          = "eastus2" -> null
+      - name                              = "psql-tfm-unir-dev-ag9q0b" -> null
+      - private_dns_zone_id               = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/privateDnsZones/tfm-dev.private.postgres.database.azure.com" -> null
+      - public_network_access_enabled     = false -> null
+      - resource_group_name               = "rg-tfm-unir-dev" -> null
+      - sku_name                          = "B_Standard_B2s" -> null
+      - storage_iops                      = 120 -> null
+      - storage_mb                        = 32768 -> null
+      - storage_tier                      = "P4" -> null
+      - storage_type                      = "Premium_LRS" -> null
+      - tags                              = {
+          - "ejecucion" = "21-12-2026-a"
+          - "entorno"   = "desarrollo"
+          - "proyecto"  = "tfm-unir"
+        } -> null
+      - version                           = "18" -> null
+      - zone                              = "2" -> null
+        # (3 unchanged attributes hidden)
+
+      - authentication {
+          - active_directory_auth_enabled = false -> null
+          - password_auth_enabled         = true -> null
+            # (1 unchanged attribute hidden)
+        }
+    }
+
+  # module.base_datos.azurerm_private_dns_zone.base_datos will be destroyed
+  - resource "azurerm_private_dns_zone" "base_datos" {
+      - id                                                    = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/privateDnsZones/tfm-dev.private.postgres.database.azure.com" -> null
+      - max_number_of_record_sets                             = 25000 -> null
+      - max_number_of_virtual_network_links                   = 1000 -> null
+      - max_number_of_virtual_network_links_with_registration = 100 -> null
+      - name                                                  = "tfm-dev.private.postgres.database.azure.com" -> null
+      - number_of_record_sets                                 = 2 -> null
+      - resource_group_name                                   = "rg-tfm-unir-dev" -> null
+      - tags                                                  = {
+          - "ejecucion" = "21-12-2026-a"
+          - "entorno"   = "desarrollo"
+          - "proyecto"  = "tfm-unir"
+        } -> null
+
+      - soa_record {
+          - email         = "azureprivatedns-host.microsoft.com" -> null
+          - expire_time   = 2419200 -> null
+          - fqdn          = "tfm-dev.private.postgres.database.azure.com." -> null
+          - host_name     = "azureprivatedns.net" -> null
+          - minimum_ttl   = 10 -> null
+          - refresh_time  = 3600 -> null
+          - retry_time    = 300 -> null
+          - serial_number = 1 -> null
+          - tags          = {} -> null
+          - ttl           = 3600 -> null
+        }
+    }
+
+  # module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos will be destroyed
+  - resource "azurerm_private_dns_zone_virtual_network_link" "base_datos" {
+      - id                   = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/privateDnsZones/tfm-dev.private.postgres.database.azure.com/virtualNetworkLinks/enlace-vnet-tfm-unir-dev" -> null
+      - name                 = "enlace-vnet-tfm-unir-dev" -> null
+      - private_dns_zone_id  = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/privateDnsZones/tfm-dev.private.postgres.database.azure.com" -> null
+      - registration_enabled = false -> null
+      - tags                 = {} -> null
+      - virtual_network_id   = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev" -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.base_datos.random_password.admin will be destroyed
+  - resource "random_password" "admin" {
+      - bcrypt_hash      = (sensitive value) -> null
+      - id               = "none" -> null
+      - length           = 32 -> null
+      - lower            = true -> null
+      - min_lower        = 2 -> null
+      - min_numeric      = 2 -> null
+      - min_special      = 2 -> null
+      - min_upper        = 2 -> null
+      - number           = true -> null
+      - numeric          = true -> null
+      - override_special = "-_" -> null
+      - result           = (sensitive value) -> null
+      - special          = true -> null
+      - upper            = true -> null
+    }
+
+  # module.base_datos.random_string.sufijo will be destroyed
+  - resource "random_string" "sufijo" {
+      - id          = "ag9q0b" -> null
+      - length      = 6 -> null
+      - lower       = true -> null
+      - min_lower   = 0 -> null
+      - min_numeric = 0 -> null
+      - min_special = 0 -> null
+      - min_upper   = 0 -> null
+      - number      = true -> null
+      - numeric     = true -> null
+      - result      = "ag9q0b" -> null
+      - special     = false -> null
+      - upper       = false -> null
+    }
+
+  # module.cluster.azurerm_kubernetes_cluster.cluster will be destroyed
+  - resource "azurerm_kubernetes_cluster" "cluster" {
+      - ai_toolchain_operator_enabled       = false -> null
+      - azure_policy_enabled                = false -> null
+      - cost_analysis_enabled               = false -> null
+      - current_kubernetes_version          = "1.36.6" -> null
+      - custom_ca_trust_certificates_base64 = [] -> null
+      - dns_prefix                          = "aks-tfm-unir-dev" -> null
+      - fqdn                                = "aks-tfm-unir-dev-afrmtaoz.hcp.eastus2.azmk8s.io" -> null
+      - http_application_routing_enabled    = false -> null
+      - id                                  = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.ContainerService/managedClusters/aks-tfm-unir-dev" -> null
+      - kube_admin_config                   = (sensitive value) -> null
+      - kube_config                         = (sensitive value) -> null
+      - kube_config_raw                     = (sensitive value) -> null
+      - kubernetes_version                  = "1.36" -> null
+      - local_account_disabled              = false -> null
+      - location                            = "eastus2" -> null
+      - name                                = "aks-tfm-unir-dev" -> null
+      - node_os_upgrade_channel             = "NodeImage" -> null
+      - node_resource_group                 = "MC_rg-tfm-unir-dev_aks-tfm-unir-dev_eastus2" -> null
+      - node_resource_group_id              = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/MC_rg-tfm-unir-dev_aks-tfm-unir-dev_eastus2" -> null
+      - oidc_issuer_enabled                 = true -> null
+      - oidc_issuer_url                     = "https://eastus2.oic.prod-aks.azure.com/16961060-6994-4f92-86c6-5dbb62431d3b/e98385a2-d136-4d92-ad25-6b35408ffa90/" -> null
+      - open_service_mesh_enabled           = false -> null
+      - portal_fqdn                         = "aks-tfm-unir-dev-afrmtaoz.portal.hcp.eastus2.azmk8s.io" -> null
+      - private_cluster_enabled             = false -> null
+      - private_cluster_public_fqdn_enabled = false -> null
+      - resource_group_name                 = "rg-tfm-unir-dev" -> null
+      - role_based_access_control_enabled   = true -> null
+      - run_command_enabled                 = true -> null
+      - sku_tier                            = "Free" -> null
+      - support_plan                        = "KubernetesOfficial" -> null
+      - tags                                = {
+          - "ejecucion" = "21-12-2026-a"
+          - "entorno"   = "desarrollo"
+          - "proyecto"  = "tfm-unir"
+        } -> null
+      - workload_identity_enabled           = true -> null
+        # (8 unchanged attributes hidden)
+
+      - bootstrap_profile {
+          - artifact_source       = "Direct" -> null
+            # (1 unchanged attribute hidden)
+        }
+
+      - default_node_pool {
+          - auto_scaling_enabled          = false -> null
+          - fips_enabled                  = false -> null
+          - host_encryption_enabled       = false -> null
+          - kubelet_disk_type             = "OS" -> null
+          - max_count                     = 0 -> null
+          - max_pods                      = 250 -> null
+          - min_count                     = 0 -> null
+          - name                          = "nodepool1" -> null
+          - node_count                    = 2 -> null
+          - node_labels                   = {} -> null
+          - node_public_ip_enabled        = false -> null
+          - only_critical_addons_enabled  = false -> null
+          - orchestrator_version          = "1.36" -> null
+          - os_disk_size_gb               = 128 -> null
+          - os_disk_type                  = "Managed" -> null
+          - os_sku                        = "Ubuntu" -> null
+          - scale_down_mode               = "Delete" -> null
+          - tags                          = {
+              - "ejecucion" = "21-12-2026-a"
+              - "entorno"   = "desarrollo"
+              - "proyecto"  = "tfm-unir"
+            } -> null
+          - type                          = "VirtualMachineScaleSets" -> null
+          - ultra_ssd_enabled             = false -> null
+          - vm_size                       = "Standard_D2als_v6" -> null
+          - vnet_subnet_id                = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-aks" -> null
+          - zones                         = [] -> null
+            # (10 unchanged attributes hidden)
+
+          - security {
+              - secure_boot_enabled = false -> null
+              - vtpm_enabled        = false -> null
+            }
+
+          - upgrade_settings {
+              - drain_timeout_in_minutes      = 0 -> null
+              - max_surge                     = "10%" -> null
+              - node_soak_duration_in_minutes = 0 -> null
+                # (1 unchanged attribute hidden)
+            }
+        }
+
+      - identity {
+          - identity_ids = [] -> null
+          - principal_id = "25bbb57d-e323-4d6d-9b65-892330dbe11a" -> null
+          - tenant_id    = "16961060-6994-4f92-86c6-5dbb62431d3b" -> null
+          - type         = "SystemAssigned" -> null
+        }
+
+      - kubelet_identity {
+          - client_id                 = "d5dbf829-630a-469e-b549-fcf14db8ee07" -> null
+          - object_id                 = "95149e0b-de6e-4aa4-86c1-10a2b55f4003" -> null
+          - user_assigned_identity_id = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/MC_rg-tfm-unir-dev_aks-tfm-unir-dev_eastus2/providers/Microsoft.ManagedIdentity/userAssignedIdentities/aks-tfm-unir-dev-agentpool" -> null
+        }
+
+      - network_profile {
+          - dns_service_ip      = "10.0.0.10" -> null
+          - ip_versions         = [
+              - "IPv4",
+            ] -> null
+          - load_balancer_sku   = "standard" -> null
+          - network_data_plane  = "azure" -> null
+          - network_plugin      = "azure" -> null
+          - network_plugin_mode = "overlay" -> null
+          - outbound_type       = "loadBalancer" -> null
+          - pod_cidr            = "10.244.0.0/16" -> null
+          - pod_cidrs           = [
+              - "10.244.0.0/16",
+            ] -> null
+          - service_cidr        = "10.0.0.0/16" -> null
+          - service_cidrs       = [
+              - "10.0.0.0/16",
+            ] -> null
+            # (2 unchanged attributes hidden)
+
+          - load_balancer_profile {
+              - backend_pool_type           = "NodeIPConfiguration" -> null
+              - effective_outbound_ips      = [
+                  - "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/MC_rg-tfm-unir-dev_aks-tfm-unir-dev_eastus2/providers/Microsoft.Network/publicIPAddresses/2ff175f9-3654-473b-b8e1-c44f4a28eb52",
+                ] -> null
+              - idle_timeout_in_minutes     = 0 -> null
+              - managed_outbound_ip_count   = 1 -> null
+              - managed_outbound_ipv6_count = 0 -> null
+              - outbound_ip_address_ids     = [] -> null
+              - outbound_ip_prefix_ids      = [] -> null
+              - outbound_ports_allocated    = 0 -> null
+            }
+        }
+
+      - node_provisioning_profile {
+          - default_node_pools = "Auto" -> null
+          - mode               = "Manual" -> null
+        }
+
+      - windows_profile {
+          - admin_username = "azureuser" -> null
+            # (2 unchanged attributes hidden)
+        }
+    }
+
+  # module.cluster.azurerm_role_assignment.acr_pull will be destroyed
+  - resource "azurerm_role_assignment" "acr_pull" {
+      - id                                     = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.ContainerRegistry/registries/acrtfmunirk15bex/providers/Microsoft.Authorization/roleAssignments/69545fdd-00ef-538e-a2b1-3d086cd41594" -> null
+      - name                                   = "69545fdd-00ef-538e-a2b1-3d086cd41594" -> null
+      - principal_id                           = "95149e0b-de6e-4aa4-86c1-10a2b55f4003" -> null
+      - principal_type                         = "ServicePrincipal" -> null
+      - role_definition_id                     = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/providers/Microsoft.Authorization/roleDefinitions/7f951dda-4ed3-4680-a7ca-43fe172d538d" -> null
+      - role_definition_name                   = "AcrPull" -> null
+      - scope                                  = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.ContainerRegistry/registries/acrtfmunirk15bex" -> null
+      - skip_service_principal_aad_check       = true -> null
+        # (4 unchanged attributes hidden)
+    }
+
+  # module.cluster.azurerm_role_assignment.red_cluster will be destroyed
+  - resource "azurerm_role_assignment" "red_cluster" {
+      - id                                     = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-aks/providers/Microsoft.Authorization/roleAssignments/7aa4b990-4d75-564b-9932-fec69799b694" -> null
+      - name                                   = "7aa4b990-4d75-564b-9932-fec69799b694" -> null
+      - principal_id                           = "25bbb57d-e323-4d6d-9b65-892330dbe11a" -> null
+      - principal_type                         = "ServicePrincipal" -> null
+      - role_definition_id                     = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/providers/Microsoft.Authorization/roleDefinitions/4d97b98b-1d4f-4787-a291-c67834d212e7" -> null
+      - role_definition_name                   = "Network Contributor" -> null
+      - scope                                  = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-aks" -> null
+      - skip_service_principal_aad_check       = true -> null
+        # (4 unchanged attributes hidden)
+    }
+
+  # module.identidad_backend.azurerm_federated_identity_credential.service_account will be destroyed
+  - resource "azurerm_federated_identity_credential" "service_account" {
+      - audience                  = [
+          - "api://AzureADTokenExchange",
+        ] -> null
+      - id                        = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-tfm-unir-dev-backend/federatedIdentityCredentials/backend" -> null
+      - issuer                    = "https://eastus2.oic.prod-aks.azure.com/16961060-6994-4f92-86c6-5dbb62431d3b/e98385a2-d136-4d92-ad25-6b35408ffa90/" -> null
+      - name                      = "backend" -> null
+      - subject                   = "system:serviceaccount:gymscreen:backend" -> null
+      - user_assigned_identity_id = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-tfm-unir-dev-backend" -> null
+    }
+
+  # module.identidad_backend.azurerm_role_assignment.app_configuration will be destroyed
+  - resource "azurerm_role_assignment" "app_configuration" {
+      - id                                     = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.AppConfiguration/configurationStores/appcs-tfm-unir-4hue/providers/Microsoft.Authorization/roleAssignments/4479f31a-a2a6-53ad-9c2e-b3efd14b161d" -> null
+      - name                                   = "4479f31a-a2a6-53ad-9c2e-b3efd14b161d" -> null
+      - principal_id                           = "728d2874-db38-448b-b86d-204413ab95f1" -> null
+      - principal_type                         = "ServicePrincipal" -> null
+      - role_definition_id                     = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/providers/Microsoft.Authorization/roleDefinitions/516239f1-63e1-4d78-a4de-a74fb236a071" -> null
+      - role_definition_name                   = "App Configuration Data Reader" -> null
+      - scope                                  = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.AppConfiguration/configurationStores/appcs-tfm-unir-4hue" -> null
+      - skip_service_principal_aad_check       = true -> null
+        # (4 unchanged attributes hidden)
+    }
+
+  # module.identidad_backend.azurerm_role_assignment.key_vault will be destroyed
+  - resource "azurerm_role_assignment" "key_vault" {
+      - id                                     = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.KeyVault/vaults/kv-tfm-unir-dev-4hue/providers/Microsoft.Authorization/roleAssignments/4017486a-4eb9-5a27-91d7-cd606820c6d4" -> null
+      - name                                   = "4017486a-4eb9-5a27-91d7-cd606820c6d4" -> null
+      - principal_id                           = "728d2874-db38-448b-b86d-204413ab95f1" -> null
+      - principal_type                         = "ServicePrincipal" -> null
+      - role_definition_id                     = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/providers/Microsoft.Authorization/roleDefinitions/4633458b-17de-408a-b874-0445c86b69e6" -> null
+      - role_definition_name                   = "Key Vault Secrets User" -> null
+      - scope                                  = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.KeyVault/vaults/kv-tfm-unir-dev-4hue" -> null
+      - skip_service_principal_aad_check       = true -> null
+        # (4 unchanged attributes hidden)
+    }
+
+  # module.identidad_backend.azurerm_user_assigned_identity.identidad will be destroyed
+  - resource "azurerm_user_assigned_identity" "identidad" {
+      - client_id           = "a566166b-c41a-4630-bf79-10c92b2c6519" -> null
+      - id                  = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-tfm-unir-dev-backend" -> null
+      - location            = "eastus2" -> null
+      - name                = "id-tfm-unir-dev-backend" -> null
+      - principal_id        = "728d2874-db38-448b-b86d-204413ab95f1" -> null
+      - resource_group_name = "rg-tfm-unir-dev" -> null
+      - tags                = {
+          - "ejecucion" = "21-12-2026-a"
+          - "entorno"   = "desarrollo"
+          - "proyecto"  = "tfm-unir"
+        } -> null
+      - tenant_id           = "16961060-6994-4f92-86c6-5dbb62431d3b" -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.red.azurerm_network_security_group.base_datos will be destroyed
+  - resource "azurerm_network_security_group" "base_datos" {
+      - id                  = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/networkSecurityGroups/nsg-snet-postgres" -> null
+      - location            = "eastus2" -> null
+      - name                = "nsg-snet-postgres" -> null
+      - resource_group_name = "rg-tfm-unir-dev" -> null
+      - security_rule       = [
+          - {
+              - access                                     = "Allow"
+              - destination_address_prefix                 = "10.10.4.0/24"
+              - destination_address_prefixes               = []
+              - destination_application_security_group_ids = []
+              - destination_port_range                     = "5432"
+              - destination_port_ranges                    = []
+              - direction                                  = "Inbound"
+              - name                                       = "permitir-postgresql-desde-cluster"
+              - priority                                   = 100
+              - protocol                                   = "Tcp"
+              - source_address_prefix                      = "10.10.0.0/22"
+              - source_address_prefixes                    = []
+              - source_application_security_group_ids      = []
+              - source_port_range                          = "*"
+              - source_port_ranges                         = []
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - access                                     = "Deny"
+              - destination_address_prefix                 = "*"
+              - destination_address_prefixes               = []
+              - destination_application_security_group_ids = []
+              - destination_port_range                     = "*"
+              - destination_port_ranges                    = []
+              - direction                                  = "Inbound"
+              - name                                       = "denegar-resto-vnet"
+              - priority                                   = 4000
+              - protocol                                   = "*"
+              - source_address_prefix                      = "VirtualNetwork"
+              - source_address_prefixes                    = []
+              - source_application_security_group_ids      = []
+              - source_port_range                          = "*"
+              - source_port_ranges                         = []
+                # (1 unchanged attribute hidden)
+            },
+        ] -> null
+      - tags                = {
+          - "ejecucion" = "21-12-2026-a"
+          - "entorno"   = "desarrollo"
+          - "proyecto"  = "tfm-unir"
+        } -> null
+    }
+
+  # module.red.azurerm_resource_group.entorno will be destroyed
+  - resource "azurerm_resource_group" "entorno" {
+      - id         = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev" -> null
+      - location   = "eastus2" -> null
+      - name       = "rg-tfm-unir-dev" -> null
+      - tags       = {
+          - "ejecucion" = "21-12-2026-a"
+          - "entorno"   = "desarrollo"
+          - "proyecto"  = "tfm-unir"
+        } -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.red.azurerm_subnet.base_datos will be destroyed
+  - resource "azurerm_subnet" "base_datos" {
+      - address_prefixes                              = [
+          - "10.10.4.0/24",
+        ] -> null
+      - default_outbound_access_enabled               = true -> null
+      - id                                            = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-postgres" -> null
+      - name                                          = "snet-postgres" -> null
+      - network_security_group_id                     = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/networkSecurityGroups/nsg-snet-postgres" -> null
+      - network_security_group_id_wo                  = (write-only attribute) -> null
+      - network_security_group_id_wo_version          = 0 -> null
+      - private_endpoint_network_policies             = "Disabled" -> null
+      - private_link_service_network_policies_enabled = true -> null
+      - resource_group_name                           = "rg-tfm-unir-dev" -> null
+      - route_table_id_wo                             = (write-only attribute) -> null
+      - route_table_id_wo_version                     = 0 -> null
+      - service_endpoint_policy_ids                   = [] -> null
+      - virtual_network_name                          = "vnet-tfm-unir-dev" -> null
+        # (2 unchanged attributes hidden)
+
+      - delegation {
+          - name = "postgresql" -> null
+
+          - service_delegation {
+              - actions = [
+                  - "Microsoft.Network/virtualNetworks/subnets/join/action",
+                ] -> null
+              - name    = "Microsoft.DBforPostgreSQL/flexibleServers" -> null
+            }
+        }
+
+      - service_endpoint {
+          - service            = "Microsoft.Storage" -> null
+            # (1 unchanged attribute hidden)
+        }
+    }
+
+  # module.red.azurerm_subnet.cluster will be destroyed
+  - resource "azurerm_subnet" "cluster" {
+      - address_prefixes                              = [
+          - "10.10.0.0/22",
+        ] -> null
+      - default_outbound_access_enabled               = true -> null
+      - id                                            = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-aks" -> null
+      - name                                          = "snet-aks" -> null
+      - network_security_group_id_wo                  = (write-only attribute) -> null
+      - network_security_group_id_wo_version          = 0 -> null
+      - private_endpoint_network_policies             = "Disabled" -> null
+      - private_link_service_network_policies_enabled = true -> null
+      - resource_group_name                           = "rg-tfm-unir-dev" -> null
+      - route_table_id_wo                             = (write-only attribute) -> null
+      - route_table_id_wo_version                     = 0 -> null
+      - service_endpoint_policy_ids                   = [] -> null
+      - virtual_network_name                          = "vnet-tfm-unir-dev" -> null
+        # (3 unchanged attributes hidden)
+    }
+
+  # module.red.azurerm_subnet_network_security_group_association.base_datos will be destroyed
+  - resource "azurerm_subnet_network_security_group_association" "base_datos" {
+      - id                        = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-postgres" -> null
+      - network_security_group_id = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/networkSecurityGroups/nsg-snet-postgres" -> null
+      - subnet_id                 = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-postgres" -> null
+    }
+
+  # module.red.azurerm_virtual_network.entorno will be destroyed
+  - resource "azurerm_virtual_network" "entorno" {
+      - address_space                  = [
+          - "10.10.0.0/16",
+        ] -> null
+      - advertised_gateway_prefixes    = [] -> null
+      - dns_servers                    = [] -> null
+      - flow_timeout_in_minutes        = 0 -> null
+      - guid                           = "fe444127-bc48-4699-a839-86866750c68f" -> null
+      - id                             = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev" -> null
+      - location                       = "eastus2" -> null
+      - name                           = "vnet-tfm-unir-dev" -> null
+      - private_endpoint_vnet_policies = "Disabled" -> null
+      - resource_group_name            = "rg-tfm-unir-dev" -> null
+      - subnet                         = [
+          - {
+              - address_prefixes                              = [
+                  - "10.10.0.0/22",
+                ]
+              - default_outbound_access_enabled               = true
+              - delegation                                    = []
+              - id                                            = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-aks"
+              - name                                          = "snet-aks"
+              - private_endpoint_network_policies             = "Disabled"
+              - private_link_service_network_policies_enabled = true
+              - service_endpoint                              = []
+              - service_endpoint_policy_ids                   = []
+                # (2 unchanged attributes hidden)
+            },
+          - {
+              - address_prefixes                              = [
+                  - "10.10.4.0/24",
+                ]
+              - default_outbound_access_enabled               = true
+              - delegation                                    = [
+                  - {
+                      - name               = "postgresql"
+                      - service_delegation = [
+                          - {
+                              - actions = [
+                                  - "Microsoft.Network/virtualNetworks/subnets/join/action",
+                                ]
+                              - name    = "Microsoft.DBforPostgreSQL/flexibleServers"
+                            },
+                        ]
+                    },
+                ]
+              - id                                            = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-postgres"
+              - name                                          = "snet-postgres"
+              - private_endpoint_network_policies             = "Disabled"
+              - private_link_service_network_policies_enabled = true
+              - security_group                                = "/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/networkSecurityGroups/nsg-snet-postgres"
+              - service_endpoint                              = [
+                  - {
+                      - service            = "Microsoft.Storage"
+                        # (1 unchanged attribute hidden)
+                    },
+                ]
+              - service_endpoint_policy_ids                   = []
+                # (1 unchanged attribute hidden)
+            },
+        ] -> null
+      - tags                           = {
+          - "ejecucion" = "21-12-2026-a"
+          - "entorno"   = "desarrollo"
+          - "proyecto"  = "tfm-unir"
+        } -> null
+        # (2 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 0 to change, 21 to destroy.
+
+Changes to Outputs:
+  - acr_servidor                = "acrtfmunirk15bex.azurecr.io" -> null
+  - app_configuration_endpoint  = "https://appcs-tfm-unir-4hue.azconfig.io" -> null
+  - backend_client_id           = "a566166b-c41a-4630-bf79-10c92b2c6519" -> null
+  - cluster_certificado_ca      = (sensitive value) -> null
+  - cluster_certificado_cliente = (sensitive value) -> null
+  - cluster_clave_cliente       = (sensitive value) -> null
+  - cluster_host                = (sensitive value) -> null
+  - cluster_nombre              = "aks-tfm-unir-dev" -> null
+  - grupo_recursos              = "rg-tfm-unir-dev" -> null
+  - key_vault_uri               = "https://kv-tfm-unir-dev-4hue.vault.azure.net/" -> null
+  - postgresql_fqdn             = "psql-tfm-unir-dev-ag9q0b.postgres.database.azure.com" -> null
+  - secreto_base_datos          = {
+      - clave     = "APP_PASS"
+      - namespace = "default"
+      - nombre    = "arranque-base-datos"
+    } -> null
+module.cluster.azurerm_role_assignment.acr_pull: Destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.ContainerRegistry/registries/acrtfmunirk15bex/providers/Microsoft.Authorization/roleAssignments/69545fdd-00ef-538e-a2b1-3d086cd41594]
+module.base_datos.azurerm_app_configuration_key.db_host: Destroying... [id=https://appcs-tfm-unir-4hue.azconfig.io/kv/DB_HOST?label=dev]
+module.identidad_backend.azurerm_federated_identity_credential.service_account: Destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-tfm-unir-dev-backend/federatedIdentityCredentials/backend]
+module.identidad_backend.azurerm_role_assignment.app_configuration: Destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.AppConfiguration/configurationStores/appcs-tfm-unir-4hue/providers/Microsoft.Authorization/roleAssignments/4479f31a-a2a6-53ad-9c2e-b3efd14b161d]
+module.cluster.azurerm_role_assignment.red_cluster: Destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-aks/providers/Microsoft.Authorization/roleAssignments/7aa4b990-4d75-564b-9932-fec69799b694]
+module.identidad_backend.azurerm_role_assignment.key_vault: Destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.KeyVault/vaults/kv-tfm-unir-dev-4hue/providers/Microsoft.Authorization/roleAssignments/4017486a-4eb9-5a27-91d7-cd606820c6d4]
+kubernetes_job_v1.arranque_base_datos: Destroying... [id=default/arranque-base-datos]
+kubernetes_job_v1.arranque_base_datos: Destruction complete after 0s
+kubernetes_secret_v1.arranque_base_datos: Destroying... [id=default/arranque-base-datos]
+kubernetes_secret_v1.arranque_base_datos: Destruction complete after 0s
+module.base_datos.azurerm_app_configuration_key.db_host: Destruction complete after 1s
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.DBforPostgreSQL/flexibleServers/psql-tfm-unir-dev-ag9q0b]
+module.identidad_backend.azurerm_federated_identity_credential.service_account: Destruction complete after 2s
+module.identidad_backend.azurerm_role_assignment.app_configuration: Destruction complete after 2s
+module.identidad_backend.azurerm_role_assignment.key_vault: Destruction complete after 3s
+module.identidad_backend.azurerm_user_assigned_identity.identidad: Destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-tfm-unir-dev-backend]
+module.cluster.azurerm_role_assignment.red_cluster: Destruction complete after 3s
+module.cluster.azurerm_role_assignment.acr_pull: Destruction complete after 4s
+module.cluster.azurerm_kubernetes_cluster.cluster: Destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.ContainerService/managedClusters/aks-tfm-unir-dev]
+module.identidad_backend.azurerm_user_assigned_identity.identidad: Destruction complete after 4s
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...exibleServers/psql-tfm-unir-dev-ag9q0b, 00m10s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 00m10s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...exibleServers/psql-tfm-unir-dev-ag9q0b, 00m20s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 00m20s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...exibleServers/psql-tfm-unir-dev-ag9q0b, 00m30s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 00m30s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...exibleServers/psql-tfm-unir-dev-ag9q0b, 00m40s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 00m40s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...exibleServers/psql-tfm-unir-dev-ag9q0b, 00m50s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 00m50s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...exibleServers/psql-tfm-unir-dev-ag9q0b, 01m00s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 01m00s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...exibleServers/psql-tfm-unir-dev-ag9q0b, 01m10s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 01m10s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...exibleServers/psql-tfm-unir-dev-ag9q0b, 01m20s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 01m20s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...exibleServers/psql-tfm-unir-dev-ag9q0b, 01m30s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 01m30s elapsed]
+module.base_datos.azurerm_postgresql_flexible_server.base_datos: Destruction complete after 1m33s
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/privateDnsZones/tfm-dev.private.postgres.database.azure.com/virtualNetworkLinks/enlace-vnet-tfm-unir-dev]
+module.base_datos.random_password.admin: Destroying... [id=none]
+module.red.azurerm_subnet_network_security_group_association.base_datos: Destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-postgres]
+module.base_datos.random_string.sufijo: Destroying... [id=ag9q0b]
+module.base_datos.random_string.sufijo: Destruction complete after 0s
+module.base_datos.random_password.admin: Destruction complete after 0s
+module.red.azurerm_subnet_network_security_group_association.base_datos: Destruction complete after 4s
+module.red.azurerm_subnet.base_datos: Destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-postgres]
+module.red.azurerm_network_security_group.base_datos: Destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/networkSecurityGroups/nsg-snet-postgres]
+module.red.azurerm_network_security_group.base_datos: Destruction complete after 1s
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 01m40s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...lNetworkLinks/enlace-vnet-tfm-unir-dev, 00m10s elapsed]
+module.red.azurerm_subnet.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...net-tfm-unir-dev/subnets/snet-postgres, 00m10s elapsed]
+module.red.azurerm_subnet.base_datos: Destruction complete after 10s
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 01m50s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...lNetworkLinks/enlace-vnet-tfm-unir-dev, 00m20s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 02m00s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...lNetworkLinks/enlace-vnet-tfm-unir-dev, 00m30s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 02m10s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...lNetworkLinks/enlace-vnet-tfm-unir-dev, 00m40s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 02m20s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...lNetworkLinks/enlace-vnet-tfm-unir-dev, 00m50s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 02m30s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...lNetworkLinks/enlace-vnet-tfm-unir-dev, 01m00s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 02m40s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...lNetworkLinks/enlace-vnet-tfm-unir-dev, 01m10s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 02m50s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...lNetworkLinks/enlace-vnet-tfm-unir-dev, 01m20s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 03m00s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...lNetworkLinks/enlace-vnet-tfm-unir-dev, 01m30s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 03m10s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...lNetworkLinks/enlace-vnet-tfm-unir-dev, 01m40s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 03m20s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...lNetworkLinks/enlace-vnet-tfm-unir-dev, 01m50s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 03m30s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...lNetworkLinks/enlace-vnet-tfm-unir-dev, 02m00s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 03m40s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...lNetworkLinks/enlace-vnet-tfm-unir-dev, 02m10s elapsed]
+module.base_datos.azurerm_private_dns_zone_virtual_network_link.base_datos: Destruction complete after 2m15s
+module.base_datos.azurerm_private_dns_zone.base_datos: Destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/privateDnsZones/tfm-dev.private.postgres.database.azure.com]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 03m50s elapsed]
+module.base_datos.azurerm_private_dns_zone.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...ev.private.postgres.database.azure.com, 00m10s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 04m00s elapsed]
+module.base_datos.azurerm_private_dns_zone.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...ev.private.postgres.database.azure.com, 00m20s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 04m10s elapsed]
+module.base_datos.azurerm_private_dns_zone.base_datos: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...ev.private.postgres.database.azure.com, 00m30s elapsed]
+module.base_datos.azurerm_private_dns_zone.base_datos: Destruction complete after 32s
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 04m20s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 04m30s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 04m40s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rvice/managedClusters/aks-tfm-unir-dev, 04m50s elapsed]
+module.cluster.azurerm_kubernetes_cluster.cluster: Destruction complete after 4m51s
+module.red.azurerm_subnet.cluster: Destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev/subnets/snet-aks]
+module.red.azurerm_subnet.cluster: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...rks/vnet-tfm-unir-dev/subnets/snet-aks, 00m10s elapsed]
+module.red.azurerm_subnet.cluster: Destruction complete after 10s
+module.red.azurerm_virtual_network.entorno: Destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev/providers/Microsoft.Network/virtualNetworks/vnet-tfm-unir-dev]
+module.red.azurerm_virtual_network.entorno: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...work/virtualNetworks/vnet-tfm-unir-dev, 00m10s elapsed]
+module.red.azurerm_virtual_network.entorno: Destruction complete after 11s
+module.red.azurerm_resource_group.entorno: Destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-dev]
+module.red.azurerm_resource_group.entorno: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...e615084/resourceGroups/rg-tfm-unir-dev, 00m10s elapsed]
+module.red.azurerm_resource_group.entorno: Still destroying... [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-...e615084/resourceGroups/rg-tfm-unir-dev, 00m20s elapsed]
+module.red.azurerm_resource_group.entorno: Destruction complete after 26s
+Releasing state lock. This may take a few moments...
+
+Destroy complete! Resources: 21 destroyed.

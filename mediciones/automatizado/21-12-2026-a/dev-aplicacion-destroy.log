@@ -1,0 +1,1866 @@
+Acquiring state lock. This may take a few moments...
+data.terraform_remote_state.infraestructura: Reading...
+data.terraform_remote_state.base: Reading...
+data.terraform_remote_state.base_aws: Reading...
+data.terraform_remote_state.base_aws: Read complete after 0s
+data.terraform_remote_state.infraestructura: Read complete after 1s
+data.terraform_remote_state.base: Read complete after 1s
+module.controladores.helm_release.envoy_gateway: Refreshing state... [id=eg]
+module.controladores.data.kubectl_file_documents.emisores: Reading...
+module.controladores.data.kubectl_file_documents.emisores: Read complete after 0s [id=18d37f7b9cd78beb56115cffb8c92d82dd8797ee49b044e43ce34241d19ea08e]
+data.azurerm_app_configuration.base: Reading...
+module.aplicacion.kubernetes_config_map_v1.catalogo[0]: Refreshing state... [id=default/carga-catalogo]
+module.controladores.terraform_data.espera_balanceador: Refreshing state... [id=46f1fdeb-817f-7c2c-0ae8-2730f5fbb87f]
+module.controladores.kubectl_manifest.gatewayclass: Refreshing state... [id=/apis/gateway.networking.k8s.io/v1/gatewayclasses/envoy]
+module.controladores.helm_release.cert_manager: Refreshing state... [id=cert-manager]
+data.azurerm_app_configuration.base: Read complete after 1s [id=/subscriptions/db9cb9a1-5b2a-4b23-83b8-37242e615084/resourceGroups/rg-tfm-unir-base/providers/Microsoft.AppConfiguration/configurationStores/appcs-tfm-unir-4hue]
+data.azurerm_app_configuration_key.db_port: Reading...
+data.azurerm_app_configuration_key.cors: Reading...
+data.azurerm_app_configuration_key.db_name: Reading...
+data.azurerm_app_configuration_key.db_user: Reading...
+module.controladores.kubectl_manifest.emisor["letsencrypt-staging"]: Refreshing state... [id=/apis/cert-manager.io/v1/clusterissuers/letsencrypt-staging]
+module.controladores.kubectl_manifest.emisor["letsencrypt-prod"]: Refreshing state... [id=/apis/cert-manager.io/v1/clusterissuers/letsencrypt-prod]
+module.aplicacion.terraform_data.controladores: Refreshing state... [id=a13d8d7d-c129-678b-9cb1-2898b2d6cdf3]
+data.azurerm_app_configuration_key.db_user: Read complete after 1s [id=https://appcs-tfm-unir-4hue.azconfig.io/kv/DB_USER?label=dev]
+data.azurerm_app_configuration_key.db_port: Read complete after 1s [id=https://appcs-tfm-unir-4hue.azconfig.io/kv/DB_PORT?label=dev]
+data.azurerm_app_configuration_key.cors: Read complete after 1s [id=https://appcs-tfm-unir-4hue.azconfig.io/kv/CORS_ALLOWED_ORIGINS?label=dev]
+module.aplicacion.data.external.overlay: Reading...
+data.azurerm_app_configuration_key.db_name: Read complete after 1s [id=https://appcs-tfm-unir-4hue.azconfig.io/kv/DB_NAME?label=dev]
+module.aplicacion.data.external.overlay: Read complete after 0s [id=-]
+module.aplicacion.data.kubectl_file_documents.overlay: Reading...
+module.aplicacion.data.kubectl_file_documents.overlay: Read complete after 0s [id=3016531b761523bca53312714754e01e0a645ca1b3920227301f1919f9ef37db]
+module.aplicacion.kubectl_manifest.namespace["Namespace/gymscreen"]: Refreshing state... [id=/api/v1/namespaces/gymscreen]
+module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen-redireccion"]: Refreshing state... [id=/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/httproutes/gymscreen-redireccion]
+module.aplicacion.kubectl_manifest.objeto["ConfigMap/backend-config-58fh52886m"]: Refreshing state... [id=/api/v1/namespaces/gymscreen/configmaps/backend-config-58fh52886m]
+module.aplicacion.kubectl_manifest.objeto["Service/backend"]: Refreshing state... [id=/api/v1/namespaces/gymscreen/services/backend]
+module.aplicacion.kubectl_manifest.gateway["Gateway/gymscreen"]: Refreshing state... [id=/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/gateways/gymscreen]
+module.aplicacion.kubectl_manifest.objeto["Service/frontend"]: Refreshing state... [id=/api/v1/namespaces/gymscreen/services/frontend]
+module.aplicacion.kubectl_manifest.objeto["ServiceAccount/backend"]: Refreshing state... [id=/api/v1/namespaces/gymscreen/serviceaccounts/backend]
+module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen"]: Refreshing state... [id=/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/httproutes/gymscreen]
+module.aplicacion.kubectl_manifest.job["Job/migrate"]: Refreshing state... [id=/apis/batch/v1/namespaces/gymscreen/jobs/migrate]
+module.aplicacion.data.kubernetes_resource.gateway["Gateway/gymscreen"]: Reading...
+module.aplicacion.kubernetes_job_v1.catalogo[0]: Refreshing state... [id=default/carga-catalogo]
+module.aplicacion.kubectl_manifest.deployment["Deployment/frontend"]: Refreshing state... [id=/apis/apps/v1/namespaces/gymscreen/deployments/frontend]
+module.aplicacion.kubectl_manifest.deployment["Deployment/backend"]: Refreshing state... [id=/apis/apps/v1/namespaces/gymscreen/deployments/backend]
+module.aplicacion.data.kubernetes_resource.gateway["Gateway/gymscreen"]: Read complete after 1s
+module.publicacion.aws_route53_record.host: Refreshing state... [id=Z0419052V013OMK2HXPT_dev.gymscreenapp.com_A]
+module.publicacion.kubectl_manifest.certificado: Refreshing state... [id=/apis/cert-manager.io/v1/namespaces/gymscreen/certificates/gymscreen-tls]
+module.publicacion.data.http.criterio: Reading...
+module.publicacion.data.http.criterio: Read complete after 0s [id=https://dev.gymscreenapp.com/api/v1/muscle-groups/]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  - destroy
+
+Terraform will perform the following actions:
+
+  # module.aplicacion.kubectl_manifest.deployment["Deployment/backend"] will be destroyed
+  - resource "kubectl_manifest" "deployment" {
+      - api_version         = "apps/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/apps/v1/namespaces/gymscreen/deployments/backend" -> null
+      - kind                = "Deployment" -> null
+      - live_uid            = "19b0b74a-d0f9-4574-a790-c68fd8a43e02" -> null
+      - name                = "backend" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "19b0b74a-d0f9-4574-a790-c68fd8a43e02" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              labels:
+                app.kubernetes.io/component: servidor
+                app.kubernetes.io/name: backend
+                app.kubernetes.io/part-of: gymscreen
+              name: backend
+              namespace: gymscreen
+            spec:
+              replicas: 2
+              selector:
+                matchLabels:
+                  app.kubernetes.io/name: backend
+              strategy:
+                rollingUpdate:
+                  maxSurge: 1
+                  maxUnavailable: 0
+                type: RollingUpdate
+              template:
+                metadata:
+                  labels:
+                    app.kubernetes.io/name: backend
+                    app.kubernetes.io/part-of: gymscreen
+                    azure.workload.identity/use: "true"
+                spec:
+                  containers:
+                  - envFrom:
+                    - configMapRef:
+                        name: backend-config-58fh52886m
+                    image: acrtfmunirk15bex.azurecr.io/gymscreen-backend:5929b58
+                    livenessProbe:
+                      failureThreshold: 3
+                      httpGet:
+                        path: /healthz
+                        port: http
+                      periodSeconds: 10
+                    name: backend
+                    ports:
+                    - containerPort: 8000
+                      name: http
+                    readinessProbe:
+                      failureThreshold: 3
+                      httpGet:
+                        path: /readyz
+                        port: http
+                      periodSeconds: 10
+                      timeoutSeconds: 3
+                    resources:
+                      limits:
+                        memory: 512Mi
+                      requests:
+                        cpu: 100m
+                        memory: 256Mi
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      capabilities:
+                        drop:
+                        - ALL
+                      readOnlyRootFilesystem: true
+                    startupProbe:
+                      failureThreshold: 24
+                      httpGet:
+                        path: /healthz
+                        port: http
+                      periodSeconds: 5
+                    volumeMounts:
+                    - mountPath: /tmp
+                      name: tmp
+                  securityContext:
+                    runAsNonRoot: true
+                    runAsUser: 10001
+                    seccompProfile:
+                      type: RuntimeDefault
+                  serviceAccountName: backend
+                  volumes:
+                  - emptyDir: {}
+                    name: tmp
+        EOT -> null
+        # (1 unchanged attribute hidden)
+
+      - timeouts {
+          - create = "10m" -> null
+          - update = "10m" -> null
+        }
+    }
+
+  # module.aplicacion.kubectl_manifest.deployment["Deployment/frontend"] will be destroyed
+  - resource "kubectl_manifest" "deployment" {
+      - api_version         = "apps/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/apps/v1/namespaces/gymscreen/deployments/frontend" -> null
+      - kind                = "Deployment" -> null
+      - live_uid            = "02801d3d-8e2c-4c51-9caa-37a845135c90" -> null
+      - name                = "frontend" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "02801d3d-8e2c-4c51-9caa-37a845135c90" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              labels:
+                app.kubernetes.io/component: servidor
+                app.kubernetes.io/name: frontend
+                app.kubernetes.io/part-of: gymscreen
+              name: frontend
+              namespace: gymscreen
+            spec:
+              replicas: 2
+              selector:
+                matchLabels:
+                  app.kubernetes.io/name: frontend
+              strategy:
+                rollingUpdate:
+                  maxSurge: 1
+                  maxUnavailable: 0
+                type: RollingUpdate
+              template:
+                metadata:
+                  labels:
+                    app.kubernetes.io/name: frontend
+                    app.kubernetes.io/part-of: gymscreen
+                spec:
+                  automountServiceAccountToken: false
+                  containers:
+                  - image: acrtfmunirk15bex.azurecr.io/gymscreen-frontend:5929b58
+                    livenessProbe:
+                      failureThreshold: 3
+                      httpGet:
+                        path: /healthz
+                        port: http
+                      periodSeconds: 10
+                    name: frontend
+                    ports:
+                    - containerPort: 8080
+                      name: http
+                    readinessProbe:
+                      failureThreshold: 3
+                      httpGet:
+                        path: /healthz
+                        port: http
+                      periodSeconds: 10
+                    resources:
+                      limits:
+                        memory: 128Mi
+                      requests:
+                        cpu: 50m
+                        memory: 64Mi
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      capabilities:
+                        drop:
+                        - ALL
+                      readOnlyRootFilesystem: true
+                    startupProbe:
+                      failureThreshold: 15
+                      httpGet:
+                        path: /healthz
+                        port: http
+                      periodSeconds: 2
+                    volumeMounts:
+                    - mountPath: /tmp
+                      name: tmp
+                  securityContext:
+                    runAsNonRoot: true
+                    runAsUser: 101
+                    seccompProfile:
+                      type: RuntimeDefault
+                  volumes:
+                  - emptyDir: {}
+                    name: tmp
+        EOT -> null
+        # (1 unchanged attribute hidden)
+
+      - timeouts {
+          - create = "10m" -> null
+          - update = "10m" -> null
+        }
+    }
+
+  # module.aplicacion.kubectl_manifest.gateway["Gateway/gymscreen"] will be destroyed
+  - resource "kubectl_manifest" "gateway" {
+      - api_version         = "gateway.networking.k8s.io/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/gateways/gymscreen" -> null
+      - kind                = "Gateway" -> null
+      - live_uid            = "5ffc490d-9e34-434f-bb3e-6d4e1cdb6c6c" -> null
+      - name                = "gymscreen" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "5ffc490d-9e34-434f-bb3e-6d4e1cdb6c6c" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = true -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: gateway.networking.k8s.io/v1
+            kind: Gateway
+            metadata:
+              labels:
+                app.kubernetes.io/part-of: gymscreen
+              name: gymscreen
+              namespace: gymscreen
+            spec:
+              gatewayClassName: envoy
+              listeners:
+              - allowedRoutes:
+                  namespaces:
+                    from: Same
+                hostname: dev.gymscreenapp.com
+                name: http
+                port: 80
+                protocol: HTTP
+              - allowedRoutes:
+                  namespaces:
+                    from: Same
+                hostname: dev.gymscreenapp.com
+                name: https
+                port: 443
+                protocol: HTTPS
+                tls:
+                  certificateRefs:
+                  - kind: Secret
+                    name: gymscreen-tls
+                  mode: Terminate
+        EOT -> null
+        # (1 unchanged attribute hidden)
+
+      - timeouts {
+          - create = "10m" -> null
+        }
+
+      - wait_for {
+          - field {
+              - key        = "status.addresses.0.value" -> null
+              - value      = "^[0-9a-fA-F.:]+$" -> null
+              - value_type = "regex" -> null
+            }
+        }
+    }
+
+  # module.aplicacion.kubectl_manifest.job["Job/migrate"] will be destroyed
+  - resource "kubectl_manifest" "job" {
+      - api_version         = "batch/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = true -> null
+      - id                  = "/apis/batch/v1/namespaces/gymscreen/jobs/migrate" -> null
+      - kind                = "Job" -> null
+      - live_uid            = "8c00d772-9a7e-4745-aa63-715922cad0d0" -> null
+      - name                = "migrate" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "8c00d772-9a7e-4745-aa63-715922cad0d0" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: batch/v1
+            kind: Job
+            metadata:
+              labels:
+                app.kubernetes.io/name: migrate
+                app.kubernetes.io/part-of: gymscreen
+              name: migrate
+              namespace: gymscreen
+            spec:
+              activeDeadlineSeconds: 600
+              backoffLimit: 2
+              template:
+                metadata:
+                  labels:
+                    app.kubernetes.io/name: migrate
+                    app.kubernetes.io/part-of: gymscreen
+                    azure.workload.identity/use: "true"
+                spec:
+                  containers:
+                  - command:
+                    - python
+                    - manage.py
+                    - migrate
+                    - --noinput
+                    envFrom:
+                    - configMapRef:
+                        name: backend-config-58fh52886m
+                    image: acrtfmunirk15bex.azurecr.io/gymscreen-backend:5929b58
+                    name: migrate
+                    resources:
+                      limits:
+                        memory: 512Mi
+                      requests:
+                        cpu: 100m
+                        memory: 256Mi
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      capabilities:
+                        drop:
+                        - ALL
+                      readOnlyRootFilesystem: true
+                    volumeMounts:
+                    - mountPath: /tmp
+                      name: tmp
+                  restartPolicy: Never
+                  securityContext:
+                    runAsNonRoot: true
+                    runAsUser: 10001
+                    seccompProfile:
+                      type: RuntimeDefault
+                  serviceAccountName: backend
+                  volumes:
+                  - emptyDir: {}
+                    name: tmp
+        EOT -> null
+        # (1 unchanged attribute hidden)
+
+      - timeouts {
+          - create = "15m" -> null
+          - update = "15m" -> null
+        }
+
+      - wait_for {
+          - condition {
+              - status = "True" -> null
+              - type   = "Complete" -> null
+            }
+        }
+    }
+
+  # module.aplicacion.kubectl_manifest.namespace["Namespace/gymscreen"] will be destroyed
+  - resource "kubectl_manifest" "namespace" {
+      - api_version         = "v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/api/v1/namespaces/gymscreen" -> null
+      - kind                = "Namespace" -> null
+      - live_uid            = "2bda9e53-471f-42ef-9b13-ff445df866e4" -> null
+      - name                = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "2bda9e53-471f-42ef-9b13-ff445df866e4" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = true -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: v1
+            kind: Namespace
+            metadata:
+              labels:
+                pod-security.kubernetes.io/enforce: restricted
+                pod-security.kubernetes.io/enforce-version: latest
+              name: gymscreen
+        EOT -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.aplicacion.kubectl_manifest.objeto["ConfigMap/backend-config-58fh52886m"] will be destroyed
+  - resource "kubectl_manifest" "objeto" {
+      - api_version         = "v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/api/v1/namespaces/gymscreen/configmaps/backend-config-58fh52886m" -> null
+      - kind                = "ConfigMap" -> null
+      - live_uid            = "ada7dd66-092f-43ae-ae25-8e42675683f8" -> null
+      - name                = "backend-config-58fh52886m" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "ada7dd66-092f-43ae-ae25-8e42675683f8" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: v1
+            data:
+              APP_CONFIG_ENDPOINT: https://appcs-tfm-unir-4hue.azconfig.io
+              ENV: dev
+              KEY_VAULT_URL: https://kv-tfm-unir-dev-4hue.vault.azure.net/
+            kind: ConfigMap
+            metadata:
+              name: backend-config-58fh52886m
+              namespace: gymscreen
+        EOT -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen"] will be destroyed
+  - resource "kubectl_manifest" "objeto" {
+      - api_version         = "gateway.networking.k8s.io/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/httproutes/gymscreen" -> null
+      - kind                = "HTTPRoute" -> null
+      - live_uid            = "d8af97b1-5d80-494d-8620-350dffd99458" -> null
+      - name                = "gymscreen" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "d8af97b1-5d80-494d-8620-350dffd99458" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: gateway.networking.k8s.io/v1
+            kind: HTTPRoute
+            metadata:
+              labels:
+                app.kubernetes.io/part-of: gymscreen
+              name: gymscreen
+              namespace: gymscreen
+            spec:
+              hostnames:
+              - dev.gymscreenapp.com
+              parentRefs:
+              - name: gymscreen
+                sectionName: https
+              rules:
+              - backendRefs:
+                - name: backend
+                  port: 8000
+                matches:
+                - path:
+                    type: PathPrefix
+                    value: /api/v1
+              - backendRefs:
+                - name: frontend
+                  port: 8080
+                matches:
+                - path:
+                    type: PathPrefix
+                    value: /
+        EOT -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen-redireccion"] will be destroyed
+  - resource "kubectl_manifest" "objeto" {
+      - api_version         = "gateway.networking.k8s.io/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/httproutes/gymscreen-redireccion" -> null
+      - kind                = "HTTPRoute" -> null
+      - live_uid            = "18a541f5-0132-4225-b876-704d70c14054" -> null
+      - name                = "gymscreen-redireccion" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "18a541f5-0132-4225-b876-704d70c14054" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: gateway.networking.k8s.io/v1
+            kind: HTTPRoute
+            metadata:
+              labels:
+                app.kubernetes.io/part-of: gymscreen
+              name: gymscreen-redireccion
+              namespace: gymscreen
+            spec:
+              hostnames:
+              - dev.gymscreenapp.com
+              parentRefs:
+              - name: gymscreen
+                sectionName: http
+              rules:
+              - filters:
+                - requestRedirect:
+                    scheme: https
+                    statusCode: 301
+                  type: RequestRedirect
+                matches:
+                - path:
+                    type: PathPrefix
+                    value: /
+        EOT -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.aplicacion.kubectl_manifest.objeto["Service/backend"] will be destroyed
+  - resource "kubectl_manifest" "objeto" {
+      - api_version         = "v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/api/v1/namespaces/gymscreen/services/backend" -> null
+      - kind                = "Service" -> null
+      - live_uid            = "1ea872ba-6bb1-42da-8d89-8a7ef1f16c5c" -> null
+      - name                = "backend" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "1ea872ba-6bb1-42da-8d89-8a7ef1f16c5c" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: v1
+            kind: Service
+            metadata:
+              labels:
+                app.kubernetes.io/name: backend
+                app.kubernetes.io/part-of: gymscreen
+              name: backend
+              namespace: gymscreen
+            spec:
+              ports:
+              - name: http
+                port: 8000
+                targetPort: http
+              selector:
+                app.kubernetes.io/name: backend
+              type: ClusterIP
+        EOT -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.aplicacion.kubectl_manifest.objeto["Service/frontend"] will be destroyed
+  - resource "kubectl_manifest" "objeto" {
+      - api_version         = "v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/api/v1/namespaces/gymscreen/services/frontend" -> null
+      - kind                = "Service" -> null
+      - live_uid            = "a9ed9c84-e307-4247-bfe3-8794509a51da" -> null
+      - name                = "frontend" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "a9ed9c84-e307-4247-bfe3-8794509a51da" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: v1
+            kind: Service
+            metadata:
+              labels:
+                app.kubernetes.io/name: frontend
+                app.kubernetes.io/part-of: gymscreen
+              name: frontend
+              namespace: gymscreen
+            spec:
+              ports:
+              - name: http
+                port: 8080
+                targetPort: http
+              selector:
+                app.kubernetes.io/name: frontend
+              type: ClusterIP
+        EOT -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.aplicacion.kubectl_manifest.objeto["ServiceAccount/backend"] will be destroyed
+  - resource "kubectl_manifest" "objeto" {
+      - api_version         = "v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/api/v1/namespaces/gymscreen/serviceaccounts/backend" -> null
+      - kind                = "ServiceAccount" -> null
+      - live_uid            = "69f73585-113b-496e-b404-392ce067d6ed" -> null
+      - name                = "backend" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "69f73585-113b-496e-b404-392ce067d6ed" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: v1
+            kind: ServiceAccount
+            metadata:
+              annotations:
+                azure.workload.identity/client-id: a566166b-c41a-4630-bf79-10c92b2c6519
+              labels:
+                app.kubernetes.io/name: backend
+                app.kubernetes.io/part-of: gymscreen
+              name: backend
+              namespace: gymscreen
+        EOT -> null
+        # (1 unchanged attribute hidden)
+    }
+
+  # module.aplicacion.kubernetes_config_map_v1.catalogo[0] will be destroyed
+  - resource "kubernetes_config_map_v1" "catalogo" {
+      - binary_data = {} -> null
+      - data        = {
+          - "cargar-catalogo.sql" = <<-EOT
+                -- Carga del catálogo con guarda de idempotencia. db/seed_data.sql empieza con un TRUNCATE del
+                -- catálogo, así que solo se ejecuta si las tres tablas principales del catálogo están vacías.
+                -- Si alguna tiene datos (por ejemplo, editados desde el admin), no se toca nada.
+                --
+                -- Se ejecuta después del Job de migraciones, que crea las tablas.
+                
+                SELECT NOT EXISTS (SELECT 1 FROM muscle_group)
+                   AND NOT EXISTS (SELECT 1 FROM equipment)
+                   AND NOT EXISTS (SELECT 1 FROM exercise) AS catalogo_vacio \gset
+                
+                \if :catalogo_vacio
+                  \echo 'CARGA: catálogo vacío, se ejecuta db/seed_data.sql'
+                  \i /catalogo/seed_data.sql
+                \else
+                  \echo 'GUARDA: el catálogo ya tiene datos. No se carga.'
+                \endif
+            EOT
+          - "seed_data.sql"       = <<-EOT
+                -- =====================================================================
+                -- Base de datos: Ejercicios Gym de Casa
+                -- Fuente: "Ejercicios GYM Casa 1.pdf"
+                -- Motor: PostgreSQL 13+
+                --
+                -- Solo datos. Las tablas las crea Django: `python manage.py migrate`.
+                -- Correr este script BORRA y vuelve a cargar el catálogo de ejercicios.
+                -- Usar en local y en dev, solo sobre una base recién creada o cuyo catálogo
+                -- no se haya editado desde el admin. Nunca en prod: recibe el catálogo al
+                -- restaurar su respaldo.
+                -- =====================================================================
+                
+                BEGIN;
+                
+                -- Vacía las tablas del catálogo y reinicia los ids en 1.
+                -- No toca las tablas propias de Django (usuarios, sesiones, migraciones).
+                TRUNCATE exercise_video, exercise_equipment, exercise_musclegroup,
+                         exercise, equipment, muscle_group
+                RESTART IDENTITY;
+                
+                -- ---------------------------------------------------------------------
+                -- Grupos musculares (Abdomen, Isquiotibiales y Gemelos aún sin ejercicios)
+                -- ---------------------------------------------------------------------
+                
+                INSERT INTO muscle_group (name) VALUES
+                    ('Glúteos'),
+                    ('Bíceps'),
+                    ('Hombros'),
+                    ('Cuadríceps'),
+                    ('Tríceps'),
+                    ('Pectorales'),
+                    ('Espalda'),
+                    ('Abdomen'),
+                    ('Isquiotibiales'),
+                    ('Gemelos');
+                
+                -- ---------------------------------------------------------------------
+                -- Equipo (inferido de las imágenes del documento)
+                -- ---------------------------------------------------------------------
+                
+                INSERT INTO equipment (name, description) VALUES
+                    ('Barra', 'Barra recta para cargar discos'),
+                    ('Discos', 'Discos de peso para barra'),
+                    ('Mancuernas', 'Par de mancuernas'),
+                    ('Banco plano', 'Banco horizontal'),
+                    ('Banco ajustable', 'Banco con respaldo inclinable'),
+                    ('Banco predicador', 'Banco con soporte para apoyar el brazo (curl predicador)'),
+                    ('Barra de dominadas', 'Barra fija para colgarse'),
+                    ('Rack', 'Soporte para barra (sentadilla, press de banca, remo invertido)'),
+                    ('Polea', 'Máquina de poleas o cable'),
+                    ('Liga', 'Banda elástica de resistencia'),
+                    ('Peso corporal', 'Sin equipo adicional');
+                
+                -- ---------------------------------------------------------------------
+                -- Ejercicios (cada uno una sola vez, aunque aparezca en varios grupos)
+                -- ---------------------------------------------------------------------
+                
+                INSERT INTO exercise (name, description) VALUES
+                    ('Patada en polea', NULL),
+                    ('Abducción de cadera con polea', NULL),
+                    ('Glute Bridge (Puente de glúteo)', NULL),
+                    ('Frog Pumps (Bombas de rana)', NULL),
+                    ('Sentadilla profunda', NULL),
+                    ('Sentadilla búlgara', NULL),
+                    ('Step up (subida a un banco)', NULL),
+                    ('Zancada con peso', NULL),
+                    ('Zancadas cruzadas', NULL),
+                    ('Peso muerto convencional', NULL),
+                    ('Peso muerto sumo', NULL),
+                    ('Peso muerto rumano', NULL),
+                    ('Peso muerto rumano con polea baja', 'Puede sentirse más en el glúteo, pero es más inestable que un peso muerto normal'),
+                    ('Jalones con polea baja (Pull through)', NULL),
+                    ('Curl con barra (agarre supino)', NULL),
+                    ('Curl con mancuernas', 'Dependiendo del agarre se activan más distintas partes, aunque en todas se activa todo el bíceps'),
+                    ('Curl predicador con mancuerna', NULL),
+                    ('Curl inclinado', NULL),
+                    ('Curl mancuerna acostado', NULL),
+                    ('Curl en banco plano', NULL),
+                    ('Dominadas con agarre supino', NULL),
+                    ('21s', '7 repeticiones de media subida desde abajo, 7 completas y 7 de media subida desde arriba'),
+                    ('Curl martillo (agarre neutro)', NULL),
+                    ('Curl Zottman', NULL),
+                    ('Curl con polea', NULL),
+                    ('Curl bayesiano', NULL),
+                    ('Elevaciones laterales', NULL),
+                    ('Elevaciones laterales inclinándose hacia adentro', NULL),
+                    ('Elevación lateral inclinada alejándose del cuerpo', NULL),
+                    ('Elevaciones laterales con polea', NULL),
+                    ('Elevaciones laterales con rango completo de movimiento', NULL),
+                    ('Press militar con barra', NULL),
+                    ('Press militar con mancuernas', NULL),
+                    ('Elevaciones laterales acostado estilo Arnold', NULL),
+                    ('Elevaciones frontales', NULL),
+                    ('Elevaciones frontales con polea', NULL),
+                    ('Pájaros con mancuernas inclinado hacia adelante', NULL),
+                    ('Remo vertical con polea', NULL),
+                    ('Jalón a la cara (Facepull)', 'Ayuda a mejorar la postura'),
+                    ('Cruce de polea hombro', NULL),
+                    ('Sentadilla con barra', NULL),
+                    ('Curl nórdico invertido', 'Se puede hacer con o sin peso; si no puedes bajar, puedes ayudarte de una liga para subir'),
+                    ('Sentadilla frontal con barra', NULL),
+                    ('Sentadilla con mancuerna', NULL),
+                    ('Extensión de tríceps con mancuerna sentado (por encima de la cabeza)', NULL),
+                    ('Extensión de tríceps con mancuerna a una mano', NULL),
+                    ('Press francés con barra', NULL),
+                    ('Press francés con mancuernas', NULL),
+                    ('JM press', NULL),
+                    ('Patada de mula con mancuerna', NULL),
+                    ('Fondos en banco para tríceps', NULL),
+                    ('Press de banca con agarre cerrado', NULL),
+                    ('Tríceps con polea alta', 'Se pueden usar otros agarres'),
+                    ('Extensión de tríceps con cable sobre la cabeza', 'Se puede usar el agarre de cuerda'),
+                    ('Extensión de tríceps katana', 'Se trabaja cada brazo individualmente, aunque se pueden hacer ambos al mismo tiempo'),
+                    ('Patada de mula para tríceps con polea alta', 'Se puede hacer inclinado o parado'),
+                    ('Pullover con mancuerna', NULL),
+                    ('Press de banca', NULL),
+                    ('Press de banca inclinado', NULL),
+                    ('Press plano con mancuernas', NULL),
+                    ('Press de banca inclinado con mancuernas', NULL),
+                    ('Press guillotina con mancuerna', 'A diferencia del press con mancuerna normal, al bajar las mancuernas van a la altura de la garganta'),
+                    ('Aperturas con mancuerna en banco plano', NULL),
+                    ('Press de banca en piso', NULL),
+                    ('Lagartijas (flexiones)', NULL),
+                    ('Cruce de poleas', NULL),
+                    ('Cruce de poleas sentado', 'Es más estable que su variación de pie'),
+                    ('Press around', 'Trabaja el pectoral más contraído, por lo que puede ser interesante hacerlo de vez en cuando'),
+                    ('Dominadas con agarre prono', NULL),
+                    ('Remo con barra (espalda a 45°)', NULL),
+                    ('Remo Yates (espalda a ~30°)', NULL),
+                    ('Remo Pendlay (espalda paralela al suelo)', NULL),
+                    ('Remo Pendlay con déficit', 'Igual que el remo Pendlay, pero se añade un disco o un banco para ganar altura antes de iniciar el ejercicio'),
+                    ('Remo invertido', NULL),
+                    ('Remo con mancuerna a una mano', NULL),
+                    ('Remo con mancuernas con soporte en pecho', NULL),
+                    ('Jalón unilateral con polea', 'Permite trabajar un lado a la vez y da estabilidad para un mejor progreso'),
+                    ('Jalón unilateral con polea cruzada', 'Se hace a 90 grados de la máquina y permite mayor estiramiento'),
+                    ('Pullover con polea', 'Es mejor con altas repeticiones; se requiere práctica para enfocar la espalda');
+                
+                -- ---------------------------------------------------------------------
+                -- Ejercicio <-> grupo muscular
+                -- ---------------------------------------------------------------------
+                
+                INSERT INTO exercise_musclegroup (exercise_id, muscle_group_id)
+                SELECT e.id, m.id
+                FROM (VALUES
+                    ('Patada en polea', 'Glúteos'),
+                    ('Abducción de cadera con polea', 'Glúteos'),
+                    ('Glute Bridge (Puente de glúteo)', 'Glúteos'),
+                    ('Frog Pumps (Bombas de rana)', 'Glúteos'),
+                    ('Sentadilla profunda', 'Glúteos'),
+                    ('Sentadilla búlgara', 'Glúteos'),
+                    ('Step up (subida a un banco)', 'Glúteos'),
+                    ('Zancada con peso', 'Glúteos'),
+                    ('Zancadas cruzadas', 'Glúteos'),
+                    ('Peso muerto convencional', 'Glúteos'),
+                    ('Peso muerto sumo', 'Glúteos'),
+                    ('Peso muerto rumano', 'Glúteos'),
+                    ('Peso muerto rumano con polea baja', 'Glúteos'),
+                    ('Jalones con polea baja (Pull through)', 'Glúteos'),
+                    ('Curl con barra (agarre supino)', 'Bíceps'),
+                    ('Curl con mancuernas', 'Bíceps'),
+                    ('Curl predicador con mancuerna', 'Bíceps'),
+                    ('Curl inclinado', 'Bíceps'),
+                    ('Curl mancuerna acostado', 'Bíceps'),
+                    ('Curl en banco plano', 'Bíceps'),
+                    ('Dominadas con agarre supino', 'Bíceps'),
+                    ('21s', 'Bíceps'),
+                    ('Curl martillo (agarre neutro)', 'Bíceps'),
+                    ('Curl Zottman', 'Bíceps'),
+                    ('Curl con polea', 'Bíceps'),
+                    ('Curl bayesiano', 'Bíceps'),
+                    ('Elevaciones laterales', 'Hombros'),
+                    ('Elevaciones laterales inclinándose hacia adentro', 'Hombros'),
+                    ('Elevación lateral inclinada alejándose del cuerpo', 'Hombros'),
+                    ('Elevaciones laterales con polea', 'Hombros'),
+                    ('Elevaciones laterales con rango completo de movimiento', 'Hombros'),
+                    ('Press militar con barra', 'Hombros'),
+                    ('Press militar con mancuernas', 'Hombros'),
+                    ('Elevaciones laterales acostado estilo Arnold', 'Hombros'),
+                    ('Elevaciones frontales', 'Hombros'),
+                    ('Elevaciones frontales con polea', 'Hombros'),
+                    ('Pájaros con mancuernas inclinado hacia adelante', 'Hombros'),
+                    ('Remo vertical con polea', 'Hombros'),
+                    ('Jalón a la cara (Facepull)', 'Hombros'),
+                    ('Cruce de polea hombro', 'Hombros'),
+                    ('Sentadilla búlgara', 'Cuadríceps'),
+                    ('Step up (subida a un banco)', 'Cuadríceps'),
+                    ('Zancada con peso', 'Cuadríceps'),
+                    ('Peso muerto convencional', 'Cuadríceps'),
+                    ('Peso muerto sumo', 'Cuadríceps'),
+                    ('Sentadilla con barra', 'Cuadríceps'),
+                    ('Curl nórdico invertido', 'Cuadríceps'),
+                    ('Sentadilla frontal con barra', 'Cuadríceps'),
+                    ('Sentadilla con mancuerna', 'Cuadríceps'),
+                    ('Extensión de tríceps con mancuerna sentado (por encima de la cabeza)', 'Tríceps'),
+                    ('Extensión de tríceps con mancuerna a una mano', 'Tríceps'),
+                    ('Press francés con barra', 'Tríceps'),
+                    ('Press francés con mancuernas', 'Tríceps'),
+                    ('JM press', 'Tríceps'),
+                    ('Patada de mula con mancuerna', 'Tríceps'),
+                    ('Fondos en banco para tríceps', 'Tríceps'),
+                    ('Press de banca con agarre cerrado', 'Tríceps'),
+                    ('Tríceps con polea alta', 'Tríceps'),
+                    ('Extensión de tríceps con cable sobre la cabeza', 'Tríceps'),
+                    ('Extensión de tríceps katana', 'Tríceps'),
+                    ('Patada de mula para tríceps con polea alta', 'Tríceps'),
+                    ('Pullover con mancuerna', 'Pectorales'),
+                    ('Press de banca', 'Pectorales'),
+                    ('Press de banca inclinado', 'Pectorales'),
+                    ('Press plano con mancuernas', 'Pectorales'),
+                    ('Press de banca inclinado con mancuernas', 'Pectorales'),
+                    ('Press guillotina con mancuerna', 'Pectorales'),
+                    ('Aperturas con mancuerna en banco plano', 'Pectorales'),
+                    ('Press de banca en piso', 'Pectorales'),
+                    ('Lagartijas (flexiones)', 'Pectorales'),
+                    ('Cruce de poleas', 'Pectorales'),
+                    ('Cruce de poleas sentado', 'Pectorales'),
+                    ('Press around', 'Pectorales'),
+                    ('Dominadas con agarre supino', 'Espalda'),
+                    ('Jalón a la cara (Facepull)', 'Espalda'),
+                    ('Pullover con mancuerna', 'Espalda'),
+                    ('Dominadas con agarre prono', 'Espalda'),
+                    ('Remo con barra (espalda a 45°)', 'Espalda'),
+                    ('Remo Yates (espalda a ~30°)', 'Espalda'),
+                    ('Remo Pendlay (espalda paralela al suelo)', 'Espalda'),
+                    ('Remo Pendlay con déficit', 'Espalda'),
+                    ('Remo invertido', 'Espalda'),
+                    ('Remo con mancuerna a una mano', 'Espalda'),
+                    ('Remo con mancuernas con soporte en pecho', 'Espalda'),
+                    ('Jalón unilateral con polea', 'Espalda'),
+                    ('Jalón unilateral con polea cruzada', 'Espalda'),
+                    ('Pullover con polea', 'Espalda')
+                ) AS v(exercise, muscle_group)
+                JOIN exercise     e ON e.name = v.exercise
+                JOIN muscle_group m ON m.name = v.muscle_group;
+                
+                -- ---------------------------------------------------------------------
+                -- Videos (un ejercicio puede tener varios)
+                -- ---------------------------------------------------------------------
+                
+                INSERT INTO exercise_video (exercise_id, url)
+                SELECT e.id, v.url
+                FROM (VALUES
+                    ('Patada en polea', 'https://www.youtube.com/shorts/B9Fqo0KqeWc'),
+                    ('Patada en polea', 'https://www.youtube.com/shorts/BNOfVprH6DI'),
+                    ('Abducción de cadera con polea', 'https://www.youtube.com/shorts/1lnTMSjC13Y'),
+                    ('Glute Bridge (Puente de glúteo)', 'https://www.youtube.com/shorts/Cxp6D7LEqjM'),
+                    ('Frog Pumps (Bombas de rana)', 'https://www.youtube.com/watch?v=9NscenzL0vk'),
+                    ('Sentadilla profunda', 'https://www.youtube.com/watch?v=I0qy4Sat4kw'),
+                    ('Sentadilla búlgara', 'https://www.youtube.com/shorts/5gRn1lr8vYk'),
+                    ('Step up (subida a un banco)', 'https://www.youtube.com/shorts/fQbLxZB6y2U'),
+                    ('Step up (subida a un banco)', 'https://www.youtube.com/shorts/zQ1Iw9EuKYs'),
+                    ('Zancada con peso', 'https://www.youtube.com/shorts/a4_Vw2P-3qQ'),
+                    ('Zancadas cruzadas', 'https://www.youtube.com/shorts/OxUzbavy7oA'),
+                    ('Peso muerto convencional', 'https://www.youtube.com/shorts/3EhkrUEEPOg'),
+                    ('Peso muerto sumo', 'https://www.youtube.com/shorts/YE7rtn57tP4'),
+                    ('Peso muerto rumano', 'https://www.youtube.com/shorts/BSLuRD7fZwc'),
+                    ('Peso muerto rumano con polea baja', 'https://www.youtube.com/shorts/xhz912iXiX0'),
+                    ('Jalones con polea baja (Pull through)', 'https://www.youtube.com/shorts/rsM_ZZPl2uk'),
+                    ('Jalones con polea baja (Pull through)', 'https://www.youtube.com/shorts/M6rEyyD8UU8'),
+                    ('Curl con barra (agarre supino)', 'https://www.youtube.com/shorts/iNXa8JIzUSo'),
+                    ('Curl con mancuernas', 'https://www.youtube.com/shorts/LQcQNJiVY24'),
+                    ('Curl predicador con mancuerna', 'https://www.youtube.com/shorts/3MxHAEW18-c'),
+                    ('Curl inclinado', 'https://www.youtube.com/shorts/PIOttZxDUpw'),
+                    ('Curl mancuerna acostado', 'https://www.youtube.com/shorts/EoZEByj_8wk'),
+                    ('Curl en banco plano', 'https://vt.tiktok.com/ZShnvCJU1/'),
+                    ('Dominadas con agarre supino', 'https://www.youtube.com/shorts/ZYuK-R-y5iA'),
+                    ('Dominadas con agarre supino', 'https://www.youtube.com/shorts/DbGmb272M8A'),
+                    ('21s', 'https://www.youtube.com/shorts/7MBlGMKsNeU'),
+                    ('Curl martillo (agarre neutro)', 'https://www.youtube.com/shorts/1pTUHKXGaSs'),
+                    ('Curl Zottman', 'https://www.youtube.com/shorts/CEEU1Fau228'),
+                    ('Curl con polea', 'https://www.youtube.com/shorts/CrbTqNOlFgE'),
+                    ('Curl bayesiano', 'https://www.youtube.com/shorts/J_-lkeKmHB8'),
+                    ('Elevaciones laterales', 'https://www.youtube.com/shorts/zBqZqAjCnR4'),
+                    ('Elevaciones laterales inclinándose hacia adentro', 'https://www.youtube.com/shorts/nxT4Jj6M0fI'),
+                    ('Elevación lateral inclinada alejándose del cuerpo', 'https://www.youtube.com/shorts/OF9g4TRUPGw'),
+                    ('Elevaciones laterales con polea', 'https://www.youtube.com/shorts/SBAAdAoo8NM'),
+                    ('Elevaciones laterales con rango completo de movimiento', 'https://www.youtube.com/shorts/aikdxby_D3A'),
+                    ('Press militar con barra', 'https://www.youtube.com/shorts/jpi8pC95ubY'),
+                    ('Press militar con mancuernas', 'https://www.youtube.com/shorts/CpvyRFjbgow'),
+                    ('Elevaciones laterales acostado estilo Arnold', 'https://www.youtube.com/shorts/APZj2RYTqeQ'),
+                    ('Elevaciones frontales', 'https://www.youtube.com/shorts/jk7YrK79ciA'),
+                    ('Elevaciones frontales con polea', 'https://www.youtube.com/shorts/Y6jokLRar68'),
+                    ('Pájaros con mancuernas inclinado hacia adelante', 'https://www.youtube.com/shorts/nO-JNf2b3s8'),
+                    ('Remo vertical con polea', 'https://www.youtube.com/shorts/3-t4x2mrQw8'),
+                    ('Jalón a la cara (Facepull)', 'https://www.youtube.com/shorts/CkIoZeOKfPw'),
+                    ('Jalón a la cara (Facepull)', 'https://www.youtube.com/shorts/Ue0xtLb_kvM'),
+                    ('Cruce de polea hombro', 'https://www.youtube.com/shorts/4g54Ial_I08'),
+                    ('Sentadilla con barra', 'https://www.youtube.com/shorts/Ur-zj6AiO44'),
+                    ('Curl nórdico invertido', 'https://www.youtube.com/shorts/zndfr6WydX0'),
+                    ('Sentadilla frontal con barra', 'https://www.youtube.com/shorts/nOilmCM2TPI'),
+                    ('Sentadilla con mancuerna', 'https://www.youtube.com/shorts/d_8xKB8qYVg'),
+                    ('Extensión de tríceps con mancuerna sentado (por encima de la cabeza)', 'https://www.youtube.com/shorts/z4dTmGzJVG0'),
+                    ('Extensión de tríceps con mancuerna a una mano', 'https://www.youtube.com/shorts/eGI2k3DasHI'),
+                    ('Press francés con barra', 'https://www.youtube.com/shorts/emnTk9VixDA'),
+                    ('Press francés con mancuernas', 'https://www.youtube.com/shorts/DFFD1LU_iXw'),
+                    ('JM press', 'https://www.youtube.com/shorts/jYlviyc6-vw'),
+                    ('Patada de mula con mancuerna', 'https://www.youtube.com/shorts/sYk-67UhxJk'),
+                    ('Fondos en banco para tríceps', 'https://www.youtube.com/shorts/hVwojhhQhj4'),
+                    ('Press de banca con agarre cerrado', 'https://www.youtube.com/shorts/kCuB4PfbMPg'),
+                    ('Tríceps con polea alta', 'https://www.youtube.com/shorts/4NWWB0f0vzQ'),
+                    ('Extensión de tríceps con cable sobre la cabeza', 'https://www.youtube.com/shorts/9Ark9S11uXw'),
+                    ('Extensión de tríceps katana', 'https://www.youtube.com/shorts/I7dhWD2xt3A'),
+                    ('Extensión de tríceps katana', 'https://www.youtube.com/shorts/Hgk2HinXMSc'),
+                    ('Patada de mula para tríceps con polea alta', 'https://www.youtube.com/shorts/YebyKE3Ts8o'),
+                    ('Pullover con mancuerna', 'https://www.youtube.com/shorts/X0qV-Gs69MM'),
+                    ('Pullover con mancuerna', 'https://www.youtube.com/shorts/w1h4Fu_DRAg'),
+                    ('Press de banca', 'https://www.youtube.com/shorts/nZXbeBS-Zm0'),
+                    ('Press de banca inclinado', 'https://www.youtube.com/shorts/SqT0lZDPm-Y'),
+                    ('Press plano con mancuernas', 'https://www.youtube.com/shorts/48L0oQApm_0'),
+                    ('Press de banca inclinado con mancuernas', 'https://www.youtube.com/shorts/SUDic00idNo'),
+                    ('Press guillotina con mancuerna', 'https://www.youtube.com/shorts/LVr6CDJNSCo'),
+                    ('Aperturas con mancuerna en banco plano', 'https://www.youtube.com/shorts/OWsPTRX7GK0'),
+                    ('Press de banca en piso', 'https://www.youtube.com/shorts/HqOwEHFlrO0'),
+                    ('Lagartijas (flexiones)', 'https://www.youtube.com/shorts/SKX9JimnGpg'),
+                    ('Cruce de poleas', 'https://www.youtube.com/shorts/QEW6RO0O-ak'),
+                    ('Cruce de poleas sentado', 'https://www.youtube.com/shorts/D3IJDJdfPMU'),
+                    ('Press around', 'https://www.youtube.com/shorts/iskGojEE0Hg'),
+                    ('Dominadas con agarre prono', 'https://www.youtube.com/shorts/6E3tt4ajzSs'),
+                    ('Remo con barra (espalda a 45°)', 'https://www.youtube.com/shorts/sr_U0jBE89A'),
+                    ('Remo Yates (espalda a ~30°)', 'https://www.youtube.com/shorts/eeZ59A0qmtk'),
+                    ('Remo Pendlay (espalda paralela al suelo)', 'https://www.youtube.com/shorts/lnpCptq2k1I'),
+                    ('Remo Pendlay con déficit', 'https://www.youtube.com/shorts/lnpCptq2k1I'),
+                    ('Remo invertido', 'https://www.youtube.com/shorts/TMCAdemQICk'),
+                    ('Remo con mancuerna a una mano', 'https://www.youtube.com/shorts/N_KrUuUsg9k'),
+                    ('Remo con mancuernas con soporte en pecho', 'https://www.youtube.com/shorts/wbk4CmTb7lY'),
+                    ('Jalón unilateral con polea', 'https://www.youtube.com/shorts/L3isMvyckQU'),
+                    ('Jalón unilateral con polea cruzada', 'https://www.youtube.com/shorts/arUvkxSNOy8'),
+                    ('Pullover con polea', 'https://www.youtube.com/shorts/Vce6ta2xs9Q')
+                ) AS v(exercise, url)
+                JOIN exercise e ON e.name = v.exercise;
+                
+                -- ---------------------------------------------------------------------
+                -- Ejercicio <-> equipo (inferido de las imágenes)
+                -- ---------------------------------------------------------------------
+                
+                INSERT INTO exercise_equipment (exercise_id, equipment_id)
+                SELECT e.id, q.id
+                FROM (VALUES
+                    ('Patada en polea', ARRAY['Polea']),
+                    ('Abducción de cadera con polea', ARRAY['Polea']),
+                    ('Glute Bridge (Puente de glúteo)', ARRAY['Barra', 'Discos']),
+                    ('Frog Pumps (Bombas de rana)', ARRAY['Mancuernas']),
+                    ('Sentadilla profunda', ARRAY['Barra', 'Discos', 'Rack']),
+                    ('Sentadilla búlgara', ARRAY['Mancuernas', 'Banco plano']),
+                    ('Step up (subida a un banco)', ARRAY['Mancuernas', 'Banco plano']),
+                    ('Zancada con peso', ARRAY['Mancuernas']),
+                    ('Zancadas cruzadas', ARRAY['Peso corporal']),
+                    ('Peso muerto convencional', ARRAY['Barra', 'Discos']),
+                    ('Peso muerto sumo', ARRAY['Barra', 'Discos']),
+                    ('Peso muerto rumano', ARRAY['Barra', 'Discos']),
+                    ('Peso muerto rumano con polea baja', ARRAY['Polea']),
+                    ('Jalones con polea baja (Pull through)', ARRAY['Polea']),
+                    ('Curl con barra (agarre supino)', ARRAY['Barra', 'Discos']),
+                    ('Curl con mancuernas', ARRAY['Mancuernas']),
+                    ('Curl predicador con mancuerna', ARRAY['Mancuernas', 'Banco predicador']),
+                    ('Curl inclinado', ARRAY['Mancuernas', 'Banco ajustable']),
+                    ('Curl mancuerna acostado', ARRAY['Mancuernas', 'Banco plano']),
+                    ('Curl en banco plano', ARRAY['Mancuernas', 'Banco plano']),
+                    ('Dominadas con agarre supino', ARRAY['Barra de dominadas']),
+                    ('21s', ARRAY['Barra', 'Discos']),
+                    ('Curl martillo (agarre neutro)', ARRAY['Mancuernas']),
+                    ('Curl Zottman', ARRAY['Mancuernas']),
+                    ('Curl con polea', ARRAY['Polea']),
+                    ('Curl bayesiano', ARRAY['Polea']),
+                    ('Elevaciones laterales', ARRAY['Mancuernas']),
+                    ('Elevaciones laterales inclinándose hacia adentro', ARRAY['Mancuernas']),
+                    ('Elevación lateral inclinada alejándose del cuerpo', ARRAY['Mancuernas']),
+                    ('Elevaciones laterales con polea', ARRAY['Polea']),
+                    ('Elevaciones laterales con rango completo de movimiento', ARRAY['Mancuernas']),
+                    ('Press militar con barra', ARRAY['Barra', 'Discos']),
+                    ('Press militar con mancuernas', ARRAY['Mancuernas', 'Banco ajustable']),
+                    ('Elevaciones laterales acostado estilo Arnold', ARRAY['Mancuernas', 'Banco ajustable']),
+                    ('Elevaciones frontales', ARRAY['Mancuernas']),
+                    ('Elevaciones frontales con polea', ARRAY['Polea']),
+                    ('Pájaros con mancuernas inclinado hacia adelante', ARRAY['Mancuernas']),
+                    ('Remo vertical con polea', ARRAY['Polea']),
+                    ('Jalón a la cara (Facepull)', ARRAY['Polea']),
+                    ('Cruce de polea hombro', ARRAY['Polea']),
+                    ('Sentadilla con barra', ARRAY['Barra', 'Discos', 'Rack']),
+                    ('Curl nórdico invertido', ARRAY['Peso corporal', 'Liga']),
+                    ('Sentadilla frontal con barra', ARRAY['Barra', 'Discos', 'Rack']),
+                    ('Sentadilla con mancuerna', ARRAY['Mancuernas']),
+                    ('Extensión de tríceps con mancuerna sentado (por encima de la cabeza)', ARRAY['Mancuernas', 'Banco plano']),
+                    ('Extensión de tríceps con mancuerna a una mano', ARRAY['Mancuernas', 'Banco plano']),
+                    ('Press francés con barra', ARRAY['Barra', 'Discos', 'Banco plano']),
+                    ('Press francés con mancuernas', ARRAY['Mancuernas', 'Banco plano']),
+                    ('JM press', ARRAY['Barra', 'Discos', 'Banco plano', 'Rack']),
+                    ('Patada de mula con mancuerna', ARRAY['Mancuernas', 'Banco plano']),
+                    ('Fondos en banco para tríceps', ARRAY['Banco plano']),
+                    ('Press de banca con agarre cerrado', ARRAY['Barra', 'Discos', 'Banco plano', 'Rack']),
+                    ('Tríceps con polea alta', ARRAY['Polea']),
+                    ('Extensión de tríceps con cable sobre la cabeza', ARRAY['Polea']),
+                    ('Extensión de tríceps katana', ARRAY['Polea']),
+                    ('Patada de mula para tríceps con polea alta', ARRAY['Polea']),
+                    ('Pullover con mancuerna', ARRAY['Mancuernas', 'Banco plano']),
+                    ('Press de banca', ARRAY['Barra', 'Discos', 'Banco plano', 'Rack']),
+                    ('Press de banca inclinado', ARRAY['Barra', 'Discos', 'Banco ajustable', 'Rack']),
+                    ('Press plano con mancuernas', ARRAY['Mancuernas', 'Banco plano']),
+                    ('Press de banca inclinado con mancuernas', ARRAY['Mancuernas', 'Banco ajustable']),
+                    ('Press guillotina con mancuerna', ARRAY['Mancuernas', 'Banco plano']),
+                    ('Aperturas con mancuerna en banco plano', ARRAY['Mancuernas', 'Banco plano']),
+                    ('Press de banca en piso', ARRAY['Barra', 'Discos', 'Rack']),
+                    ('Lagartijas (flexiones)', ARRAY['Peso corporal']),
+                    ('Cruce de poleas', ARRAY['Polea']),
+                    ('Cruce de poleas sentado', ARRAY['Polea', 'Banco plano']),
+                    ('Press around', ARRAY['Polea']),
+                    ('Dominadas con agarre prono', ARRAY['Barra de dominadas']),
+                    ('Remo con barra (espalda a 45°)', ARRAY['Barra', 'Discos']),
+                    ('Remo Yates (espalda a ~30°)', ARRAY['Barra', 'Discos']),
+                    ('Remo Pendlay (espalda paralela al suelo)', ARRAY['Barra', 'Discos']),
+                    ('Remo Pendlay con déficit', ARRAY['Barra', 'Discos']),
+                    ('Remo invertido', ARRAY['Barra', 'Rack']),
+                    ('Remo con mancuerna a una mano', ARRAY['Mancuernas', 'Banco plano']),
+                    ('Remo con mancuernas con soporte en pecho', ARRAY['Mancuernas', 'Banco ajustable']),
+                    ('Jalón unilateral con polea', ARRAY['Polea']),
+                    ('Jalón unilateral con polea cruzada', ARRAY['Polea']),
+                    ('Pullover con polea', ARRAY['Polea'])
+                ) AS v(exercise, equip_list)
+                JOIN exercise  e ON e.name = v.exercise
+                CROSS JOIN LATERAL unnest(v.equip_list) AS eq(name)
+                JOIN equipment q ON q.name = eq.name;
+                
+                COMMIT;
+                
+                -- ---------------------------------------------------------------------
+                -- Consultas de ejemplo
+                -- ---------------------------------------------------------------------
+                
+                -- Ejercicios de un grupo con sus videos
+                -- SELECT e.name, string_agg(v.url, ' , ') AS videos
+                -- FROM exercise_musclegroup emg
+                -- JOIN exercise e        ON e.id = emg.exercise_id
+                -- JOIN muscle_group m    ON m.id = emg.muscle_group_id
+                -- LEFT JOIN exercise_video v ON v.exercise_id = e.id
+                -- WHERE m.name = 'Glúteos'
+                -- GROUP BY e.name;
+                
+                -- Ejercicios que trabajan más de un grupo
+                -- SELECT e.name, string_agg(m.name, ', ') AS grupos
+                -- FROM exercise_musclegroup emg
+                -- JOIN exercise e     ON e.id = emg.exercise_id
+                -- JOIN muscle_group m ON m.id = emg.muscle_group_id
+                -- GROUP BY e.name
+                -- HAVING count(*) > 1;
+                
+                -- Qué puedo hacer solo con mancuernas y banco plano
+                -- SELECT e.name
+                -- FROM exercise e
+                -- JOIN exercise_equipment ee ON ee.exercise_id = e.id
+                -- JOIN equipment q           ON q.id = ee.equipment_id
+                -- GROUP BY e.name
+                -- HAVING bool_and(q.name IN ('Mancuernas', 'Banco plano'));
+            EOT
+        } -> null
+      - id          = "default/carga-catalogo" -> null
+      - immutable   = false -> null
+
+      - metadata {
+          - annotations      = {} -> null
+          - generation       = 0 -> null
+          - labels           = {} -> null
+          - name             = "carga-catalogo" -> null
+          - namespace        = "default" -> null
+          - resource_version = "2976" -> null
+          - uid              = "5d782e0d-1c13-453f-8a67-725b4a3d4f19" -> null
+            # (1 unchanged attribute hidden)
+        }
+    }
+
+  # module.aplicacion.kubernetes_job_v1.catalogo[0] will be destroyed
+  - resource "kubernetes_job_v1" "catalogo" {
+      - id                  = "default/carga-catalogo" -> null
+      - wait_for_completion = true -> null
+
+      - metadata {
+          - annotations      = {} -> null
+          - generation       = 1 -> null
+          - labels           = {} -> null
+          - name             = "carga-catalogo" -> null
+          - namespace        = "default" -> null
+          - resource_version = "3955" -> null
+          - uid              = "f08269ac-1518-4427-976a-93b28cd1408e" -> null
+            # (1 unchanged attribute hidden)
+        }
+
+      - spec {
+          - active_deadline_seconds    = 600 -> null
+          - backoff_limit              = 2 -> null
+          - backoff_limit_per_index    = 0 -> null
+          - completion_mode            = "NonIndexed" -> null
+          - completions                = 1 -> null
+          - manual_selector            = false -> null
+          - max_failed_indexes         = 0 -> null
+          - parallelism                = 1 -> null
+            # (1 unchanged attribute hidden)
+
+          - selector {
+            }
+
+          - template {
+              - metadata {
+                  - annotations      = {} -> null
+                  - generation       = 0 -> null
+                  - labels           = {} -> null
+                    name             = null
+                    # (3 unchanged attributes hidden)
+                }
+              - spec {
+                  - active_deadline_seconds          = 0 -> null
+                  - automount_service_account_token  = true -> null
+                  - dns_policy                       = "ClusterFirst" -> null
+                  - enable_service_links             = true -> null
+                  - host_ipc                         = false -> null
+                  - host_network                     = false -> null
+                  - host_pid                         = false -> null
+                  - node_selector                    = {} -> null
+                  - restart_policy                   = "Never" -> null
+                  - scheduler_name                   = "default-scheduler" -> null
+                  - share_process_namespace          = false -> null
+                  - termination_grace_period_seconds = 30 -> null
+                    # (6 unchanged attributes hidden)
+
+                  - container {
+                      - args                       = [] -> null
+                      - command                    = [
+                          - "psql",
+                          - "-v",
+                          - "ON_ERROR_STOP=1",
+                          - "-f",
+                          - "/catalogo/cargar-catalogo.sql",
+                        ] -> null
+                      - image                      = "postgres:18" -> null
+                      - image_pull_policy          = "IfNotPresent" -> null
+                      - name                       = "psql" -> null
+                      - stdin                      = false -> null
+                      - stdin_once                 = false -> null
+                      - termination_message_path   = "/dev/termination-log" -> null
+                      - termination_message_policy = "File" -> null
+                      - tty                        = false -> null
+                        # (2 unchanged attributes hidden)
+
+                      - env {
+                          - name  = "PGHOST" -> null
+                          - value = "psql-tfm-unir-dev-ag9q0b.postgres.database.azure.com" -> null
+                        }
+                      - env {
+                          - name  = "PGPORT" -> null
+                          - value = "5432" -> null
+                        }
+                      - env {
+                          - name  = "PGUSER" -> null
+                          - value = "tfm_app" -> null
+                        }
+                      - env {
+                          - name  = "PGDATABASE" -> null
+                          - value = "tfm" -> null
+                        }
+                      - env {
+                          - name  = "PGSSLMODE" -> null
+                          - value = "require" -> null
+                        }
+                      - env {
+                          - name  = "PGPASSWORD" -> null
+                            # (1 unchanged attribute hidden)
+
+                          - value_from {
+                              - secret_key_ref {
+                                  - key      = "APP_PASS" -> null
+                                  - name     = "arranque-base-datos" -> null
+                                  - optional = false -> null
+                                }
+                            }
+                        }
+
+                      - resources {
+                          - limits   = {} -> null
+                          - requests = {} -> null
+                        }
+
+                      - security_context {
+                          - allow_privilege_escalation = false -> null
+                          - privileged                 = false -> null
+                          - read_only_root_filesystem  = false -> null
+                          - run_as_non_root            = false -> null
+                            # (2 unchanged attributes hidden)
+
+                          - capabilities {
+                              - add  = [] -> null
+                              - drop = [
+                                  - "ALL",
+                                ] -> null
+                            }
+                        }
+
+                      - volume_mount {
+                          - mount_path        = "/catalogo" -> null
+                          - mount_propagation = "None" -> null
+                          - name              = "catalogo" -> null
+                          - read_only         = true -> null
+                            # (2 unchanged attributes hidden)
+                        }
+                    }
+
+                  - security_context {
+                      - run_as_non_root        = true -> null
+                      - run_as_user            = "999" -> null
+                      - supplemental_groups    = [] -> null
+                        # (3 unchanged attributes hidden)
+
+                      - seccomp_profile {
+                          - type              = "RuntimeDefault" -> null
+                            # (1 unchanged attribute hidden)
+                        }
+                    }
+
+                  - volume {
+                      - name = "catalogo" -> null
+
+                      - config_map {
+                          - default_mode = "0644" -> null
+                          - name         = "carga-catalogo" -> null
+                          - optional     = false -> null
+                        }
+                    }
+                }
+            }
+        }
+
+      - timeouts {
+          - create = "10m" -> null
+        }
+    }
+
+  # module.aplicacion.terraform_data.controladores will be destroyed
+  - resource "terraform_data" "controladores" {
+      - id     = "a13d8d7d-c129-678b-9cb1-2898b2d6cdf3" -> null
+      - input  = {
+          - emisores           = [
+              - "/apis/cert-manager.io/v1/clusterissuers/letsencrypt-prod",
+              - "/apis/cert-manager.io/v1/clusterissuers/letsencrypt-staging",
+            ]
+          - espera_balanceador = "46f1fdeb-817f-7c2c-0ae8-2730f5fbb87f"
+          - gatewayclass       = "/apis/gateway.networking.k8s.io/v1/gatewayclasses/envoy"
+        } -> null
+      - output = {
+          - emisores           = [
+              - "/apis/cert-manager.io/v1/clusterissuers/letsencrypt-prod",
+              - "/apis/cert-manager.io/v1/clusterissuers/letsencrypt-staging",
+            ]
+          - espera_balanceador = "46f1fdeb-817f-7c2c-0ae8-2730f5fbb87f"
+          - gatewayclass       = "/apis/gateway.networking.k8s.io/v1/gatewayclasses/envoy"
+        } -> null
+    }
+
+  # module.controladores.helm_release.cert_manager will be destroyed
+  - resource "helm_release" "cert_manager" {
+      - atomic                     = false -> null
+      - chart                      = "oci://quay.io/jetstack/charts/cert-manager" -> null
+      - cleanup_on_fail            = false -> null
+      - create_namespace           = true -> null
+      - dependency_update          = false -> null
+      - disable_crd_hooks          = false -> null
+      - disable_openapi_validation = false -> null
+      - disable_webhooks           = false -> null
+      - force_update               = false -> null
+      - id                         = "cert-manager" -> null
+      - lint                       = false -> null
+      - max_history                = 0 -> null
+      - metadata                   = {
+          - app_version    = "v1.21.3" -> null
+          - chart          = "cert-manager" -> null
+          - first_deployed = 1797875594 -> null
+          - last_deployed  = 1797875594 -> null
+          - name           = "cert-manager" -> null
+          - namespace      = "cert-manager" -> null
+          - notes          = <<-EOT
+                cert-manager v1.21.3 has been deployed successfully!
+                
+                In order to begin issuing certificates, you will need to set up a ClusterIssuer
+                or Issuer resource (for example, by creating a 'letsencrypt-staging' issuer).
+                
+                More information on the different types of issuers and how to configure them
+                can be found in our documentation:
+                
+                https://cert-manager.io/docs/configuration/
+                
+                For information on how to configure cert-manager to automatically provision
+                Certificates for Ingress resources, take a look at the `ingress-shim`
+                documentation:
+                
+                https://cert-manager.io/docs/usage/ingress/
+                
+                For information on how to configure cert-manager to automatically provision
+                Certificates for Gateway API resources, take a look at the `gateway resource`
+                documentation:
+                
+                https://cert-manager.io/docs/usage/gateway/
+            EOT -> null
+          - revision       = 1 -> null
+          - values         = jsonencode(
+                {
+                  - config = {
+                      - gatewayAPI = {
+                          - enabled = true
+                        }
+                    }
+                  - crds   = {
+                      - enabled = true
+                    }
+                }
+            ) -> null
+          - version        = "v1.21.3" -> null
+        } -> null
+      - name                       = "cert-manager" -> null
+      - namespace                  = "cert-manager" -> null
+      - pass_credentials           = false -> null
+      - recreate_pods              = false -> null
+      - render_subchart_notes      = true -> null
+      - replace                    = false -> null
+      - reset_values               = false -> null
+      - reuse_values               = false -> null
+      - set                        = [
+          - {
+              - name  = "crds.enabled" -> null
+              - value = "true" -> null
+                # (1 unchanged attribute hidden)
+            },
+          - {
+              - name  = "config.gatewayAPI.enabled" -> null
+              - value = "true" -> null
+                # (1 unchanged attribute hidden)
+            },
+        ] -> null
+      - set_wo                     = (write-only attribute) -> null
+      - skip_crds                  = false -> null
+      - status                     = "deployed" -> null
+      - take_ownership             = false -> null
+      - timeout                    = 300 -> null
+      - upgrade_install            = false -> null
+      - verify                     = false -> null
+      - version                    = "v1.21.3" -> null
+      - wait                       = true -> null
+      - wait_for_jobs              = false -> null
+    }
+
+  # module.controladores.helm_release.envoy_gateway will be destroyed
+  - resource "helm_release" "envoy_gateway" {
+      - atomic                     = false -> null
+      - chart                      = "oci://docker.io/envoyproxy/gateway-helm" -> null
+      - cleanup_on_fail            = false -> null
+      - create_namespace           = true -> null
+      - dependency_update          = false -> null
+      - disable_crd_hooks          = false -> null
+      - disable_openapi_validation = false -> null
+      - disable_webhooks           = false -> null
+      - force_update               = false -> null
+      - id                         = "eg" -> null
+      - lint                       = false -> null
+      - max_history                = 0 -> null
+      - metadata                   = {
+          - app_version    = "v1.9.3" -> null
+          - chart          = "gateway-helm" -> null
+          - first_deployed = 1797875569 -> null
+          - last_deployed  = 1797875569 -> null
+          - name           = "eg" -> null
+          - namespace      = "envoy-gateway-system" -> null
+          - notes          = <<-EOT
+                **************************************************************************
+                *** PLEASE BE PATIENT: Envoy Gateway may take a few minutes to install ***
+                **************************************************************************
+                
+                Envoy Gateway is an open source project for managing Envoy Proxy as a standalone or Kubernetes-based application gateway.
+                
+                Thank you for installing Envoy Gateway! 🎉
+                
+                Your release is named: eg. 🎉
+                
+                Your release is in namespace: envoy-gateway-system. 🎉
+                
+                To learn more about the release, try:
+                
+                  $ helm status eg -n envoy-gateway-system
+                  $ helm get all eg -n envoy-gateway-system
+                
+                To have a quickstart of Envoy Gateway, please refer to https://gateway.envoyproxy.io/latest/tasks/quickstart.
+                
+                To get more details, please visit https://gateway.envoyproxy.io and https://github.com/envoyproxy/gateway.
+            EOT -> null
+          - revision       = 1 -> null
+          - values         = jsonencode({})
+          - version        = "v1.9.3" -> null
+        } -> null
+      - name                       = "eg" -> null
+      - namespace                  = "envoy-gateway-system" -> null
+      - pass_credentials           = false -> null
+      - recreate_pods              = false -> null
+      - render_subchart_notes      = true -> null
+      - replace                    = false -> null
+      - reset_values               = false -> null
+      - reuse_values               = false -> null
+      - set_wo                     = (write-only attribute) -> null
+      - skip_crds                  = false -> null
+      - status                     = "deployed" -> null
+      - take_ownership             = false -> null
+      - timeout                    = 300 -> null
+      - upgrade_install            = false -> null
+      - verify                     = false -> null
+      - version                    = "v1.9.3" -> null
+      - wait                       = true -> null
+      - wait_for_jobs              = false -> null
+    }
+
+  # module.controladores.kubectl_manifest.emisor["letsencrypt-prod"] will be destroyed
+  - resource "kubectl_manifest" "emisor" {
+      - api_version         = "cert-manager.io/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/cert-manager.io/v1/clusterissuers/letsencrypt-prod" -> null
+      - kind                = "ClusterIssuer" -> null
+      - live_uid            = "2258a7bf-0601-43ce-a4f2-c71571ae6f93" -> null
+      - name                = "letsencrypt-prod" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "2258a7bf-0601-43ce-a4f2-c71571ae6f93" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: cert-manager.io/v1
+            kind: ClusterIssuer
+            metadata:
+              name: letsencrypt-prod
+            spec:
+              acme:
+                privateKeySecretRef:
+                  name: letsencrypt-prod-cuenta
+                server: https://acme-v02.api.letsencrypt.org/directory
+                solvers:
+                - http01:
+                    gatewayHTTPRoute:
+                      parentRefs:
+                      - kind: Gateway
+                        name: gymscreen
+                        namespace: gymscreen
+                        sectionName: http
+        EOT -> null
+        # (1 unchanged attribute hidden)
+
+      - wait_for {
+          - condition {
+              - status = "True" -> null
+              - type   = "Ready" -> null
+            }
+        }
+    }
+
+  # module.controladores.kubectl_manifest.emisor["letsencrypt-staging"] will be destroyed
+  - resource "kubectl_manifest" "emisor" {
+      - api_version         = "cert-manager.io/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/cert-manager.io/v1/clusterissuers/letsencrypt-staging" -> null
+      - kind                = "ClusterIssuer" -> null
+      - live_uid            = "b3fa9d82-1a7f-4bfb-829f-2ca977a77e51" -> null
+      - name                = "letsencrypt-staging" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "b3fa9d82-1a7f-4bfb-829f-2ca977a77e51" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: cert-manager.io/v1
+            kind: ClusterIssuer
+            metadata:
+              name: letsencrypt-staging
+            spec:
+              acme:
+                privateKeySecretRef:
+                  name: letsencrypt-staging-cuenta
+                server: https://acme-staging-v02.api.letsencrypt.org/directory
+                solvers:
+                - http01:
+                    gatewayHTTPRoute:
+                      parentRefs:
+                      - kind: Gateway
+                        name: gymscreen
+                        namespace: gymscreen
+                        sectionName: http
+        EOT -> null
+        # (1 unchanged attribute hidden)
+
+      - wait_for {
+          - condition {
+              - status = "True" -> null
+              - type   = "Ready" -> null
+            }
+        }
+    }
+
+  # module.controladores.kubectl_manifest.gatewayclass will be destroyed
+  - resource "kubectl_manifest" "gatewayclass" {
+      - api_version         = "gateway.networking.k8s.io/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/gateway.networking.k8s.io/v1/gatewayclasses/envoy" -> null
+      - kind                = "GatewayClass" -> null
+      - live_uid            = "9623e83a-66d7-40fe-a360-ea7649ae9429" -> null
+      - name                = "envoy" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "9623e83a-66d7-40fe-a360-ea7649ae9429" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: gateway.networking.k8s.io/v1
+            kind: GatewayClass
+            metadata:
+              name: envoy
+            spec:
+              controllerName: gateway.envoyproxy.io/gatewayclass-controller
+        EOT -> null
+        # (1 unchanged attribute hidden)
+
+      - wait_for {
+          - condition {
+              - status = "True" -> null
+              - type   = "Accepted" -> null
+            }
+        }
+    }
+
+  # module.controladores.terraform_data.espera_balanceador will be destroyed
+  - resource "terraform_data" "espera_balanceador" {
+      - id     = "46f1fdeb-817f-7c2c-0ae8-2730f5fbb87f" -> null
+      - input  = {
+          - cluster        = "aks-tfm-unir-dev"
+          - grupo_recursos = "rg-tfm-unir-dev"
+          - namespace      = "envoy-gateway-system"
+          - suscripcion    = "db9cb9a1-5b2a-4b23-83b8-37242e615084"
+        } -> null
+      - output = {
+          - cluster        = "aks-tfm-unir-dev"
+          - grupo_recursos = "rg-tfm-unir-dev"
+          - namespace      = "envoy-gateway-system"
+          - suscripcion    = "db9cb9a1-5b2a-4b23-83b8-37242e615084"
+        } -> null
+    }
+
+  # module.publicacion.aws_route53_record.host will be destroyed
+  - resource "aws_route53_record" "host" {
+      - allow_overwrite                  = true -> null
+      - fqdn                             = "dev.gymscreenapp.com" -> null
+      - id                               = "Z0419052V013OMK2HXPT_dev.gymscreenapp.com_A" -> null
+      - multivalue_answer_routing_policy = false -> null
+      - name                             = "dev.gymscreenapp.com" -> null
+      - records                          = [
+          - "4.153.241.128",
+        ] -> null
+      - ttl                              = 60 -> null
+      - type                             = "A" -> null
+      - zone_id                          = "Z0419052V013OMK2HXPT" -> null
+        # (2 unchanged attributes hidden)
+    }
+
+  # module.publicacion.kubectl_manifest.certificado will be destroyed
+  - resource "kubectl_manifest" "certificado" {
+      - api_version         = "cert-manager.io/v1" -> null
+      - apply_only          = false -> null
+      - drift_engine        = "client" -> null
+      - field_manager       = "kubectl" -> null
+      - force_conflicts     = false -> null
+      - force_new           = false -> null
+      - id                  = "/apis/cert-manager.io/v1/namespaces/gymscreen/certificates/gymscreen-tls" -> null
+      - kind                = "Certificate" -> null
+      - live_uid            = "d5f82336-4360-461b-9bb2-8b4c69e4b707" -> null
+      - name                = "gymscreen-tls" -> null
+      - namespace           = "gymscreen" -> null
+      - server_side_apply   = false -> null
+      - show_drift_values   = "none" -> null
+      - uid                 = "d5f82336-4360-461b-9bb2-8b4c69e4b707" -> null
+      - upgrade_api_version = false -> null
+      - validate_schema     = true -> null
+      - wait                = false -> null
+      - wait_for_rollout    = true -> null
+      - yaml_body           = (sensitive value) -> null
+      - yaml_body_parsed    = <<-EOT
+            apiVersion: cert-manager.io/v1
+            kind: Certificate
+            metadata:
+              labels:
+                app.kubernetes.io/part-of: gymscreen
+              name: gymscreen-tls
+              namespace: gymscreen
+            spec:
+              dnsNames:
+              - dev.gymscreenapp.com
+              issuerRef:
+                group: cert-manager.io
+                kind: ClusterIssuer
+                name: letsencrypt-prod
+              secretName: gymscreen-tls
+        EOT -> null
+        # (1 unchanged attribute hidden)
+
+      - timeouts {
+          - create = "15m" -> null
+          - update = "15m" -> null
+        }
+
+      - wait_for {
+          - condition {
+              - status = "True" -> null
+              - type   = "Ready" -> null
+            }
+        }
+    }
+
+Plan: 0 to add, 0 to change, 22 to destroy.
+
+Changes to Outputs:
+  - conteos        = {
+      - Abdomen        = 0
+      - Bíceps         = 12
+      - Cuadríceps     = 9
+      - Espalda        = 14
+      - Gemelos        = 0
+      - Glúteos        = 14
+      - Hombros        = 14
+      - Isquiotibiales = 0
+      - Pectorales     = 12
+      - Tríceps        = 12
+    } -> null
+  - gateway_ip     = "4.153.241.128" -> null
+  - url            = "https://dev.gymscreenapp.com/" -> null
+  - valores_sesion = {
+      - conteos_version    = null
+      - emisor_certificado = "letsencrypt-prod"
+      - respaldo_version   = null
+      - tag_imagenes       = "5929b58"
+    } -> null
+module.publicacion.kubectl_manifest.certificado: Destroying... [id=/apis/cert-manager.io/v1/namespaces/gymscreen/certificates/gymscreen-tls]
+module.publicacion.kubectl_manifest.certificado: Destruction complete after 0s
+module.publicacion.aws_route53_record.host: Destroying... [id=Z0419052V013OMK2HXPT_dev.gymscreenapp.com_A]
+module.publicacion.aws_route53_record.host: Still destroying... [id=Z0419052V013OMK2HXPT_dev.gymscreenapp.com_A, 00m10s elapsed]
+module.publicacion.aws_route53_record.host: Still destroying... [id=Z0419052V013OMK2HXPT_dev.gymscreenapp.com_A, 00m20s elapsed]
+module.publicacion.aws_route53_record.host: Still destroying... [id=Z0419052V013OMK2HXPT_dev.gymscreenapp.com_A, 00m30s elapsed]
+module.publicacion.aws_route53_record.host: Destruction complete after 31s
+module.aplicacion.kubectl_manifest.gateway["Gateway/gymscreen"]: Destroying... [id=/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/gateways/gymscreen]
+module.aplicacion.kubectl_manifest.deployment["Deployment/frontend"]: Destroying... [id=/apis/apps/v1/namespaces/gymscreen/deployments/frontend]
+module.aplicacion.kubectl_manifest.deployment["Deployment/backend"]: Destroying... [id=/apis/apps/v1/namespaces/gymscreen/deployments/backend]
+module.aplicacion.kubectl_manifest.deployment["Deployment/backend"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.deployment["Deployment/frontend"]: Destruction complete after 0s
+module.aplicacion.kubernetes_job_v1.catalogo[0]: Destroying... [id=default/carga-catalogo]
+module.aplicacion.kubectl_manifest.gateway["Gateway/gymscreen"]: Destruction complete after 0s
+module.aplicacion.kubernetes_job_v1.catalogo[0]: Destruction complete after 1s
+module.aplicacion.kubectl_manifest.job["Job/migrate"]: Destroying... [id=/apis/batch/v1/namespaces/gymscreen/jobs/migrate]
+module.aplicacion.kubernetes_config_map_v1.catalogo[0]: Destroying... [id=default/carga-catalogo]
+module.aplicacion.kubernetes_config_map_v1.catalogo[0]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.job["Job/migrate"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.objeto["Service/backend"]: Destroying... [id=/api/v1/namespaces/gymscreen/services/backend]
+module.aplicacion.kubectl_manifest.objeto["Service/frontend"]: Destroying... [id=/api/v1/namespaces/gymscreen/services/frontend]
+module.aplicacion.kubectl_manifest.objeto["ConfigMap/backend-config-58fh52886m"]: Destroying... [id=/api/v1/namespaces/gymscreen/configmaps/backend-config-58fh52886m]
+module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen-redireccion"]: Destroying... [id=/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/httproutes/gymscreen-redireccion]
+module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen"]: Destroying... [id=/apis/gateway.networking.k8s.io/v1/namespaces/gymscreen/httproutes/gymscreen]
+module.aplicacion.kubectl_manifest.objeto["ServiceAccount/backend"]: Destroying... [id=/api/v1/namespaces/gymscreen/serviceaccounts/backend]
+module.aplicacion.kubectl_manifest.objeto["ServiceAccount/backend"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.objeto["HTTPRoute/gymscreen-redireccion"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.objeto["Service/backend"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.objeto["Service/frontend"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.objeto["ConfigMap/backend-config-58fh52886m"]: Destruction complete after 0s
+module.aplicacion.kubectl_manifest.namespace["Namespace/gymscreen"]: Destroying... [id=/api/v1/namespaces/gymscreen]
+module.aplicacion.kubectl_manifest.namespace["Namespace/gymscreen"]: Destruction complete after 8s
+module.aplicacion.terraform_data.controladores: Destroying... [id=a13d8d7d-c129-678b-9cb1-2898b2d6cdf3]
+module.aplicacion.terraform_data.controladores: Destruction complete after 0s
+module.controladores.terraform_data.espera_balanceador: Destroying... [id=46f1fdeb-817f-7c2c-0ae8-2730f5fbb87f]
+module.controladores.terraform_data.espera_balanceador: Provisioning with 'local-exec'...
+module.controladores.terraform_data.espera_balanceador (local-exec): Executing: ["bash" "-c" "set -eu\ntrabajo=$(mktemp -d)\ntrap 'rm -rf \"$trabajo\"' EXIT\nkubeconfig=\"$trabajo/kubeconfig\"\naz aks get-credentials --subscription \"$SUSCRIPCION\" -g \"$GRUPO_RECURSOS\" -n \"$CLUSTER\" \\\n  --file \"$kubeconfig\" --only-show-errors\nfor intento in $(seq 1 60); do\n  restantes=$(kubectl --kubeconfig \"$kubeconfig\" get service -n \"$NAMESPACE\" \\\n    -o jsonpath='{.items[?(@.spec.type==\"LoadBalancer\")].metadata.name}')\n  if [ -z \"$restantes\" ]; then\n    echo \"Sin Service LoadBalancer en $NAMESPACE\"\n    exit 0\n  fi\n  echo \"Esperando a que Envoy Gateway borre: $restantes\"\n  sleep 5\ndone\necho \"Tiempo agotado: siguen los Service LoadBalancer $restantes\" >&2\nexit 1\n"]
+module.controladores.kubectl_manifest.emisor["letsencrypt-staging"]: Destroying... [id=/apis/cert-manager.io/v1/clusterissuers/letsencrypt-staging]
+module.controladores.kubectl_manifest.emisor["letsencrypt-prod"]: Destroying... [id=/apis/cert-manager.io/v1/clusterissuers/letsencrypt-prod]
+module.controladores.kubectl_manifest.gatewayclass: Destroying... [id=/apis/gateway.networking.k8s.io/v1/gatewayclasses/envoy]
+module.controladores.kubectl_manifest.emisor["letsencrypt-staging"]: Destruction complete after 0s
+module.controladores.kubectl_manifest.gatewayclass: Destruction complete after 0s
+module.controladores.kubectl_manifest.emisor["letsencrypt-prod"]: Destruction complete after 0s
+module.controladores.helm_release.cert_manager: Destroying... [id=cert-manager]
+module.controladores.terraform_data.espera_balanceador (local-exec): Esperando a que Envoy Gateway borre: envoy-gymscreen-gymscreen-05a5ae0b
+module.controladores.helm_release.cert_manager: Destruction complete after 6s
+module.controladores.terraform_data.espera_balanceador (local-exec): Esperando a que Envoy Gateway borre: envoy-gymscreen-gymscreen-05a5ae0b
+module.controladores.terraform_data.espera_balanceador: Still destroying... [id=46f1fdeb-817f-7c2c-0ae8-2730f5fbb87f, 00m10s elapsed]
+module.controladores.terraform_data.espera_balanceador (local-exec): Sin Service LoadBalancer en envoy-gateway-system
+module.controladores.terraform_data.espera_balanceador: Destruction complete after 11s
+module.controladores.helm_release.envoy_gateway: Destroying... [id=eg]
+module.controladores.helm_release.envoy_gateway: Destruction complete after 2s
+
+Warning: Helm uninstall returned an information message
+
+These resources were kept due to the resource policy:
+[CustomResourceDefinition] challenges.acme.cert-manager.io
+[CustomResourceDefinition] orders.acme.cert-manager.io
+[CustomResourceDefinition] certificaterequests.cert-manager.io
+[CustomResourceDefinition] certificates.cert-manager.io
+[CustomResourceDefinition] clusterissuers.cert-manager.io
+[CustomResourceDefinition] issuers.cert-manager.io
+
+Releasing state lock. This may take a few moments...
+
+Destroy complete! Resources: 22 destroyed.
