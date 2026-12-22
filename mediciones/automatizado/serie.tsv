@@ -1,5 +1,4 @@
 serie	orden	tipo	entorno	ejecucion	ids_github	commit	etiqueta	origen	resultado	incidencia
-ciclo-automatizado-1	1	ciclo	dev	21-12-2026-a	1234,1235	a1b2c3d	038a836		correcta	
 ciclo-automatizado-1	2	despliegue	dev	21-12-2026-dev-9414199	50863759813	9414199	9414199		correcta	
 ciclo-automatizado-1	3	despliegue	dev	21-12-2026-dev-5929b58	50865305276	5929b58	5929b58		correcta	
 ciclo-automatizado-1	1	ciclo	dev	21-12-2026-a	50860871091,50866367439	d1e7fab	2b0e162		correcta	
@@ -15,5 +14,6 @@ ciclo-automatizado-1	12	ciclo	prod	21-12-2026-e	50943530650,50946295225	11ffc0c	
 ciclo-automatizado-1	13	despliegue	prod	21-12-2026-prod-bc6a724	50945703118	bc6a724	bc6a724	bc6a724	correcta	
 ciclo-automatizado-1	14	ciclo	dev	21-12-2026-f	50951211503,50954397462	bc6a724	bc6a724		correcta	
 ciclo-automatizado-1	15	despliegue	dev	21-12-2026-dev-5155b29	50953610372	5155b29	5155b29		correcta	
-ciclo-automatizado-1	16	ciclo	prod	21-12-2026-g	50956890978,50959545914	bc6a724	bc6a724		correcta	
+ciclo-automatizado-1	16	ciclo	prod	21-12-2026-g	50956890978,50959545914	bc6a724	bc6a724		correcta	la destrucción se lanzó dos veces y se tomó el registro de la primera	
 ciclo-automatizado-1	17	despliegue	prod	21-12-2026-prod-5155b29	50959012564	5155b29	5155b29	5155b29	correcta	
+ciclo-automatizado-1	18	ciclo	prod	21-12-2026-h	50968009184,50988197544	5155b29	5155b29		correcta	
