@@ -1,0 +1,37 @@
+# script	scripts/comprobar-entornos.sh
+# blob	28fa17c140e5
+# ultimo commit del script	edc9c4d 2026-11-28
+# commit del repositorio	758cc5b
+# cambios locales en lo copiado	0
+# fecha	2026-12-23T03:32:33Z
+# casos	27
+# fallos inyectados	24
+# controles negativos	3
+caso	comprobacion	descripcion	esperado	obtenido	fallos_informados	resultado
+1	1 Estructura	Un archivo común con contenido distinto en prod/ (main.tf)	1	1	1	OK
+2	1 Estructura	Un archivo que solo existe en prod/	1	1	1	OK
+3	1 Estructura	Un segundo overlay en k8s/overlays/	1	1	1	OK
+4	1 Estructura	Una configuración nueva sin directorios de entorno (solo modulos/)	1	1	1	OK
+5	2 Bloqueo	.terraform.lock.hcl distinto en prod/ (una versión de proveedor cambiada)	2	2	2	OK
+6	2 Bloqueo	Falta .terraform.lock.hcl en prod/	2	2	2	OK
+7	3 Variables	Los dos terraform.tfvars asignan una variable no declarada	3	3	3	OK
+8	3 Variables	Solo prod/ asigna una variable declarada (ejecucion)	3	3	3	OK
+9	3 Variables	Falta terraform.tfvars en prod/ (también fallan la 4 y la 5: sin él, todos los valores de dev cuentan como propios de un entorno)	3	3	3,4,5	OK
+10	4 Estado	backend.tf de prod/ con la clave de dev	4	4	4	OK
+11	4 Estado	entorno = "dev" en el terraform.tfvars de prod/	4	4	4	OK
+12	4 Estado	backend.tf con algo más que la clave	4	4	4	OK
+13	4 Estado	Un bloque backend en otro archivo, igual en los dos entornos	4	4	4	OK
+14	4 Estado	Falta backend.tf en prod/	4	4	4	OK
+15	5 Valores en el código	Un valor de prod (10.20.0.0/16) en un módulo de Terraform	5	5	5	OK
+16	5 Valores en el código	Un valor de un entorno (produccion) en k8s/base/	5	5	5	OK
+17	6 Catálogo	Un exercise_count cambiado en db/conteos.json	6	6	6	OK
+18	6 Catálogo	db/conteos.json no es JSON válido	6	6	6	OK
+19	6 Catálogo	Un par de db/seed_data.sql con un ejercicio que no existe	6	6	6	OK
+20	6 Catálogo	Un par de db/seed_data.sql con un grupo muscular que no existe	6	6	6	OK
+21	6 Catálogo	Falta db/conteos.json	6	6	6	OK
+22	Herramientas	Falta jq en el PATH	7	7	-	OK
+23	Estructura del repositorio	terraform/entorno/ sin configuraciones	7	7	-	OK
+24	Prioridad	Los fallos 5 y 15 a la vez: sale el código más bajo y el informe lista los dos	2	2	2,5	OK
+25	Control negativo	Copia sin cambios (incluye los valores del dominio de datos que usa el código)	0	0	-	OK
+26	Control negativo	.terraform/ y plan.tfplan con valores de prod solo en prod/: artefactos locales excluidos	0	0	-	OK
+27	Control negativo	letsencrypt-prod, producción y /dev/null en un módulo: contienen el nombre de un entorno sin ser ese valor	0	0	-	OK

@@ -29,6 +29,7 @@ Junto a las tres carpetas de procedimiento hay una cuarta, `evidencias`, que no 
 | Archivo | Qué demuestra |
 |---|---|
 | `evidencias/paso-5-controles-prod.txt` | Salida del paso 5.6 del runbook de la capa de entorno sobre el entorno de producción: credencial federada del backend, emisor OIDC e identidad de carga de trabajo del clúster, acceso público de PostgreSQL deshabilitado, reglas del grupo de seguridad de la subred de la base y enlace de la zona DNS privada |
+| `evidencias/validacion-comprobar-entornos-ep3.tsv` | Registro de `scripts/validar-comprobar-entornos.sh` sobre el script del cierre de EP3: `scripts/comprobar-entornos.sh` detecta cada fallo inyectado con el código de salida de su comprobación y no da falsos positivos en los controles negativos. La cabecera lleva el blob y el último commit del script validado, el commit del repositorio, la fecha de ejecución y cuántos casos son fallos inyectados y cuántos controles negativos |
 | `evidencias/oidc-github-prod.txt` | Registro completo del workflow de prueba de autenticación lanzado sobre el entorno `prod`. Muestra el token federado que emite GitHub, el inicio de sesión en Azure y en AWS por OIDC, y que las credenciales de AWS son temporales y quedan enmascaradas |
 
 ## Archivos
