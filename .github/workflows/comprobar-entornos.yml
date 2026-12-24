@@ -1,9 +1,11 @@
 name: Comprobar entornos
 
-# Comprueba que los entornos de la capa de entorno solo difieren en valores declarados
-# (scripts/comprobar-entornos.sh): mismo código en cada directorio de entorno, .terraform.lock.hcl
-# idénticos, mismas variables, estado atado al directorio, ningún valor de un entorno en el código
-# y db/conteos.json de acuerdo con db/seed_data.sql.
+# Comprueba los entornos de la capa de entorno contra terraform/entorno/especificacion.json
+# (scripts/comprobar-entornos.sh): el código (mismo código en cada directorio de entorno,
+# .terraform.lock.hcl idénticos, mismas variables, estado atado al directorio, ningún valor de un
+# entorno en el código, db/conteos.json de acuerdo con db/seed_data.sql), las variables, los
+# módulos y los controles de seguridad contra la especificación, y los registros del último ciclo
+# de cada entorno en mediciones/automatizado/.
 #
 # No usa la nube ni credenciales: solo lee el repositorio.
 
@@ -13,6 +15,7 @@ on:
       - terraform/entorno/**
       - k8s/**
       - db/**
+      - mediciones/automatizado/**
       - scripts/comprobar-entornos.sh
       - .github/workflows/comprobar-entornos.yml
   push:
@@ -21,6 +24,7 @@ on:
       - terraform/entorno/**
       - k8s/**
       - db/**
+      - mediciones/automatizado/**
       - scripts/comprobar-entornos.sh
       - .github/workflows/comprobar-entornos.yml
   workflow_dispatch:
@@ -37,6 +41,7 @@ jobs:
       - name: Obtener el repositorio
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0   # con las etiquetas: los registros se comparan con la de su serie
           persist-credentials: false
 
       - name: Comprobar entornos

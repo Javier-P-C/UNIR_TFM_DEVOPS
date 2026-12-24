@@ -67,7 +67,14 @@ marca "0 inicio"
    ```bash
    export RAIZ=$(git rev-parse --show-toplevel)
    ```
-3. Paridad entre entornos: desde la raíz del repositorio, `bash scripts/comprobar-entornos.sh` termina con código `0`. Si falla, los directorios de entorno difieren en algo más que sus valores declarados y el resultado no sería comparable entre entornos; no seguir.
+3. Paridad entre entornos: desde la raíz del repositorio, `bash scripts/comprobar-entornos.sh` termina con código `0`. Si falla, no seguir: el entorno no cumple `terraform/entorno/especificacion.json` y el resultado no sería comparable entre entornos. El código de salida dice qué falla:
+   - `1` a `6`, el código: los directorios de entorno difieren en algo más que sus valores declarados;
+   - `9`, las variables: una variable sin clasificar en la especificación, un invariante distinto entre entornos o un parámetro fuera de su margen;
+   - `10`, los módulos; `11`, los controles de seguridad del código;
+   - `12` y `13`, los registros del último ciclo correcto de cada entorno: sus recursos de Terraform o su inventario no son los de la especificación;
+   - `7`, falta una herramienta, y `8`, la especificación falta o no es válida.
+
+   Las líneas `AVISO` no impiden seguir. Dicen que un registro es de una etiqueta de serie anterior al código actual o que no se pudo comparar.
 
 ```bash
 marca "0 fin"

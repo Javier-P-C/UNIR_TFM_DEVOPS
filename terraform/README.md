@@ -40,13 +40,73 @@ Cada configuración de la capa de entorno tiene un directorio por entorno, hoy `
 - **Un solo overlay de Kubernetes**, `k8s/overlays/entorno/`, para todos los entornos: cambian los valores de sus marcadores, no los manifiestos.
 - **Diferencias de valores entre `dev` y `prod`** en la infraestructura: `entorno`, `etiqueta_entorno`, los rangos de red (10.10.0.0/16 y 10.20.0.0/16) y la zona DNS privada de PostgreSQL. Los tamaños, las versiones y la retención son los mismos: desarrollo anticipa lo que hará producción, también la disponibilidad de tamaños en la región. En la aplicación, `entorno`, `datos` y las claves del respaldo.
 
-**Comprobación.** `scripts/comprobar-entornos.sh` verifica que los entornos solo difieren en valores declarados. Lo ejecuta el workflow `.github/workflows/comprobar-entornos.yml` en cada pull request y en cada push a `master` o a la rama `dev` que toque estas rutas, y el paso 0 del runbook antes de crear un entorno. Comprueba, con un código de salida para cada una:
-1. que los directorios de entorno tienen los mismos archivos con el mismo contenido, salvo `terraform.tfvars` y `backend.tf`, y que `k8s/overlays/` tiene un solo overlay;
+**Comprobación.** `scripts/comprobar-entornos.sh` compara cada entorno con la especificación `entorno/especificacion.json`, que dice qué es invariante, qué puede variar y dentro de qué margen, y qué no se compara (formato en `docs/especificacion-entornos.md`). Si todos los entornos la cumplen, solo difieren en lo que ella permite.
+
+Lo ejecutan el workflow `.github/workflows/comprobar-entornos.yml`, en cada pull request y en cada push a `master` o a la rama `dev` que toque estas rutas o `mediciones/automatizado/`, y el paso 0 del runbook antes de crear un entorno. No necesita nube ni credenciales: solo bash, jq y las herramientas básicas de texto, y git para comparar los registros con su etiqueta. Se lanza con `bash scripts/comprobar-entornos.sh`, sin entradas.
+
+Comprueba, con un código de salida para cada una:
+1. que las configuraciones son las de la especificación, que sus directorios de entorno tienen los mismos archivos con el mismo contenido, salvo `terraform.tfvars` y `backend.tf`, y que `k8s/overlays/` tiene un solo overlay;
 2. que los `.terraform.lock.hcl` son idénticos byte a byte;
 3. que los `terraform.tfvars` asignan las mismas variables, todas declaradas;
 4. que el nombre del directorio, el `entorno` de `terraform.tfvars` y la clave de `backend.tf` coinciden. Así, por ejemplo, la aplicación de un entorno no puede leer el estado de infraestructura de otro;
 5. que ningún valor propio de un entorno aparece en el código;
 6. que `db/conteos.json` concuerda con `db/seed_data.sql`.
+
+Contra el resto de la especificación, con los códigos 9 a 13:
+
+9. que cada variable declarada está en una sola entrada de la especificación, que los invariantes valen lo mismo en todos los entornos y que los parámetros permitidos cumplen su margen en cada uno;
+10. que cada entorno llama a los módulos de la especificación con sus `source`;
+11. que los archivos de los controles de seguridad contienen lo que la especificación exige;
+12. que el log de apply del último ciclo correcto de cada entorno tiene los recursos de Terraform de la especificación;
+13. que el `inventario-5.tsv` de ese ciclo tiene los recursos en la nube de la especificación, con la etiqueta `entorno` del entorno.
+
+Las comprobaciones 12 y 13 leen el último ciclo correcto de cada entorno en la hoja `mediciones/automatizado/serie.tsv`. Cada línea dice de qué ejecución y de qué etiqueta de serie sale el registro. Con una línea `AVISO`, que no cambia el código de salida, el script informa de que:
+- el código actual de `entorno/azure/`, `k8s/` o `db/` difiere de esa etiqueta, también por un archivo nuevo sin versionar que git no ignora, y por tanto el registro describe una versión anterior del código;
+- no pudo hacer esa comparación, porque falta git o la etiqueta;
+- falta la hoja, un ciclo correcto del entorno o un archivo del registro.
+
+**Códigos de salida:** `0` si todo pasa. Si algo falla, el número de la primera comprobación que falla, después de informar de todas. `7` si falta una herramienta o no hay configuraciones, y `8` si la especificación falta o no es válida: en esos dos casos no se comprueba nada más.
+
+**Validación de la comprobación.** `scripts/validar-comprobar-entornos.sh` inyecta fallos controlados en copias temporales del repositorio y comprueba que `scripts/comprobar-entornos.sh` los detecta. El repositorio no se modifica. Se lanza sin nube ni credenciales, y por defecto deja el registro en `/tmp`:
+```bash
+bash scripts/validar-comprobar-entornos.sh
+```
+Para registrar una evidencia, `SALIDA` se pone a mano, desde la raíz del repositorio y con un nombre que no exista. Así un lanzamiento descuidado no pisa ninguna:
+```bash
+SALIDA=mediciones/evidencias/validacion-comprobar-entornos-<épica> bash scripts/validar-comprobar-entornos.sh
+```
+- **Copia:** el script, `terraform/entorno/`, `k8s/`, `db/`, `mediciones/automatizado/` y la `.gitignore`, con los archivos versionados y los nuevos que git no ignora, en su estado actual. La copia es un repositorio git de un solo commit con las etiquetas de la hoja de la serie, así que el código copiado hace de código de la serie. No usa la configuración git del usuario.
+- **Casos:** 81, todos en el propio script:
+  - 66 fallos inyectados, al menos uno por cada camino de las comprobaciones 1 a 6 y 9 a 13 y de los códigos 7 y 8. Los casos 1 a 27 son los anteriores a la especificación y se repiten tal cual.
+  - 8 avisos, que tienen que terminar con `0` y con su línea `AVISO`.
+  - 7 controles negativos, que tienen que terminar con `0`. Uno es una copia sin cambios. Otro mueve un parámetro permitido dentro de su margen, y otro cambia entre entornos una variable fuera de alcance.
+- **Acierto:** un caso acierta si cumple todo esto:
+  - el código de salida es el esperado;
+  - el informe tiene la línea `FALLO [n]` de cada comprobación esperada, y ninguna si se espera `0`;
+  - si el caso indica un aviso, alguna línea `AVISO` coincide con él, o no hay ninguna si indica `!`;
+  - si indica comprobaciones correctas, el informe tiene una línea `OK [n]` de cada una.
+- **Registro:** `${SALIDA}.tsv`, por defecto `/tmp/validacion-comprobar-entornos-<fecha>.tsv`. Si ya existe, el arnés no lo sobrescribe y termina con `2`. La cabecera lleva:
+  - el blob y el último commit del script validado;
+  - los blobs de la especificación y del arnés;
+  - el commit del repositorio y los cambios locales en lo copiado;
+  - los registros de dev y de prod que tocan los casos;
+  - la fecha de ejecución;
+  - el número de casos, de fallos inyectados, de avisos y de controles negativos.
+
+  Después viene una línea por caso, con estos campos:
+  - caso, comprobación y descripción;
+  - lo esperado: código de salida, comprobaciones con `FALLO`, aviso y comprobaciones con `OK`;
+  - lo obtenido: código de salida, comprobaciones que informaron de un fallo y número de avisos;
+  - resultado.
+- **Código de salida:** `0` si todos los casos dan lo esperado, `1` si alguno no, y `2` si falta una herramienta, el registro ya existe o no se pudo preparar una copia. Una inyección que no cambia nada también da `2`, porque no probaría nada.
+
+**Hallazgo de la validación.** Sobre el script que lee la especificación, la validación encontró que el aviso de código distinto de la etiqueta contaba solo los archivos versionados. Un archivo nuevo sin versionar no avisaba: los casos 2, 3, 4 y 13, que añaden archivos, terminaban sin avisos. El script cuenta ahora también los archivos nuevos que git no ignora (`git ls-files --others --exclude-standard`), y el caso 81 lo cubre.
+
+Afecta a un árbol de trabajo con archivos aún sin añadir, como al lanzar el script en el paso 0.3 del runbook de la capa de entorno. Un checkout limpio, como el del workflow, no los tiene.
+
+Evidencias:
+- `mediciones/evidencias/validacion-comprobar-entornos-ep5.tsv`, con el script corregido;
+- `mediciones/evidencias/hallazgo-aviso-sin-versionar.tsv`, el registro del ensayo con el script sin corregir, en el que los casos 2, 3, 4 y 13 terminan sin avisos. Ese script (blob `2b709648d93e`) no está en el historial: se corrigió antes de commitearlo.
 
 `.gitattributes` fija los finales de línea en LF, para que las comparaciones byte a byte den lo mismo en una copia de trabajo de Windows y en el runner.
 

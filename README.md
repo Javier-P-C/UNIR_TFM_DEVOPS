@@ -291,7 +291,8 @@ La carpeta `terraform/` contiene la infraestructura como código: una capa base 
 ## Scripts
 Scripts auxiliares del proyecto, en `scripts/`:
 - `inventario-recursos.sh`: lista los recursos del proyecto en Azure y AWS, y los que quedan fuera de la capa base al terminar una sesión.
-- `comprobar-entornos.sh`: comprueba que los entornos solo difieren en valores declarados (mismo código, mismos proveedores, estado atado a cada directorio y catálogo de referencia al día). Lo ejecuta en cada pull request el workflow `.github/workflows/comprobar-entornos.yml`.
+- `comprobar-entornos.sh`: compara cada entorno con `terraform/entorno/especificacion.json`: el código (mismo código, mismos proveedores, estado atado a cada directorio y catálogo de referencia al día), las variables, los módulos, los controles de seguridad y los registros del último ciclo de cada entorno. Lo ejecuta en cada pull request el workflow `.github/workflows/comprobar-entornos.yml`.
+- `validar-comprobar-entornos.sh`: valida `comprobar-entornos.sh` inyectando fallos controlados en copias temporales del repositorio.
 
 ## Conexión nube - github
 ### Entornos y variables en GitHub

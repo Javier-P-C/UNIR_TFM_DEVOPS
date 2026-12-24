@@ -1,0 +1,95 @@
+# script	scripts/comprobar-entornos.sh
+# blob	6641f9df8b49
+# ultimo commit del script	edc9c4d 2026-11-28
+# blob de la especificacion	bc1cb2aa5af9
+# blob del arnes	d5fdfd332f93
+# commit del repositorio	76a4bc6
+# cambios locales en lo copiado	2
+# registros	dev 21-12-2026-f, prod 21-12-2026-h
+# fecha	2026-12-24T20:23:45Z
+# casos	81
+# fallos inyectados	66
+# avisos	8
+# controles negativos	7
+caso	comprobacion	descripcion	esperado	fallos_esperados	aviso_esperado	ok_esperadas	obtenido	fallos_informados	avisos	resultado
+1	1 Estructura	Un archivo común con contenido distinto en prod/ (main.tf)	1	1	-	-	1	1	2	OK
+2	1 Estructura	Un archivo que solo existe en prod/	1	1	-	-	1	1	2	OK
+3	1 Estructura	Un segundo overlay en k8s/overlays/	1	1	-	-	1	1	2	OK
+4	1 Estructura	Una configuración nueva sin directorios de entorno (solo modulos/)	1	1	-	-	1	1	2	OK
+5	2 Bloqueo	.terraform.lock.hcl distinto en prod/ (una versión de proveedor cambiada)	2	2	-	-	2	2	2	OK
+6	2 Bloqueo	Falta .terraform.lock.hcl en prod/	2	2	-	-	2	2	2	OK
+7	3 Variables	Los dos terraform.tfvars asignan una variable no declarada	3	3	-	-	3	3	2	OK
+8	3 Variables	Solo prod/ asigna una variable declarada (ejecucion)	3	3	-	-	3	3	2	OK
+9	3 Variables	Falta terraform.tfvars en prod/ (también fallan la 4 y la 5: sin él, todos los valores de dev cuentan como propios de un entorno)	3	3,4,5	-	-	3	3,4,5,9,13	2	OK
+10	4 Estado	backend.tf de prod/ con la clave de dev	4	4	-	-	4	4	2	OK
+11	4 Estado	entorno = "dev" en el terraform.tfvars de prod/	4	4	-	-	4	4,9,13	2	OK
+12	4 Estado	backend.tf con algo más que la clave	4	4	-	-	4	4	2	OK
+13	4 Estado	Un bloque backend en otro archivo, igual en los dos entornos	4	4	-	-	4	4	2	OK
+14	4 Estado	Falta backend.tf en prod/	4	4	-	-	4	4	2	OK
+15	5 Valores en el código	Un valor de prod (10.20.0.0/16) en un módulo de Terraform	5	5	-	-	5	5	2	OK
+16	5 Valores en el código	Un valor de un entorno (produccion) en k8s/base/	5	5	-	-	5	5	2	OK
+17	6 Catálogo	Un exercise_count cambiado en db/conteos.json	6	6	-	-	6	6	2	OK
+18	6 Catálogo	db/conteos.json no es JSON válido	6	6	-	-	6	6	2	OK
+19	6 Catálogo	Un par de db/seed_data.sql con un ejercicio que no existe	6	6	-	-	6	6	2	OK
+20	6 Catálogo	Un par de db/seed_data.sql con un grupo muscular que no existe	6	6	-	-	6	6	2	OK
+21	6 Catálogo	Falta db/conteos.json	6	6	-	-	6	6	2	OK
+22	Herramientas	Falta jq en el PATH	7	-	-	-	7	-	0	OK
+23	Estructura del repositorio	terraform/entorno/ sin configuraciones	7	-	-	-	7	-	0	OK
+24	Prioridad	Los fallos 5 y 15 a la vez: sale el código más bajo y el informe lista los dos	2	2,5	-	-	2	2,5	2	OK
+25	Control negativo	Copia sin cambios (incluye los valores del dominio de datos que usa el código)	0	-	-	-	0	-	0	OK
+26	Control negativo	.terraform/ y plan.tfplan con valores de prod solo en prod/: artefactos locales excluidos	0	-	-	-	0	-	0	OK
+27	Control negativo	letsencrypt-prod, producción y /dev/null en un módulo: contienen el nombre de un entorno sin ser ese valor	0	-	-	-	0	-	2	OK
+28	8 Especificación	Falta terraform/entorno/especificacion.json	8	8	-	-	8	8	0	OK
+29	8 Especificación	La especificación no es JSON válido	8	8	-	-	8	8	0	OK
+30	8 Especificación	formato = 2	8	8	-	-	8	8	0	OK
+31	8 Especificación	Falta registros.hoja	8	8	-	-	8	8	0	OK
+32	8 Especificación	Una entrada sin motivo (ttl-dns)	8	8	-	-	8	8	0	OK
+33	8 Especificación	Un id repetido (ttl-dns dos veces)	8	8	-	-	8	8	0	OK
+34	8 Especificación	Un control en parámetros permitidos (control-cluster-sin-ssh)	8	8	-	-	8	8	0	OK
+35	8 Especificación	Un margen de tipo desconocido (rango, en datos)	8	8	-	-	8	8	0	OK
+36	8 Especificación	Una variable de una configuración desconocida (azure/aplicacio)	8	8	-	-	8	8	0	OK
+37	8 Especificación	Falta la comprobación de código bloqueo	8	8	-	-	8	8	0	OK
+38	1 Estructura	La especificación lista una configuración que no existe (azure/recuperacion)	1	1	-	-	1	1	0	OK
+39	9 Variables	Una variable declarada, igual en los dos entornos, que no está en la especificación	9	9	-	-	9	9	2	OK
+40	9 Variables	Una variable en dos entradas (ttl_dns también en sesion-aplicacion)	9	9	-	-	9	9	0	OK
+41	9 Variables	Una entrada que clasifica una variable no declarada	9	9	-	-	9	9	0	OK
+42	9 Variables	Una variable clasificada entera y por atributos (subred_cluster)	9	9	-	-	9	9	0	OK
+43	9 Variables	Un atributo sin clasificar (sin la entrada subred-cluster-nombre)	9	9	-	-	9	9	0	OK
+44	9 Variables	Un invariante distinto: nodos.cantidad = 3 en prod/	9	9	-	-	9	9	2	OK
+45	9 Margen directorio	entorno = "dev" en aplicacion/prod/ (también falla la 4, que compara el directorio con terraform.tfvars)	4	4,9	-	-	4	4,9	2	OK
+46	9 Margen enumeracion	etiqueta_entorno = "preproduccion" en prod/ (también falla la 13: el inventario de prod lleva la etiqueta produccion)	9	9,13	-	-	9	9,13	2	OK
+47	9 Margen patron	La zona DNS de prod/ con otro nombre (tfm-produccion.private...)	9	9	-	-	9	9	2	OK
+48	9 Margen nulo_si	respaldo_clave con valor en aplicacion/dev/, que tiene datos = "catalogo"	9	9	-	-	9	9	2	OK
+49	9 Margen cidr	La VNet de prod/ con longitud 17	9	9	-	-	9	9	2	OK
+50	9 Margen cidr	La subred de la base de prod/ fuera de la VNet (10.21.4.0/24)	9	9	-	-	9	9	2	OK
+51	9 Margen cidr	La subred de la base de prod/ solapada con la del clúster (10.20.1.0/24)	9	9	-	-	9	9	2	OK
+52	9 Margen cidr	La subred del clúster de prod/ sin alinear (10.20.1.0/22)	9	9	-	-	9	9	2	OK
+53	9 Margen cidr	La VNet de prod/ con dos rangos	9	9	-	-	9	9	2	OK
+54	9 Lectura	ttl_dns = 6e1 en aplicacion/prod/: HCL válido que el lector no admite (también falla la 12: sin los valores de prod/ no se sabe su rama de datos)	9	9,12	-	-	9	9,12	2	OK
+55	10 Módulos	La especificación espera otro source (../modulos/publicacion-v2)	10	10	-	-	10	10	0	OK
+56	10 Módulos	Una llamada a un módulo más, igual en los dos entornos	10	10	-	-	10	10	2	OK
+57	11 Controles	Falta una expresión de contiene (workload_identity_enabled = false)	11	11	-	-	11	11	2	OK
+58	11 Controles	Aparece una expresión de no_contiene (un bloque linux_profile en el clúster)	11	11	-	-	11	11	2	OK
+59	11 Controles	No existe el archivo del control (modulos/identidad/main.tf renombrado)	11	11	-	-	11	11	2	OK
+60	12 Recursos de Terraform	Un recurso de más en el log de apply de prod/	12	12	-	-	12	12	0	OK
+61	12 Recursos de Terraform	Falta un recurso esperado en el log de apply de dev/ (la VNet)	12	12	-	-	12	12	0	OK
+62	12 Recursos de Terraform	Las ramas de datos intercambiadas en la especificación	12	12	-	-	12	12	0	OK
+63	12 Recursos de Terraform	Sin la máscara del hash del ConfigMap	12	12	-	-	12	12	0	OK
+64	13 Inventario	Una fila de más en el inventario de prod/	13	13	-	-	13	13	0	OK
+65	13 Inventario	Una fila del inventario de prod/ con la etiqueta de otro entorno	13	13	-	-	13	13	0	OK
+66	13 Inventario	Sin la máscara del sufijo de PostgreSQL	13	13	-	-	13	13	0	OK
+67	13 Inventario	Un marcador mal escrito ({entornos})	13	13	-	-	13	13	0	OK
+68	Aviso	Sin hoja de la serie	0	-	no hay hoja de la serie	-	0	-	1	OK
+69	Aviso	La hoja sin la columna resultado	0	-	no tiene todas las columnas que se leen \(faltan: resultado\)	-	0	-	1	OK
+70	Aviso	Ningún ciclo correcto de dev en la hoja: se comparan los registros de prod	0	-	ningún ciclo correcto de dev	12,13	0	-	1	OK
+71	Aviso	Falta la carpeta del registro de dev: se comparan los registros de prod	0	-	falta la carpeta del registro	12,13	0	-	1	OK
+72	Aviso	Falta inventario-5.tsv de prod: se comparan los demás registros	0	-	falta .*inventario-5\.tsv	12,13	0	-	1	OK
+73	Aviso	Copia sin git: no se compara el código con la etiqueta, sí los registros	0	-	sin git o sin la etiqueta	12,13	0	-	2	OK
+74	Aviso	Código distinto de la etiqueta (un comentario en k8s/base/)	0	-	describe una versión anterior del código	12,13	0	-	2	OK
+75	Prioridad	Los fallos 44 y 60 a la vez: sale el código más bajo y el informe lista los dos	9	9,12	-	-	9	9,12	2	OK
+76	Aviso con fallo	Los casos 68 y 57 a la vez: el aviso no cambia el código de salida	11	11	no hay hoja de la serie	-	11	11	1	OK
+77	Control negativo	Copia sin cambios: ningún AVISO y OK de todas las comprobaciones	0	-	!	1,2,3,4,5,6,9,10,11,12,13	0	-	0	OK
+78	Control negativo	prod/ movida entera a 10.30.0.0/16 con sus subredes: parámetros permitidos dentro de su margen	0	-	describe una versión anterior del código	1,2,3,4,5,6,9,10,11,12,13	0	-	2	OK
+79	Control negativo	tag_imagenes = 5155b29 en aplicacion/dev/ y bc6a724 en aplicacion/prod/: una variable fuera de alcance que difiere entre entornos	0	-	describe una versión anterior del código	1,2,3,4,5,6,9,10,11,12,13	0	-	2	OK
+80	Control negativo	La especificación con sus listas en orden inverso	0	-	!	1,2,3,4,5,6,9,10,11,12,13	0	-	0	OK
+81	Aviso	Un .tf nuevo sin versionar en un módulo también es código distinto de la etiqueta. Hallazgo de la validación: el aviso contaba solo los archivos versionados y los casos 2, 3, 4 y 13, que añaden archivos, terminaban sin avisos; el script cuenta ahora también los nuevos que git no ignora	0	-	describe una versión anterior del código	12,13	0	-	2	OK
