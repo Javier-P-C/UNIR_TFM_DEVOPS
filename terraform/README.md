@@ -306,7 +306,8 @@ Se eligió así porque:
 `scripts/verificar-funcional.sh` comprueba la aplicación publicada desde quien ejecuta. Lo llaman:
 - el paso de verificación de `.github/workflows/despliegues.yml`;
 - el paso 9 de `.github/workflows/infraestructura.yml`;
-- el paso 9.9 del runbook.
+- el paso 9.9 del runbook;
+- la dimensión de funcionamiento de `scripts/verificar-equivalencia.sh` (paso 9.10).
 
 No sustituye al criterio de respuesta (paso 9.9 del runbook). Se lanza así:
 ```bash
@@ -350,7 +351,7 @@ Para registrar una evidencia, `SALIDA` se pone a mano, desde la raíz del reposi
 ```bash
 SALIDA=mediciones/evidencias/validacion-verificar-funcional-<épica> bash scripts/validar-verificar-funcional.sh
 ```
-- **Requisitos:** bash, git, curl y jq, más `python3` para la API simulada y `openssl` para el certificado de los casos HTTPS. Es el único script del repositorio que necesita `python3` y `openssl`.
+- **Requisitos:** bash, git, curl y jq, más `python3` para la API simulada y `openssl` para el certificado de los casos HTTPS. Es el único script del repositorio que necesita `openssl`.
 - **Casos:** 35, todos en el propio script:
   - 29 fallos inyectados: entradas no válidas, cada camino de las tres comprobaciones, reintentos agotados e intentos que no contestan;
   - 6 controles negativos, entre ellos los reintentos que acaban bien.
@@ -366,6 +367,88 @@ SALIDA=mediciones/evidencias/validacion-verificar-funcional-<épica> bash script
 
   Después viene una línea por caso, con lo esperado, lo obtenido, los segundos que tardó y el resultado.
 - **Código de salida:** `0` si todos los casos dan lo esperado, `1` si alguno no, y `2` si falta una herramienta, el registro ya existe o la API simulada no arranca.
+
+### Verificación de equivalencia
+`scripts/verificar-equivalencia.sh` comprueba que un entorno en pie es el que declara: su código, sus `terraform.tfvars`, los valores de sesión con que se aplicó (salida `valores_sesion`) y `terraform/entorno/especificacion.json`. Lo llaman el paso 9 de `.github/workflows/infraestructura.yml` y el punto 10 del paso 9 del runbook. Se lanza así:
+```bash
+SALIDA=<prefijo> bash scripts/verificar-equivalencia.sh <entorno>
+```
+- **Entradas:**
+  - `entorno`: el directorio del entorno, `dev` o `prod`.
+  - `EJECUCION`: la ejecución que creó el entorno.
+  - Las variables `TF_VAR_` de sesión de los pasos 1 y 6 del runbook.
+  - `SALIDA`, opcional: prefijo del registro. Por defecto, `/tmp/equivalencia-<entorno>-<fecha>`.
+- **Antes de comprobar nada**, el script exige lo siguiente, y si falta algo termina con `7`:
+  - las dos configuraciones inicializadas y con sus salidas en el estado;
+  - las variables de sesión iguales a las de `valores_sesion`. Con otras, el plan mostraría cambios que no son del entorno;
+  - kubectl apuntando al servidor de la salida `cluster_host`;
+  - que el registro no exista.
+- **Comprobaciones**, por dimensión:
+  1. Recursos:
+     - los recursos de Terraform de las dos configuraciones son los de las entradas `recursos_terraform` de la especificación;
+     - los recursos con la etiqueta del entorno en el inventario son los de la entrada `inventario`, todos de la ejecución. Se admite una fila más: la IP pública del Gateway, identificada por su dirección.
+
+     Si falla una consulta por etiquetas del inventario, el inventario no se compara.
+  2. Configuración efectiva:
+     - plan sin cambios en las dos configuraciones;
+     - el Job `arranque-base-datos` con sus cuatro mensajes, y `DB_HOST`;
+     - nodos `Ready`, en la cantidad declarada;
+     - emisor OIDC y Workload Identity; una sola credencial federada, la del ServiceAccount; clúster sin `linuxProfile`;
+     - Deployments disponibles y Jobs completos: los que nombra la especificación y los de la base;
+     - certificados `Ready` y del emisor de la sesión, y listener `https` del Gateway `Programmed`.
+  3. Versiones:
+     - Kubernetes en la versión menor declarada, la misma en el plano de control, el grupo de nodos y cada nodo;
+     - PostgreSQL en la versión mayor declarada;
+     - el controlador de Envoy Gateway y cert-manager con la etiqueta declarada;
+     - los Jobs de la base con `imagen_cliente_postgresql`;
+     - las imágenes de la aplicación con la etiqueta de la sesión, y sus pods con los digests que esa etiqueta tiene en el ACR.
+  4. Conectividad:
+     - el registro A en la zona autoritativa apunta a `gateway_ip`. El id de la zona sale del estado de la aplicación;
+     - el Service LoadBalancer y una IP pública del grupo de nodos tienen esa dirección;
+     - `http://` responde `301` a `https://`, y `/admin/` no sirve el admin de Django;
+     - PostgreSQL sin acceso público, las dos reglas del NSG de la base y el enlace de la zona DNS privada;
+     - la IP de los nodos, dentro de su subred.
+  5. Funcionamiento: `scripts/verificar-funcional.sh` con la salida `conteos`, y `--inseguro` si el emisor no es `letsencrypt-prod`.
+- **Salida:**
+  - una línea por comprobación: `OK`, `FALLO`, `NO VERIFICADO` si la consulta no se pudo hacer, o `DATO`;
+  - una línea `RESULTADO` por dimensión, y una final.
+
+  Las líneas `DATO` registran, sin compararlo, lo que la declaración no fija: el parche de Kubernetes, la imagen y los canales de actualización de los nodos, las versiones del servidor PostgreSQL, los digests y si la IP del Gateway lleva etiquetas.
+- **Registro:** `<SALIDA>.tsv`, con las columnas `ejecucion`, `entorno`, `dimension`, `comprobacion`, `resultado`, `esperado` y `observado`. Tiene una fila por línea de comprobación y una de resultado por dimensión. El inventario que consulta queda en `<SALIDA>-inventario.tsv`. El workflow usa `SALIDA=$TRABAJO/equivalencia-9`, así que los dos archivos van en el artefacto del ciclo.
+- **Requisitos:** bash, az, aws, kubectl, terraform, jq, curl, dig y python3, con sesión en las dos nubes.
+- **Código de salida:**
+  - `0` si pasan las cinco;
+  - si alguna falla, el número de la primera que falla, de `1` a `5` en el orden de arriba, después de comprobarlas todas;
+  - `6` si ninguna falla, pero alguna comprobación quedó `NO VERIFICADO`;
+  - `7` si la entrada no es válida o falta una herramienta. En ese caso no se comprueba nada ni queda registro.
+
+**Validación de la equivalencia.** `scripts/validar-verificar-equivalencia.sh` ejecuta el script en directorios temporales. Cada uno tiene una copia mínima del repositorio y sustitutos de `az`, `aws`, `kubectl`, `terraform`, `dig`, `curl`, `inventario-recursos.sh` y `verificar-funcional.sh`. Los datos de ejemplo son los de un entorno correcto, con las filas de `inventario-5.tsv` de un ciclo de cada entorno de la serie, y cada caso rompe una sola cosa. Se lanza sin nube ni credenciales, y por defecto deja el registro en `/tmp`:
+```bash
+bash scripts/validar-verificar-equivalencia.sh
+```
+Para registrar una evidencia, `SALIDA` se pone a mano, desde la raíz del repositorio y con un nombre que no exista:
+```bash
+SALIDA=mediciones/evidencias/validacion-verificar-equivalencia-<épica> bash scripts/validar-verificar-equivalencia.sh
+```
+- **Requisitos:** bash, git, jq y python3.
+- **Casos:** 75, todos en el propio script:
+  - 48 fallos inyectados: al menos uno por comprobación de las cinco dimensiones, y dos que combinan dimensiones para comprobar qué código sale;
+  - 8 consultas que no se pueden hacer, que terminan con `6`;
+  - 12 entradas no válidas;
+  - 7 controles negativos. En uno de ellos cambia todo lo no declarado y solo cambian las líneas `DATO`.
+- **Acierto:** un caso acierta si cumple todo esto:
+  - el código de salida es el esperado y el informe tiene la línea esperada;
+  - con `0`, no hay ninguna línea `FALLO` ni `NO VERIFICADO`; con `6`, ninguna `FALLO`;
+  - con `7`, no hay ninguna línea de comprobación ni queda registro, o el que había sigue intacto;
+  - en los demás, el registro tiene una fila por línea de comprobación más una de resultado por dimensión;
+  - ningún valor secreto de las salidas de Terraform aparece en el informe ni en el registro.
+- **Registro:** `${SALIDA}.tsv`. Si ya existe, el arnés no lo sobrescribe y termina con `2`. La cabecera lleva:
+  - el blob y el último commit del script, y los blobs de la especificación y del arnés;
+  - el commit del repositorio y los cambios locales;
+  - los inventarios de los que salen los datos, las versiones de las herramientas, la fecha y los recuentos.
+
+  Después viene una línea por caso, con lo esperado, lo obtenido, cuántas líneas de cada clase dio y el resultado.
+- **Código de salida:** `0` si todos los casos dan lo esperado, `1` si alguno no, y `2` si falta una herramienta, un archivo del repositorio o el registro ya existe.
 
 ### Destrucción y balanceador del Gateway
 Se destruye antes que la infraestructura (ver «Orden de destrucción»). Al borrarse el Gateway, Envoy Gateway borra el Service `LoadBalancer` de su proxy, y Kubernetes no lo da por borrado hasta que el controlador de Azure quita la regla y la IP pública del Gateway del balanceador. Por eso `modulos/controladores` espera, al destruir, a que no quede ningún Service `LoadBalancer` en `envoy-gateway-system`, y solo después desinstala Envoy Gateway. Si se desinstalara antes, nada borraría el Service.

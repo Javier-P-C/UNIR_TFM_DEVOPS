@@ -1,0 +1,91 @@
+# script	scripts/verificar-equivalencia.sh
+# blob	e2a38d242d84
+# ultimo commit del script	ninguno
+# blob de la especificacion	d554a2b4f881
+# blob del arnes	c420aa433189
+# commit del repositorio	c6d5c9e
+# cambios locales en lo verificado	3
+# inventarios	dev 21-12-2026-a, prod 21-12-2026-h (inventario-5.tsv)
+# herramientas	bash 5.1.16, jq 1.6, python3 3.10.12
+# fecha	2026-12-27T07:29:48Z
+# casos	75
+# fallos inyectados	48
+# sin verificar	8
+# entrada no valida	12
+# controles negativos	7
+caso	grupo	descripcion	esperado	obtenido	ok	fallo	no_verificado	dato	resultado
+1	Control negativo	Entorno correcto con catálogo (dev); el registro tiene una fila por comprobación más 5 de resultado	0	0	38	0	0	8	OK
+2	Control negativo	Entorno correcto con respaldo (prod): sin el Job de carga, con restauracion[0] y los VersionId de sesión	0	0	38	0	0	8	OK
+3	Control negativo	La IP del Gateway sin etiquetas: el inventario tiene solo los 13 recursos	0	0	38	0	0	8	OK
+4	Control negativo	Emisor letsencrypt-staging en la sesión y en el certificado; verificar-funcional.sh recibe --inseguro y el curl del admin --insecure	0	0	38	0	0	8	OK
+5	Control negativo	Valores generados distintos (hash del ConfigMap, sufijo de PostgreSQL, ids del conjunto de escalado y del NSG) y filas de la capa base y de otro entorno en el inventario	0	0	38	0	0	8	OK
+6	Control negativo	El servidor del kubeconfig sin el puerto 443: se compara el nombre	0	0	38	0	0	8	OK
+7	Control negativo	Cambia lo no declarado: otro parche en todo, otra imagen de nodos, otros digests de postgres:18 y del proxy Envoy; los DATO lo registran	0	0	38	0	0	8	OK
+8	Entrada	Sin argumento	7	7	0	0	0	0	OK
+9	Entrada	Entorno que no existe	7	7	0	0	0	0	OK
+10	Entrada	EJECUCION vacía	7	7	0	0	0	0	OK
+11	Entrada	Falta TF_VAR_bucket_estado_aws	7	7	0	0	0	0	OK
+12	Entrada	Con respaldo (prod), falta TF_VAR_respaldo_version	7	7	0	0	0	0	OK
+13	Entrada	TF_VAR_tag_imagenes distinto del aplicado (valores_sesion)	7	7	0	0	0	0	OK
+14	Entrada	Kubeconfig de otro clúster	7	7	0	0	0	0	OK
+15	Entrada	Estado sin la salida gateway_ip	7	7	0	0	0	0	OK
+16	Entrada	terraform output falla	7	7	0	0	0	0	OK
+17	Entrada	El registro ya existe: termina sin tocarlo	7	7	0	0	0	0	OK
+18	Entrada	Falta dig en el PATH	7	7	0	0	0	0	OK
+19	Entrada	La especificación no se puede leer	7	7	0	0	0	0	OK
+20	1 Recursos	Estado de la infraestructura sin azurerm_subnet.cluster	1	1	37	1	0	8	OK
+21	1 Recursos	Estado de la aplicación con un HTTPRoute de más	1	1	37	1	0	8	OK
+22	1 Recursos	Estado de la aplicación con la rama de datos equivocada (restauracion[0] con catalogo)	1	1	37	1	0	8	OK
+23	1 Recursos	Inventario sin la VNet	1	1	37	1	0	8	OK
+24	1 Recursos	Inventario con un disco del entorno de más	1	1	37	1	0	8	OK
+25	1 Recursos	Inventario con un recurso de otra ejecución	1	1	37	1	0	8	OK
+26	1 Recursos	Inventario con otra IP pública etiquetada que no es la del Gateway	1	1	37	1	0	8	OK
+27	1 Recursos	Falla la consulta por etiquetas de Azure: el inventario avisa por stderr y termina con 1	6	6	36	0	3	7	OK
+28	1 Recursos	El inventario termina con 2: falta una herramienta	6	6	36	0	3	7	OK
+29	2 Configuración efectiva	Plan de la infraestructura con cambios	2	2	37	1	0	8	OK
+30	2 Configuración efectiva	Plan de la aplicación que no termina: falla el criterio de respuesta	2	2	37	1	0	8	OK
+31	2 Configuración efectiva	Registros del arranque sin GRANT ROLE	2	2	37	1	0	8	OK
+32	2 Configuración efectiva	DB_HOST con otro servidor	2	2	37	1	0	8	OK
+33	2 Configuración efectiva	Un nodo NotReady	2	2	37	1	0	8	OK
+34	2 Configuración efectiva	Tres nodos con dos declarados	2	2	37	1	0	8	OK
+35	2 Configuración efectiva	Workload Identity deshabilitado	2	2	37	1	0	8	OK
+36	2 Configuración efectiva	Credencial federada con otro subject	2	2	37	1	0	8	OK
+37	2 Configuración efectiva	Una credencial federada de más	2	2	37	1	0	8	OK
+38	2 Configuración efectiva	El clúster tiene linuxProfile con clave SSH	2	2	37	1	0	8	OK
+39	2 Configuración efectiva	backend con 1 de 2 réplicas listas	2	2	37	1	0	8	OK
+40	2 Configuración efectiva	Sin el Deployment frontend ni sus pods	2	2	37	1	0	8	OK
+41	2 Configuración efectiva	Job migrate sin completar	2	2	37	1	0	8	OK
+42	2 Configuración efectiva	Job carga-catalogo sin completar	2	2	37	1	0	8	OK
+43	2 Configuración efectiva	Certificado con Ready False	2	2	37	1	0	8	OK
+44	2 Configuración efectiva	Ningún Certificate	2	2	36	2	0	8	OK
+45	2 Configuración efectiva	Certificado de letsencrypt-staging con la sesión en letsencrypt-prod	2	2	37	1	0	8	OK
+46	2 Configuración efectiva	Listener https sin Programmed	2	2	37	1	0	8	OK
+47	3 Versiones	Kubernetes 1.35.4 en el plano de control, el grupo y los nodos, con 1.36 declarado	3	3	37	1	0	8	OK
+48	3 Versiones	Un nodo con otro parche	3	3	37	1	0	8	OK
+49	3 Versiones	PostgreSQL 17 con 18 declarado	3	3	37	1	0	8	OK
+50	3 Versiones	Controlador de Envoy Gateway en v1.9.2	3	3	37	1	0	8	OK
+51	3 Versiones	Un pod de cert-manager con otra etiqueta	3	3	37	1	0	8	OK
+52	3 Versiones	Job de arranque con postgres:17	3	3	37	1	0	8	OK
+53	3 Versiones	Un Deployment con otra etiqueta de imagen	3	3	37	1	0	8	OK
+54	3 Versiones	Un pod con un digest distinto del de la etiqueta en el ACR	3	3	37	1	0	8	OK
+55	3 Versiones	El ACR no responde por la etiqueta de frontend	6	6	37	0	1	8	OK
+56	4 Conectividad	El registro A apunta a otra IP	4	4	37	1	0	8	OK
+57	4 Conectividad	Sin registro A	4	4	37	1	0	8	OK
+58	4 Conectividad	dig no alcanza el servidor de la zona	6	6	37	0	1	8	OK
+59	4 Conectividad	El estado no tiene el zone_id del registro	6	6	37	0	1	8	OK
+60	4 Conectividad	El Service LoadBalancer tiene otra IP	4	4	37	1	0	8	OK
+61	4 Conectividad	Ninguna IP del grupo de nodos tiene la dirección del Gateway	4	4	36	1	2	7	OK
+62	4 Conectividad	HTTP responde 200 en lugar de 301	4	4	37	1	0	8	OK
+63	4 Conectividad	301 a otro destino	4	4	37	1	0	8	OK
+64	4 Conectividad	El admin está publicado	4	4	37	1	0	8	OK
+65	4 Conectividad	/admin/ no responde	6	6	37	0	1	8	OK
+66	4 Conectividad	PostgreSQL con acceso público	4	4	37	1	0	8	OK
+67	4 Conectividad	La regla del 5432 permite otra subred	4	4	37	1	0	8	OK
+68	4 Conectividad	Sin la regla Deny del resto de la VNet	4	4	37	1	0	8	OK
+69	4 Conectividad	Zona DNS privada sin enlaces	4	4	37	1	0	8	OK
+70	4 Conectividad	Un nodo con IP fuera de la subred	4	4	37	1	0	8	OK
+71	5 Funcionamiento	verificar-funcional.sh falla la consulta filtrada	5	5	37	1	0	8	OK
+72	5 Funcionamiento	verificar-funcional.sh termina con 4	6	6	35	0	3	8	OK
+73	Precedencia	FALLO en las dimensiones 4 y 2: sale 2 y el resultado lista las dos	2	2	36	2	0	8	OK
+74	Precedencia	NO VERIFICADO en la 1 y FALLO en la 5: sale 5	5	5	35	1	3	7	OK
+75	Precedencia	az aks show falla: lo que depende de él sin verificar y el resto comprobado	6	6	33	0	9	4	OK

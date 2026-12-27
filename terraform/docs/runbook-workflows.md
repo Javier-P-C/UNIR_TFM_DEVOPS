@@ -159,6 +159,7 @@ Las de `infraestructura.yml` (crear y destruir) contienen una carpeta `<ejecucio
 | `<entorno>-aplicacion-destroy.log`, `<entorno>-infraestructura-destroy.log` | Salida completa de cada destroy (pasos 10 y 11), con `-no-color` |
 | `inventario-5.tsv`, `inventario-10.tsv`, `inventario-11.tsv` | Salida de `scripts/inventario-recursos.sh` en los pasos 5, 10 y 11 |
 | `verificacion-funcional.txt` | Salida de `scripts/verificar-funcional.sh` en el paso 9: una línea por comprobación con sus intentos o reintentos, y la línea `RESULTADO` con los reintentos usados |
+| `equivalencia-9.tsv`, `equivalencia-9-inventario.tsv` | Registro de `scripts/verificar-equivalencia.sh` en el paso 9 (punto 10 del runbook): una fila por comprobación o dato de las cinco dimensiones y una de resultado por dimensión; y el inventario que consultó, con el formato de `inventario-N.tsv` |
 
 El artefacto de la destrucción contiene también los archivos de la creación, porque parte del de la creación y le añade los suyos. Si se repite una destrucción con el mismo `ejecucion`, parte del artefacto de la destrucción anterior: las marcas y las salidas se añaden al final, igual que con `tee -a` en la terminal.
 
@@ -184,7 +185,7 @@ Los artefactos se conservan el plazo de retención del repositorio (Settings →
    ```
    Queda `mediciones/automatizado/<ejecucion>/`. Desde la web: en la página de la ejecución, «Artifacts», descargar el zip y descomprimirlo en `mediciones/automatizado/`.
 3. Verificación:
-   - `ls mediciones/automatizado/<ejecucion>/` muestra `marcas.tsv`, las cuatro salidas de Terraform, los tres inventarios y `verificacion-funcional.txt` en un ciclo, o `marcas.tsv`, la salida del apply y `verificacion-funcional.txt` en un despliegue;
+   - `ls mediciones/automatizado/<ejecucion>/` muestra `marcas.tsv`, las cuatro salidas de Terraform, los tres inventarios, `verificacion-funcional.txt` y los dos archivos `equivalencia-9` en un ciclo, o `marcas.tsv`, la salida del apply y `verificacion-funcional.txt` en un despliegue;
    - `cut -f2 mediciones/automatizado/<ejecucion>/marcas.tsv | sort -u` devuelve solo `<ejecucion>`;
    - `grep -c abortada mediciones/automatizado/<ejecucion>/marcas.tsv` devuelve `0` en una ejecución completa.
 

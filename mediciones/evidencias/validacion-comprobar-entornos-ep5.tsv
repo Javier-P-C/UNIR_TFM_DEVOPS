@@ -1,12 +1,12 @@
 # script	scripts/comprobar-entornos.sh
 # blob	6641f9df8b49
-# ultimo commit del script	edc9c4d 2026-11-28
-# blob de la especificacion	bc1cb2aa5af9
+# ultimo commit del script	d3d316c 2026-12-24
+# blob de la especificacion	d554a2b4f881
 # blob del arnes	d5fdfd332f93
-# commit del repositorio	76a4bc6
-# cambios locales en lo copiado	2
+# commit del repositorio	c6d5c9e
+# cambios locales en lo copiado	1
 # registros	dev 21-12-2026-f, prod 21-12-2026-h
-# fecha	2026-12-24T20:23:45Z
+# fecha	2026-12-27T06:44:55Z
 # casos	81
 # fallos inyectados	66
 # avisos	8

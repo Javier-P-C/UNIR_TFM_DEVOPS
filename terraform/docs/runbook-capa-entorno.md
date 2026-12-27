@@ -365,12 +365,19 @@ marca "8 fin"
    ```bash
    terraform output -json conteos > $TRABAJO/conteos.json
    INSEGURO=$([ "$TF_VAR_emisor_certificado" = letsencrypt-prod ] || echo --inseguro)
-   $RAIZ/scripts/verificar-funcional.sh $INSEGURO $(terraform output -raw url) $TRABAJO/conteos.json \
+   bash $RAIZ/scripts/verificar-funcional.sh $INSEGURO $(terraform output -raw url) $TRABAJO/conteos.json \
      | tee $TRABAJO/verificacion-funcional.txt
    ```
    Termina con código `0` y tres líneas `OK`. Cada línea dice los intentos o reintentos que usó, y la línea `RESULTADO` los resume. Si algo falla, el código es el de la primera comprobación que falla: `1` disponibilidad, `2` consulta filtrada, `3` datos persistidos. `4` es una entrada no válida (`terraform/README.md`, «Verificación funcional»).
 
    El script y el criterio de respuesta del paso 8 comprueban la misma condición a propósito, no por descuido. Son dos papeles distintos: el criterio, dentro del apply, forma parte del instrumento de medida y está congelado; el script es la verificación operativa, fuera de la medición.
+10. Equivalencia del entorno con su declaración, en cinco dimensiones: recursos, configuración efectiva, versiones, conectividad y funcionamiento. Desde cualquier directorio, en la misma terminal, con las variables de sesión de los pasos 1 y 6 y kubectl en el clúster del paso 9.3:
+    ```bash
+    SALIDA=$TRABAJO/equivalencia-9 bash $RAIZ/scripts/verificar-equivalencia.sh $ENTORNO
+    ```
+    - Repite comprobaciones de los pasos 5 y 9 y añade las versiones efectivas, el `dig` del punto 7, la redirección `301` y el admin no publicado.
+    - Deja el resultado en `$TRABAJO/equivalencia-9.tsv`, una fila por comprobación, y el inventario que consulta en `$TRABAJO/equivalencia-9-inventario.tsv`. Lo que la declaración no fija (parche de Kubernetes, imagen y canales de actualización de los nodos, versiones del servidor PostgreSQL, digests) aparece como `DATO`, sin compararlo.
+    - Termina con código `0`. Si algo falla, el código es el de la primera dimensión que falla, de `1` a `5` en ese orden. `6`: ninguna falla, pero alguna consulta no se pudo hacer (`NO VERIFICADO`). `7`: entrada no válida, incluidos unos valores de sesión distintos de los aplicados o kubectl en otro clúster. Con `7` no se comprueba nada (`terraform/README.md`, «Verificación de equivalencia»).
 
 ## 10. Destrucción de la aplicación
 ```bash

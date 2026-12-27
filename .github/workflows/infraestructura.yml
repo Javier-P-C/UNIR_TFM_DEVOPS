@@ -13,8 +13,8 @@ name: Infraestructura
 #   - destruir: aplicación y después infraestructura, pasos 10 y 11. Termina cuando
 #     scripts/inventario-recursos.sh confirma que no queda ningún recurso del entorno.
 # Cada ejecución a demanda sube el artefacto mediciones-<ejecucion>, con la carpeta <ejecucion>/ de
-# la sección «Hoja de registro» del runbook: marcas.tsv, la salida de cada apply y destroy, y los
-# inventarios.
+# la sección «Hoja de registro» del runbook: marcas.tsv, la salida de cada apply y destroy, los
+# inventarios y los registros de la verificación del paso 9.
 #
 # Requisitos, entradas y recogida de los artefactos: terraform/docs/runbook-workflows.md.
 
@@ -660,6 +660,12 @@ jobs:
             return "${PIPESTATUS[0]}"
           }
           comprobar "verificación funcional de $url" verificar_funcional "${opciones[@]}" "$url" "$RUNNER_TEMP/conteos.json"
+
+          # 9.10 Equivalencia del entorno con su declaración en cinco dimensiones: recursos,
+          # configuración efectiva, versiones, conectividad y funcionamiento. Repite comprobaciones de
+          # los pasos 5 y 9 y deja su resultado en un registro único de la carpeta de la ejecución
+          comprobar "equivalencia de $ENTORNO con su declaración" env SALIDA="$TRABAJO/equivalencia-9" \
+            bash "$RAIZ/scripts/verificar-equivalencia.sh" "$ENTORNO"
           [ "$fallos" -eq 0 ]
 
       # ---- Cierre ----
