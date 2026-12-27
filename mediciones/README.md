@@ -24,7 +24,9 @@ La carpeta de una ejecución corresponde al instrumento con que se hizo, no al o
 
 `automatizado/serie.tsv` es la hoja de la serie automatizada. Tiene una línea por ejecución, con la etiqueta de la serie a la que pertenece, su identificador, los de GitHub, el commit, la etiqueta, el resultado y las incidencias (apartado 7 de `terraform/docs/runbook-workflows.md`).
 
-Junto a las tres carpetas de procedimiento hay una cuarta, `evidencias`, que no contiene ejecuciones medidas. Guarda las salidas que respaldan las comprobaciones que cita el Anexo E.
+Junto a las tres carpetas de procedimiento hay otras dos que no contienen ejecuciones medidas:
+- `validacion`: las ejecuciones de validación del instrumento, declaradas antes de lanzarlas (apartado «Ejecuciones de validación»);
+- `evidencias`: las salidas que respaldan las comprobaciones que cita el Anexo E.
 
 | Archivo | Qué demuestra |
 |---|---|
@@ -35,6 +37,26 @@ Junto a las tres carpetas de procedimiento hay una cuarta, `evidencias`, que no 
 | `evidencias/validacion-verificar-funcional-ep5.tsv` | Registro de `scripts/validar-verificar-funcional.sh`: `scripts/verificar-funcional.sh` contra una API simulada, con un fallo inyectado por caso, y controles negativos entre los que están los reintentos que acaban bien. Cada caso registra cuántos segundos tardó, y los que fijan un máximo lo cumplen: acreditan el tiempo acotado de los intentos fallidos. La cabecera lleva el blob y el último commit del script, el blob del arnés, el commit del repositorio, las versiones de las herramientas, la fecha y cuántos casos son fallos inyectados y cuántos controles negativos |
 | `evidencias/validacion-verificar-equivalencia-ep5.tsv` | Registro de `scripts/validar-verificar-equivalencia.sh`: `scripts/verificar-equivalencia.sh` contra un entorno simulado, con un fallo inyectado por caso en cada comprobación de las cinco dimensiones, consultas que no se pueden hacer, entradas no válidas y controles negativos. Uno de ellos cambia todo lo que la declaración no fija, y el script sigue en 0 y lo registra como dato. La cabecera lleva el blob y el último commit del script, los blobs de la especificación y del arnés, el commit del repositorio, los inventarios de los que salen los datos de ejemplo, las versiones de las herramientas, la fecha y los recuentos por clase de caso |
 | `evidencias/oidc-github-prod.txt` | Registro completo del workflow de prueba de autenticación lanzado sobre el entorno `prod`. Muestra el token federado que emite GitHub, el inicio de sesión en Azure y en AWS por OIDC, y que las credenciales de AWS son temporales y quedan enmascaradas |
+
+## Etiquetas del instrumento
+
+Cada serie automatizada se cita por la etiqueta con que se congeló el instrumento (apartado 8 de `terraform/docs/runbook-workflows.md`). Una etiqueta no se mueve: cuando el instrumento cambia, se crea la siguiente y aquí se anota el motivo.
+
+| Etiqueta | Commit | Estado | Motivo |
+|---|---|---|---|
+| `ciclo-automatizado-1` | `d1e7fab` | Serie completa: 8 ciclos y 10 despliegues, en `automatizado/serie.tsv` | — |
+| `ciclo-automatizado-2` | [COMPLETAR: commit al crearla] | Vigente | Después de la serie 1 cambió el instrumento: `scripts/comprobar-entornos.sh` lee `terraform/entorno/especificacion.json`; el paso 9 de `infraestructura.yml` ejecuta la verificación funcional y la de equivalencia; la verificación de `despliegues.yml` usa `scripts/verificar-funcional.sh`; lo congelado incluye los dos scripts de verificación, y los scripts tienen el modo ejecutable |
+
+## Ejecuciones de validación
+
+Validan el instrumento: no miden, no se anotan en `automatizado/serie.tsv` y su registro va en `validacion/<ejecucion>/`. Se declaran aquí antes de lanzarlas («Ejecuciones de validación», apartado 8 de `terraform/docs/runbook-workflows.md`).
+
+Declaradas el 27-12-2026. Hay un solo ciclo con el sufijo `-validacion` y un solo despliegue: el primero de dev con ese entorno en pie. La fecha de cada identificador es la del día en que se lanza.
+
+| Ejecución | Workflow | Entorno | Etiqueta | Qué comprueba | Resultado |
+|---|---|---|---|---|---|
+| `<DD-MM-AAAA>-validacion` | `infraestructura.yml`, crear y destruir | dev | `ciclo-automatizado-2` | La primera ejecución real de los pasos 9.9 y 9.10. En un entorno real: la forma de las salidas que lee `scripts/verificar-equivalencia.sh` (`az aks show`, el servidor PostgreSQL, las imágenes de los controladores, el servidor del kubeconfig y el recurso Gateway), `dig` en el ejecutor de GitHub, si la IP del Gateway lleva etiquetas, el canal de actualización efectivo de los nodos, el plan de la infraestructura con la aplicación en pie y la duración del paso 9 | Pendiente |
+| `<DD-MM-AAAA>-dev-<commit>` | `despliegues.yml` | dev | `ciclo-automatizado-2` | La verificación del despliegue con `scripts/verificar-funcional.sh`, el archivo `verificacion-funcional.txt` del artefacto y su línea en el resumen de la ejecución | Pendiente |
 
 ## Archivos
 

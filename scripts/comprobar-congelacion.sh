@@ -26,6 +26,8 @@ RUTAS=(
   scripts/comprobar-congelacion.sh
   scripts/comprobar-entornos.sh
   scripts/inventario-recursos.sh
+  scripts/verificar-funcional.sh
+  scripts/verificar-equivalencia.sh
   terraform/entorno
   k8s
   docker

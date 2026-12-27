@@ -262,7 +262,7 @@ Es la regla «Congelación» de `k8s/docs/runbook-linea-base-produccion.md`, apl
 
 ### Qué participa en el ciclo medido
 - los workflows `infraestructura.yml` y `despliegues.yml`;
-- los scripts que ejecutan: `scripts/comprobar-congelacion.sh`, `scripts/comprobar-entornos.sh` y `scripts/inventario-recursos.sh`;
+- los scripts que ejecutan: `scripts/comprobar-congelacion.sh`, `scripts/comprobar-entornos.sh`, `scripts/inventario-recursos.sh`, `scripts/verificar-funcional.sh` y `scripts/verificar-equivalencia.sh`;
 - los artefactos que despliegan: `terraform/entorno/`, `k8s/`, `docker/` y `db/`.
 
 No participan la documentación, los demás workflows (incluido el de recuperación) ni la capa base, que no cambia en las sesiones.
@@ -299,7 +299,17 @@ Para comprobarlo antes de lanzar una ejecución: `bash scripts/comprobar-congela
 - **Commits de la serie de despliegues.** Los commits de `backend/` y `frontend/` que entran por la rama `dev` son los diez despliegues de la serie, no cambios del procedimiento.
 - **Cambios en el procedimiento.** Si hay que cambiar algo de lo que participa en el ciclo medido, la serie vuelve a empezar desde la primera ejecución, con una congelación nueva:
   - se crea la etiqueta siguiente (`ciclo-automatizado-2`, `ciclo-automatizado-3`…) sobre el commit con el cambio;
-  - la anterior se queda donde está, y junto a ella se anota el motivo del descarte;
+  - la anterior se queda donde está, y el motivo del descarte se anota en la tabla «Etiquetas del instrumento» de `mediciones/README.md`;
   - ninguna etiqueta se mueve ni se reescribe: nunca `git tag -f` ni `git push -f`.
 
   Un cambio en la documentación o en un workflow que no participa no invalida la serie.
+
+### Ejecuciones de validación
+Son ejecuciones con el instrumento ya congelado que no miden: validan el instrumento. Son la única excepción a «toda ejecución cuenta», y solo si se declaran antes de lanzarlas.
+- **Declaración:** una fila en la tabla «Ejecuciones de validación» de `mediciones/README.md`, con el workflow, el entorno, la etiqueta y lo que comprueba. Va en un commit publicado antes de la primera de esas ejecuciones. Una ejecución que no estaba declarada antes es de la serie.
+- **Identificador:** un ciclo de validación lleva `ejecucion` con el sufijo `-validacion`, por ejemplo `28-12-2026-validacion`. Un despliegue lleva el identificador que le da el workflow.
+- **Registro:**
+  - el artefacto se recoge con el apartado 6, pero en `mediciones/validacion/` en lugar de `mediciones/automatizado/`;
+  - no se anotan en `serie.tsv` ni entran en los indicadores, terminen bien o mal, y `scripts/comprobar-entornos.sh` no las lee;
+  - su resultado se anota en la misma fila de la declaración.
+- **Cambios que obligan a hacer:** si una ejecución de validación obliga a cambiar algo de lo que participa en el ciclo medido, se crea la etiqueta siguiente, como en «Cambios en el procedimiento», y el motivo del descarte se anota en la tabla «Etiquetas del instrumento» de `mediciones/README.md`.
