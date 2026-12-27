@@ -302,6 +302,71 @@ Se eligió así porque:
   - Con `letsencrypt-staging` no verifica el certificado, como el `-k` del recorrido A.
   - Cada plan posterior repite el `GET`: si la aplicación deja de responder, el plan falla. Lo mismo pasa con `terraform destroy`, que refresca antes de destruir. Con la aplicación caída se destruye con `-refresh=false` (paso 10.2 del runbook).
 
+### Verificación funcional
+`scripts/verificar-funcional.sh` comprueba la aplicación publicada desde quien ejecuta. Lo llaman:
+- el paso de verificación de `.github/workflows/despliegues.yml`;
+- el paso 9 de `.github/workflows/infraestructura.yml`;
+- el paso 9.9 del runbook.
+
+No sustituye al criterio de respuesta (paso 9.9 del runbook). Se lanza así:
+```bash
+bash scripts/verificar-funcional.sh [--inseguro] <url> <referencia>
+```
+- **Entradas:**
+  - `url`: la URL pública, `terraform output -raw url`.
+  - `referencia`: el `exercise_count` de cada grupo muscular. Es la salida `conteos` (`terraform output -json conteos`) o una lista con el formato de `db/conteos.json`.
+  - `--inseguro`: no verifica el certificado, para el emisor `letsencrypt-staging`.
+  - Variables opcionales:
+    - `TIEMPO_MAXIMO`: 10 s por intento;
+    - `REINTENTOS`: 5, de la disponibilidad;
+    - `ESPERA_REINTENTO`: 10 s.
+
+    Las consultas filtradas comparten 2 reintentos. `despliegues.yml` fija las tres variables a esos mismos valores.
+- **Comprobaciones:**
+  1. Disponibilidad: `GET /api/v1/muscle-groups/` responde `200` con la lista de grupos musculares.
+  2. Consulta filtrada: `GET /api/v1/exercises/?muscle_group=<id>` devuelve, para cada grupo, tantos ejercicios como su `exercise_count`, todos con ese grupo.
+  3. Datos persistidos: el `exercise_count` de cada grupo es el de la referencia.
+- **Salida:**
+  - una línea `OK` o `FALLO` por comprobación, con los intentos o reintentos que usó;
+  - una línea `RESULTADO` con los reintentos usados.
+
+  Los workflows la guardan en `verificacion-funcional.txt`, en el artefacto de la ejecución.
+- **Tiempo de los intentos fallidos, como mucho:**
+  - en la disponibilidad, `(REINTENTOS + 1) × TIEMPO_MAXIMO + REINTENTOS × ESPERA_REINTENTO`;
+  - en las consultas filtradas, `3 × TIEMPO_MAXIMO + 2 × ESPERA_REINTENTO`.
+
+  Con errores inmediatos solo cuentan las esperas. Con los valores de `despliegues.yml` son 50 s y 20 s con errores inmediatos, y 110 s y 50 s si la API no contesta.
+- **Requisitos:** bash, curl y jq.
+- **Código de salida:**
+  - `0` si pasan las tres;
+  - si alguna falla, el número de la primera que falla, después de informar de las tres. Si falla la 1, la 2 y la 3 salen como fallidas sin comprobar;
+  - `4` si una entrada no es válida o falta una herramienta. En ese caso no se comprueba nada.
+
+**Validación de la verificación.** `scripts/validar-verificar-funcional.sh` ejecuta el script contra una API simulada en `127.0.0.1`, que en cada caso rompe una sola cosa. Se lanza sin nube ni credenciales, y por defecto deja el registro en `/tmp`:
+```bash
+bash scripts/validar-verificar-funcional.sh
+```
+Para registrar una evidencia, `SALIDA` se pone a mano, desde la raíz del repositorio y con un nombre que no exista:
+```bash
+SALIDA=mediciones/evidencias/validacion-verificar-funcional-<épica> bash scripts/validar-verificar-funcional.sh
+```
+- **Requisitos:** bash, git, curl y jq, más `python3` para la API simulada y `openssl` para el certificado de los casos HTTPS. Es el único script del repositorio que necesita `python3` y `openssl`.
+- **Casos:** 35, todos en el propio script:
+  - 29 fallos inyectados: entradas no válidas, cada camino de las tres comprobaciones, reintentos agotados e intentos que no contestan;
+  - 6 controles negativos, entre ellos los reintentos que acaban bien.
+- **Acierto:** un caso acierta si cumple todo esto:
+  - el código de salida es el esperado;
+  - el informe tiene la línea `FALLO [n]` de cada comprobación esperada y la línea `OK [n]` de cada una que debe pasar;
+  - con `0`, no hay ninguna línea `FALLO`; con `4`, ninguna `OK` ni `FALLO`;
+  - si el caso fija un máximo de segundos, el script termina antes.
+- **Registro:** `${SALIDA}.tsv`. Si ya existe, el arnés no lo sobrescribe y termina con `2`. La cabecera lleva:
+  - el blob y el último commit del script, y el blob del arnés;
+  - el commit del repositorio y los cambios locales;
+  - las versiones de las herramientas, la fecha y los recuentos.
+
+  Después viene una línea por caso, con lo esperado, lo obtenido, los segundos que tardó y el resultado.
+- **Código de salida:** `0` si todos los casos dan lo esperado, `1` si alguno no, y `2` si falta una herramienta, el registro ya existe o la API simulada no arranca.
+
 ### Destrucción y balanceador del Gateway
 Se destruye antes que la infraestructura (ver «Orden de destrucción»). Al borrarse el Gateway, Envoy Gateway borra el Service `LoadBalancer` de su proxy, y Kubernetes no lo da por borrado hasta que el controlador de Azure quita la regla y la IP pública del Gateway del balanceador. Por eso `modulos/controladores` espera, al destruir, a que no quede ningún Service `LoadBalancer` en `envoy-gateway-system`, y solo después desinstala Envoy Gateway. Si se desinstalara antes, nada borraría el Service.
 

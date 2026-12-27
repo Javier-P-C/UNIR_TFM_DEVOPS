@@ -361,6 +361,16 @@ marca "8 fin"
    - `az network public-ip list -g $MC_RG --query "[?ipAddress=='$GATEWAY_IP'].name" -o tsv` devuelve un nombre: la IP del Gateway está en el grupo de nodos.
 7. DNS: `dig +short @$NS_ZONA $HOST_PUBLICO A` devuelve `$GATEWAY_IP`.
 8. Opcional: las comprobaciones posteriores del paso 13.5 del runbook de la línea base (redirección `301` y admin no publicado).
+9. Verificación funcional: disponibilidad, consulta filtrada y datos persistidos. La referencia es la salida `conteos`, que el criterio del apply comprobó:
+   ```bash
+   terraform output -json conteos > $TRABAJO/conteos.json
+   INSEGURO=$([ "$TF_VAR_emisor_certificado" = letsencrypt-prod ] || echo --inseguro)
+   $RAIZ/scripts/verificar-funcional.sh $INSEGURO $(terraform output -raw url) $TRABAJO/conteos.json \
+     | tee $TRABAJO/verificacion-funcional.txt
+   ```
+   Termina con código `0` y tres líneas `OK`. Cada línea dice los intentos o reintentos que usó, y la línea `RESULTADO` los resume. Si algo falla, el código es el de la primera comprobación que falla: `1` disponibilidad, `2` consulta filtrada, `3` datos persistidos. `4` es una entrada no válida (`terraform/README.md`, «Verificación funcional»).
+
+   El script y el criterio de respuesta del paso 8 comprueban la misma condición a propósito, no por descuido. Son dos papeles distintos: el criterio, dentro del apply, forma parte del instrumento de medida y está congelado; el script es la verificación operativa, fuera de la medición.
 
 ## 10. Destrucción de la aplicación
 ```bash

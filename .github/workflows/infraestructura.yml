@@ -646,6 +646,20 @@ jobs:
           gateway_ip=$(terraform output -raw gateway_ip)
           comprobar "Service LoadBalancer con la IP del Gateway" grep -qx "$gateway_ip" <<<"$(kubectl get svc -n envoy-gateway-system \
             --field-selector spec.type=LoadBalancer -o jsonpath='{.items[*].status.loadBalancer.ingress[*].ip}' | tr ' ' '\n')"
+
+          # 9.9 Verificación funcional: disponibilidad, consulta filtrada y datos persistidos. La
+          # referencia es la salida conteos, que el criterio del apply comprobó. Como el criterio, el
+          # certificado solo se verifica con letsencrypt-prod
+          url=$(terraform output -raw url)
+          terraform output -json conteos > "$RUNNER_TEMP/conteos.json"
+          opciones=()
+          if [ "$EMISOR" != letsencrypt-prod ]; then opciones+=(--inseguro); fi
+          # La salida va también al registro de la ejecución: dice los reintentos usados aunque pase
+          verificar_funcional() {
+            bash "$RAIZ/scripts/verificar-funcional.sh" "$@" | tee "$TRABAJO/verificacion-funcional.txt"
+            return "${PIPESTATUS[0]}"
+          }
+          comprobar "verificación funcional de $url" verificar_funcional "${opciones[@]}" "$url" "$RUNNER_TEMP/conteos.json"
           [ "$fallos" -eq 0 ]
 
       # ---- Cierre ----

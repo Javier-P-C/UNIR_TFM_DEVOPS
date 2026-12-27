@@ -293,6 +293,8 @@ Scripts auxiliares del proyecto, en `scripts/`:
 - `inventario-recursos.sh`: lista los recursos del proyecto en Azure y AWS, y los que quedan fuera de la capa base al terminar una sesión.
 - `comprobar-entornos.sh`: compara cada entorno con `terraform/entorno/especificacion.json`: el código (mismo código, mismos proveedores, estado atado a cada directorio y catálogo de referencia al día), las variables, los módulos, los controles de seguridad y los registros del último ciclo de cada entorno. Lo ejecuta en cada pull request el workflow `.github/workflows/comprobar-entornos.yml`.
 - `validar-comprobar-entornos.sh`: valida `comprobar-entornos.sh` inyectando fallos controlados en copias temporales del repositorio.
+- `verificar-funcional.sh`: comprueba la aplicación publicada: disponibilidad, consulta filtrada a la API y datos persistidos frente a una referencia. Lo ejecutan la verificación del workflow de despliegues y el paso 9 de un ciclo.
+- `validar-verificar-funcional.sh`: valida `verificar-funcional.sh` contra una API simulada en local. Es el único script que necesita `python3` y `openssl`.
 
 ## Conexión nube - github
 ### Entornos y variables en GitHub

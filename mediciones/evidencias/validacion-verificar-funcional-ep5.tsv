@@ -1,0 +1,47 @@
+# script	scripts/verificar-funcional.sh
+# blob	c8d8650a80b1
+# ultimo commit del script	ninguno
+# blob del arnes	b4cabce95f24
+# commit del repositorio	76a4bc6
+# cambios locales en lo verificado	2
+# herramientas	curl 7.81.0, jq 1.6, python3 3.10.12, openssl 3.0.2
+# fecha	2026-12-24T20:25:30Z
+# casos	35
+# fallos inyectados	29
+# controles negativos	6
+caso	comprobacion	descripcion	esperado	fallos_esperados	ok_esperadas	max_segundos	obtenido	fallos_informados	ok_informadas	segundos	resultado
+1	Entrada	Falta jq en el PATH	4	-	-	-	4	-	-	0.0	OK
+2	Entrada	Sin argumentos	4	-	-	-	4	-	-	0.0	OK
+3	Entrada	URL sin esquema	4	-	-	-	4	-	-	0.0	OK
+4	Entrada	REINTENTOS no es un entero	4	-	-	-	4	-	-	0.0	OK
+5	Entrada	La referencia no existe	4	-	-	-	4	-	-	0.0	OK
+6	Entrada	La referencia no es JSON	4	-	-	-	4	-	-	0.0	OK
+7	Entrada	La referencia está vacía ([])	4	-	-	-	4	-	-	0.0	OK
+8	Entrada	La referencia tiene un exercise_count que no es número	4	-	-	-	4	-	-	0.0	OK
+9	1 Disponibilidad	Sin servidor: conexión rechazada	1	1,2,3	-	-	1	1,2,3	-	0.1	OK
+10	1 Disponibilidad	muscle-groups/ responde 500	1	1,2,3	-	-	1	1,2,3	-	0.1	OK
+11	1 Disponibilidad	200 con un objeto en lugar de la lista	1	1,2,3	-	-	1	1,2,3	-	0.1	OK
+12	1 Disponibilidad	200 con la lista vacía	1	1,2,3	-	-	1	1,2,3	-	0.1	OK
+13	1 Disponibilidad	200 con un grupo sin exercise_count	1	1,2,3	-	-	1	1,2,3	-	0.1	OK
+14	1 Disponibilidad	200 con HTML, como el index del frontend en lugar de la API	1	1,2,3	-	-	1	1,2,3	-	0.1	OK
+15	1 Disponibilidad	Reintentos agotados: responde 503 dos veces, con REINTENTOS=1 (una espera de 1 s)	1	1,2,3	-	4	1	1,2,3	-	1.1	OK
+16	1 Disponibilidad	HTTPS con certificado no fiable, sin --inseguro	1	1,2,3	-	-	1	1,2,3	-	0.1	OK
+17	2 Consulta filtrada	La API ignora el filtro: cada consulta devuelve todos los ejercicios	2	2	1,3	-	2	2	1,3	0.5	OK
+18	2 Consulta filtrada	Un grupo devuelve un ejercicio menos	2	2	1,3	-	2	2	1,3	0.5	OK
+19	2 Consulta filtrada	Un grupo devuelve un ejercicio sin ese grupo	2	2	1,3	-	2	2	1,3	0.5	OK
+20	2 Consulta filtrada	Una consulta filtrada responde 500 en los tres intentos (dos esperas de 1 s)	2	2	1,3	5	2	2	1,3	2.2	OK
+21	2 Consulta filtrada	Una consulta filtrada responde HTML	2	2	1,3	-	2	2	1,3	0.5	OK
+22	2 Consulta filtrada	Una consulta filtrada devuelve un objeto	2	2	1,3	-	2	2	1,3	0.5	OK
+23	3 Datos persistidos	Un exercise_count distinto de la referencia, con su consulta filtrada coherente	3	3	1,2	-	3	3	1,2	0.6	OK
+24	3 Datos persistidos	Un grupo en la API que no está en la referencia	3	3	1,2	-	3	3	1,2	0.5	OK
+25	3 Datos persistidos	Un grupo de la referencia que falta en la API	3	3	1,2	-	3	3	1,2	0.6	OK
+26	Prioridad	Los casos 17 y 23 a la vez: sale el código más bajo y el informe lista los dos	2	2,3	1	-	2	2,3	1	0.5	OK
+27	Control negativo	API correcta, referencia como db/conteos.json, URL con barra final y tres grupos con 0 ejercicios	0	-	1,2,3	-	0	-	1,2,3	0.5	OK
+28	Control negativo	Referencia con el formato de terraform output -json conteos, URL sin barra final	0	-	1,2,3	-	0	-	1,2,3	0.5	OK
+29	Control negativo	HTTPS con certificado no fiable y --inseguro (emisor letsencrypt-staging)	0	-	1,2,3	-	0	-	1,2,3	0.5	OK
+30	Control negativo	Reintento que acaba bien en la disponibilidad: 503 la primera vez y 200 la segunda, con REINTENTOS=1	0	-	1,2,3	-	0	-	1,2,3	1.5	OK
+31	Control negativo	Reintento que acaba bien en una consulta filtrada: falla la primera vez y responde a la segunda	0	-	1,2,3	-	0	-	1,2,3	1.5	OK
+32	2 Consulta filtrada	Tres consultas filtradas fallan una vez cada una: la tercera ya no tiene reintentos (2 en total)	2	2	1,3	5	2	2	1,3	2.3	OK
+33	1 Disponibilidad	La API acepta la conexión y no contesta: con TIEMPO_MAXIMO=2 y REINTENTOS=1, dos intentos cortados y una espera (5 s)	1	1,2,3	-	8	1	1,2,3	-	5.1	OK
+34	Control negativo	Dos consultas filtradas fallan una vez cada una: los 2 reintentos compartidos las cubren	0	-	1,2,3	-	0	-	1,2,3	2.5	OK
+35	2 Consulta filtrada	Una consulta filtrada no contesta: con TIEMPO_MAXIMO=2, tres intentos cortados y dos esperas (8 s)	2	2	1,3	11	2	2	1,3	8.3	OK

@@ -158,6 +158,7 @@ Las de `infraestructura.yml` (crear y destruir) contienen una carpeta `<ejecucio
 | `<entorno>-infraestructura-apply.log`, `<entorno>-aplicacion-apply.log` | Salida completa de cada apply (pasos 4 y 8), con `-no-color` |
 | `<entorno>-aplicacion-destroy.log`, `<entorno>-infraestructura-destroy.log` | Salida completa de cada destroy (pasos 10 y 11), con `-no-color` |
 | `inventario-5.tsv`, `inventario-10.tsv`, `inventario-11.tsv` | Salida de `scripts/inventario-recursos.sh` en los pasos 5, 10 y 11 |
+| `verificacion-funcional.txt` | Salida de `scripts/verificar-funcional.sh` en el paso 9: una línea por comprobación con sus intentos o reintentos, y la línea `RESULTADO` con los reintentos usados |
 
 El artefacto de la destrucción contiene también los archivos de la creación, porque parte del de la creación y le añade los suyos. Si se repite una destrucción con el mismo `ejecucion`, parte del artefacto de la destrucción anterior: las marcas y las salidas se añaden al final, igual que con `tee -a` en la terminal.
 
@@ -167,6 +168,7 @@ Las de `despliegues.yml` contienen una carpeta `<ejecucion>/` con:
 |---|---|
 | `marcas.tsv` | Las marcas de todos los jobs en orden de hora, con el mismo formato. Empieza con `commit` y `push`, y en una ejecución completa termina con `verificacion fin` |
 | `<entorno>-aplicacion-apply.log` | Salida completa del apply del despliegue, con `-no-color` |
+| `verificacion-funcional.txt` | Salida de `scripts/verificar-funcional.sh` en la verificación: una línea por comprobación con sus intentos o reintentos, y la línea `RESULTADO` con los reintentos usados. El resumen de la ejecución repite esa línea |
 
 Los artefactos se conservan el plazo de retención del repositorio (Settings → Actions → General). Los artefactos intermedios `parte-<job>` de los despliegues solo sirven para componer el registro y se borran al día siguiente.
 
@@ -182,7 +184,7 @@ Los artefactos se conservan el plazo de retención del repositorio (Settings →
    ```
    Queda `mediciones/automatizado/<ejecucion>/`. Desde la web: en la página de la ejecución, «Artifacts», descargar el zip y descomprimirlo en `mediciones/automatizado/`.
 3. Verificación:
-   - `ls mediciones/automatizado/<ejecucion>/` muestra `marcas.tsv`, las cuatro salidas de Terraform y los tres inventarios en un ciclo, o `marcas.tsv` y la salida del apply en un despliegue;
+   - `ls mediciones/automatizado/<ejecucion>/` muestra `marcas.tsv`, las cuatro salidas de Terraform, los tres inventarios y `verificacion-funcional.txt` en un ciclo, o `marcas.tsv`, la salida del apply y `verificacion-funcional.txt` en un despliegue;
    - `cut -f2 mediciones/automatizado/<ejecucion>/marcas.tsv | sort -u` devuelve solo `<ejecucion>`;
    - `grep -c abortada mediciones/automatizado/<ejecucion>/marcas.tsv` devuelve `0` en una ejecución completa.
 
@@ -249,6 +251,8 @@ printf 'serie\torden\ttipo\tentorno\tejecucion\tids_github\tcommit\tetiqueta\tor
 | `origen` | En un despliegue a `prod`, el `ejecucion` del despliegue de la rama `dev` que promociona. Vacío en el resto |
 | `resultado` | `correcta`, `fallida <paso>` con el paso de la marca `abortada`, o `cancelada` |
 | `incidencia` | Qué pasó y qué se hizo, si algo se salió del procedimiento. Vacío si nada |
+
+Un despliegue cuya verificación funcional usó reintentos se anota en `incidencia` con cuántos y en qué comprobación, aunque haya terminado bien. Los dice la línea `RESULTADO` de `verificacion-funcional.txt`, que repite el resumen de la ejecución. El tramo de verificación lleva dentro las esperas de esos reintentos, y sin la anotación no se distingue de uno que no los necesitó.
 
 Si la serie se descarta, se añade una última línea con su etiqueta en `serie`, `resultado` igual a `serie descartada` y el motivo en `incidencia`. Es la anotación del motivo del descarte del apartado 8. La serie siguiente continúa en el mismo archivo, después de esa línea, con su propia etiqueta en `serie` y `orden` desde `1`.
 
