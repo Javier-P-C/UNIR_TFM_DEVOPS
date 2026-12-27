@@ -597,12 +597,22 @@ jobs:
           echo "$digests"
           comprobar "pods con los digests validados" [ -n "$digests" -a -z "$(grep -vxF -e "$DIGEST_BACKEND" -e "$DIGEST_FRONTEND" <<<"$digests")" ]
 
-          # Respuesta pública, y plan sin cambios (repite el GET del criterio de respuesta)
+          # Verificación funcional: disponibilidad, consulta filtrada y datos persistidos. La referencia
+          # es la salida conteos, que el criterio del apply comprobó. La disponibilidad se reintenta como
+          # el GET al que sustituye (5 veces, 10 s de espera), y cada intento dura como mucho 10 s.
+          # Como el criterio del módulo de publicación, el certificado solo se verifica con letsencrypt-prod
           url=$(terraform output -raw url)
-          # Como el criterio del módulo de publicación: el certificado solo se verifica con letsencrypt-prod
-          opciones_curl=(-sSf -o /dev/null --retry 5 --retry-all-errors --retry-delay 10)
-          if [ "$TF_VAR_emisor_certificado" != letsencrypt-prod ]; then opciones_curl+=(--insecure); fi
-          comprobar "GET ${url}api/v1/muscle-groups/ responde 200" curl "${opciones_curl[@]}" "${url%/}/api/v1/muscle-groups/"
+          terraform output -json conteos > "$RUNNER_TEMP/conteos.json"
+          opciones=()
+          if [ "$TF_VAR_emisor_certificado" != letsencrypt-prod ]; then opciones+=(--inseguro); fi
+          # La salida va también al registro de la ejecución: dice los reintentos usados aunque pase
+          verificar_funcional() {
+            env REINTENTOS=5 ESPERA_REINTENTO=10 TIEMPO_MAXIMO=10 bash "$RAIZ/scripts/verificar-funcional.sh" "$@" \
+              | tee "$RUNNER_TEMP/parte/verificacion-funcional.txt"
+            return "${PIPESTATUS[0]}"
+          }
+          comprobar "verificación funcional de $url" verificar_funcional "${opciones[@]}" "$url" "$RUNNER_TEMP/conteos.json"
+          # Plan sin cambios (repite el GET del criterio de respuesta)
           comprobar "plan sin cambios" terraform plan -detailed-exitcode -no-color
           [ "$fallos" -eq 0 ]
           marca "verificacion fin"
@@ -648,14 +658,16 @@ jobs:
           mkdir -p "$trabajo"
           # Una sola marcas.tsv, en orden de hora (la del commit es anterior a la ejecución)
           cat "$RUNNER_TEMP"/partes/marcas-*.tsv | sort -s -k1,1 > "$trabajo/marcas.tsv"
-          if [ -f "$RUNNER_TEMP/partes/$ENTORNO-aplicacion-apply.log" ]; then
-            cp "$RUNNER_TEMP/partes/$ENTORNO-aplicacion-apply.log" "$trabajo/"
-          fi
+          for archivo in "$ENTORNO-aplicacion-apply.log" verificacion-funcional.txt; do
+            if [ -f "$RUNNER_TEMP/partes/$archivo" ]; then cp "$RUNNER_TEMP/partes/$archivo" "$trabajo/"; fi
+          done
           ls -l "$trabajo"
           {
             echo "### Despliegue en $ENTORNO ($EJECUCION)"
             echo "- Commit: ${GITHUB_SHA::7}"
             echo "- Artefacto: mediciones-$EJECUCION"
+            # Con los reintentos de la verificación funcional, que van a la incidencia de la hoja de la serie
+            echo "- Verificación funcional: $(grep -h '^RESULTADO' "$trabajo/verificacion-funcional.txt" 2>/dev/null || echo 'sin registro')"
             echo
             echo '```'
             cat "$trabajo/marcas.tsv"
