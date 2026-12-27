@@ -168,6 +168,10 @@ CASOS=(
   "79|Control negativo|0||s|tag_imagenes = 5155b29 en aplicacion/dev/ y bc6a724 en aplicacion/prod/: una variable fuera de alcance que difiere entre entornos|describe una versión anterior del código|1,2,3,4,5,6,9,10,11,12,13"
   "80|Control negativo|0||s|La especificación con sus listas en orden inverso|!|1,2,3,4,5,6,9,10,11,12,13"
   "81|Aviso|0||s|Un .tf nuevo sin versionar en un módulo también es código distinto de la etiqueta. Hallazgo de la validación: el aviso contaba solo los archivos versionados y los casos 2, 3, 4 y 13, que añaden archivos, terminaban sin avisos; el script cuenta ahora también los nuevos que git no ignora|describe una versión anterior del código|12,13"
+  "82|Control negativo|0||s|El grupo de nodos en minúsculas (mc_) en el NSG de los nodos y el balanceador del inventario de dev/, como lo devuelve Azure después de desplegar la aplicación: tipo, nombre y grupo se comparan sin distinguir mayúsculas|!|13"
+  "83|Control negativo|0||s|Los tipos del inventario de prod/ en minúsculas (microsoft.network/…): las máscaras se eligen sin distinguir mayúsculas|!|13"
+  "84|Control negativo|0||s|Los nombres con parte generada del inventario de prod/ en mayúsculas (conjunto de escalado, NSG de los nodos, PostgreSQL, IP pública): las máscaras se aplican sin distinguir mayúsculas|!|13"
+  "85|13 Inventario|13|13|s|El NSG de los nodos de prod/ en el grupo de nodos de dev, en minúsculas: un grupo que difiere en algo más que la caja sigue fallando"
 )
 
 # Cambia la especificación con un filtro de jq y comprueba con otro que el cambio está: reescribirla
@@ -383,6 +387,20 @@ inyectar_80() {
 }
 # 81: aviso por un archivo que git aún no conoce
 inyectar_81() { echo '# inyectado' > "$I/modulos/red/inyectado.tf"; }
+# 82 a 85: Azure devuelve tipos, nombres y grupos con la caja que tenga cada llamada.
+# inventario_caja <registro> <etiqueta> <condición awk> <acción awk> <filas que cambian>
+inventario_caja() {
+  local f=$1/inventario-5.tsv cambiadas
+  cp "$f" "$f.antes"
+  awk -F'\t' -v OFS='\t' -v t="$2" "\$2 == t && ($3) { $4 } 1" "$f.antes" > "$f" || return 1
+  cambiadas=$(diff "$f.antes" "$f" | grep -c '^>')
+  rm "$f.antes"
+  [ "$cambiadas" -eq "$5" ]
+}
+inyectar_82() { inventario_caja "$RD" desarrollo '$5 ~ /^aks-agentpool-/ || $4 == "Microsoft.Network/loadBalancers"' 'sub(/^MC_/, "mc_", $6)' 2; }
+inyectar_83() { inventario_caja "$RP" produccion '1' '$4 = tolower($4)' 13; }
+inyectar_84() { inventario_caja "$RP" produccion '$4 ~ /virtualMachineScaleSets|networkSecurityGroups|flexibleServers|publicIPAddresses/ && $5 != "nsg-snet-postgres"' '$5 = toupper($5)' 4; }
+inyectar_85() { inventario_caja "$RP" produccion '$5 ~ /^aks-agentpool-/' '$6 = "mc_rg-tfm-unir-dev_aks-tfm-unir-dev_eastus2"' 1; }
 
 # ---------- Registro ----------
 archivo="${SALIDA}.tsv"

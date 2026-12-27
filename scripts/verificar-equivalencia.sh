@@ -245,12 +245,18 @@ evaluar() {
 }
 k() { kubectl --request-timeout=30s "$@"; }
 
-# Mismas máscaras y diferencias que scripts/comprobar-entornos.sh (comprobaciones 12 y 13)
+# Mismas máscaras y diferencias que scripts/comprobar-entornos.sh (comprobaciones 12 y 13).
+# Tipos, nombres y grupos de Azure no distinguen mayúsculas, y Azure los devuelve con la caja que
+# tenga cada llamada (el grupo de nodos sale como MC_… o como mc_…): con un tipo, la máscara se
+# elige y se aplica sin distinguirlas, y una fila que coincide sin distinguirlas con una esperada
+# se escribe como ella. Las direcciones de Terraform (tipo null) se enmascaran como siempre
 MASCARAS='
 def enmascarar($tipo):
-  reduce ($esp.fuera_de_alcance.entradas[] | select(.tipo == "generado") | .mascara
-          | select(.tipo == null or .tipo == $tipo or ((.tipo | type) == "array" and (.tipo | index([$tipo])) != null))) as $m
-    (.; sub($m.patron; $m.token));
+  ($tipo | if . == null then null else ascii_downcase end) as $t
+  | reduce ($esp.fuera_de_alcance.entradas[] | select(.tipo == "generado") | .mascara
+            | select(.tipo == null or ([.tipo] | flatten | map(ascii_downcase) | index([$t])) != null)) as $m
+      (.; sub($m.patron; $m.token; if $t == null then "" else "i" end));
+def como_en($esperadas): . as $v | first($esperadas[] | select(ascii_downcase == ($v | ascii_downcase))) // $v;
 def diferencias($vistos; $esperados):
   ($vistos - $esperados) as $sobran | ($esperados - $vistos) as $faltan
   | (if ($sobran | length) > 0 then "; de más: \($sobran | join(", "))" else "" end)
@@ -326,10 +332,12 @@ if [ "$codigo_inventario" -ne 2 ] && [ -f "$INVENTARIO.tsv" ] && ! grep -q 'no s
     def sust: split("{entorno}") | join($e) | split("{ubicacion}") | join($ubicacion)
               | split("{etiqueta_entorno}") | join($etiqueta);
     (split("\n") | map(select(length > 0) | split("\t")) | map(select(.[1] == $etiqueta))) as $filas
-    | ($filas | map(select($ip != "" and .[3] == "Microsoft.Network/publicIPAddresses" and .[4] == $ip
+    | ($filas | map(select($ip != "" and (.[3] | ascii_downcase) == "microsoft.network/publicipaddresses"
+                           and (.[4] | ascii_downcase) == ($ip | ascii_downcase)
                            and (.[5] | ascii_downcase) == ($grupo | ascii_downcase)))) as $gateway
-    | ($filas - $gateway | map(. as $f | [$f[3], ($f[4] | enmascarar($f[3])), $f[5]] | join(" ")) | sort) as $vistos
     | ($ent.recursos | map([.tipo, (.nombre | sust), (.grupo | sust)] | join(" ")) | sort) as $esperados
+    | ($filas - $gateway | map(. as $f | [$f[3], ($f[4] | enmascarar($f[3])), $f[5]] | join(" ") | como_en($esperados))
+       | sort) as $vistos
     | {vistos: ($vistos | length), esperados: ($esperados | length), gateway: ($gateway | length),
        diferencias: diferencias($vistos; $esperados), ajenas: ($filas | map(.[2]) | unique - [$x] | join(", "))}' 2>&1)
 fi

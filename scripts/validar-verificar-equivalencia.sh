@@ -391,6 +391,10 @@ CASOS=(
   "73|Precedencia|2|dimensiones con FALLO: 2, 4;|FALLO en las dimensiones 4 y 2: sale 2 y el resultado lista las dos"
   "74|Precedencia|5|^RESULTADO: falla la dimensión 5 |NO VERIFICADO en la 1 y FALLO en la 5: sale 5"
   "75|Precedencia|6|^NO VERIFICADO \[3\] Kubernetes en la versión declarada: no se pudo observar|az aks show falla: lo que depende de él sin verificar y el resto comprobado"
+  "76|Control negativo|0|^OK    \[1\] recursos etiquetados con entorno = desarrollo: recursos: 13, IP del Gateway: 1$|El grupo de nodos en minúsculas (mc_) en el NSG de los nodos, el balanceador y la IP del Gateway, como lo devolvió Azure en la validación: tipo, nombre y grupo se comparan sin distinguir mayúsculas"
+  "77|Control negativo|0|^OK    \[1\] recursos etiquetados con entorno = desarrollo: recursos: 13, IP del Gateway: 1$|Los tipos de las filas del entorno en minúsculas (microsoft.network/…): las máscaras se eligen sin distinguir mayúsculas"
+  "78|Control negativo|0|^OK    \[1\] recursos etiquetados con entorno = desarrollo: recursos: 13, IP del Gateway: 1$|Nombres con otra caja: la IP del Gateway en mayúsculas en el inventario y en minúsculas en az network public-ip list, y en mayúsculas los nombres con parte generada (conjunto de escalado, NSG de los nodos, PostgreSQL, IP de salida)"
+  "79|1 Recursos|1|^FALLO \[1\] recursos etiquetados con entorno = desarrollo: .*de más: Microsoft\.Network/networkSecurityGroups aks-agentpool-<id>-nsg mc_rg-tfm-unir-prod_aks-tfm-unir-prod_eastus2; faltan: Microsoft\.Network/networkSecurityGroups aks-agentpool-<id>-nsg MC_rg-tfm-unir-dev_aks-tfm-unir-dev_eastus2 \(se espera|El NSG de los nodos de dev en el grupo de nodos de prod, en minúsculas: un grupo que difiere en algo más que la caja sigue fallando, con la grafía observada"
 )
 
 # Utilidades de las preparaciones, que trabajan en el directorio del caso
@@ -493,6 +497,12 @@ preparar_72() { : > funcional.out; echo "No se pudo leer la referencia: se esper
 preparar_73() { preparar_56; preparar_29; }
 preparar_74() { preparar_27; preparar_71; }
 preparar_75() { echo "ERROR: (AuthorizationFailed) The client does not have authorization to perform action" > fallo-aks; }
+# 76 a 79: Azure devuelve tipos, nombres y grupos con la caja que tenga cada llamada
+filas_entorno() { awk -F'\t' -v OFS='\t' "\$2 == \"desarrollo\" && ($1) { $2 } 1" inventario.tsv > x && mv x inventario.tsv; }
+preparar_76() { filas_entorno '$5 ~ /^aks-agentpool-/ || $4 == "Microsoft.Network/loadBalancers" || $5 == "kubernetes-a8f3c1d2e4b5"' 'sub(/^MC_/, "mc_", $6)'; }
+preparar_77() { filas_entorno '1' '$4 = tolower($4)'; }
+preparar_78() { filas_entorno '$4 ~ /virtualMachineScaleSets|networkSecurityGroups|flexibleServers|publicIPAddresses/ && $5 != "nsg-snet-postgres"' '$5 = toupper($5)'; }
+preparar_79() { filas_entorno '$5 ~ /^aks-agentpool-/' '$6 = "mc_rg-tfm-unir-prod_aks-tfm-unir-prod_eastus2"'; }
 
 # Comprobaciones propias de algunos casos, además de las comunes
 extra_1() { [ "$(grep -c $'\tresultado de la dimensión\t' "$F/registro.tsv")" -eq 5 ]; }
@@ -505,6 +515,12 @@ extra_7() { grep -q '^DATO  \[3\] imagen de los nodos: AKSUbuntu-2404gen2contain
 extra_17() { [ "$(cat "$F/registro.tsv")" = "registro anterior" ]; }
 extra_61() { grep -q '^NO VERIFICADO \[1\] recursos etiquetados con entorno = desarrollo: no se pudo identificar la IP del Gateway' "$F/informe"; }
 extra_75() { grep -q '^OK    \[4\] registro A' "$F/informe" && grep -q '^OK    \[5\] disponibilidad' "$F/informe"; }
+# 76 a 78: el inventario que consultó el script lleva de verdad la otra caja
+extra_76() { [ "$(awk -F'\t' '$2 == "desarrollo" && $6 ~ /^mc_/' "$F/registro-inventario.tsv" | wc -l)" -eq 3 ]; }
+extra_77() { [ "$(awk -F'\t' '$2 == "desarrollo" && $4 == tolower($4)' "$F/registro-inventario.tsv" | wc -l)" -eq 14 ] \
+             && [ "$(awk -F'\t' '$2 == "desarrollo"' "$F/registro-inventario.tsv" | wc -l)" -eq 14 ]; }
+extra_78() { grep -q $'\tKUBERNETES-A8F3C1D2E4B5\t' "$F/registro-inventario.tsv" && grep -q '"kubernetes-a8f3c1d2e4b5"' "$F/ips.json" \
+             && grep -q '^DATO  \[1\] fila de la IP del Gateway en el inventario: sí: kubernetes-a8f3c1d2e4b5$' "$F/informe"; }
 
 # ---------- Registro ----------
 archivo="${SALIDA}.tsv"

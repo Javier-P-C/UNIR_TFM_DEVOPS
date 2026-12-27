@@ -1,0 +1,5 @@
+OK    [1] GET https://dev.gymscreenapp.com/api/v1/muscle-groups/ responde 200 con la lista de grupos musculares (grupos: 10, intentos: 1)
+OK    [2] GET /api/v1/exercises/?muscle_group=<id> devuelve en cada grupo sus exercise_count ejercicios, todos con ese grupo (grupos: 10, ejercicios: 87, reintentos: 0 de 2)
+OK    [3] el exercise_count de cada grupo coincide con la referencia (grupos: 10)
+
+RESULTADO: la aplicación responde, filtra y sirve los datos de la referencia (reintentos: 0 en la disponibilidad, 0 en las consultas filtradas).

@@ -1,0 +1,52 @@
+ejecucion	entorno	dimension	comprobacion	resultado	esperado	observado
+27-12-2026-validacion	dev	recursos	recursos de Terraform de azure/infraestructura	OK	los de la entrada recursos-infraestructura de la especificación	recursos: 21
+27-12-2026-validacion	dev	recursos	recursos de Terraform de azure/aplicacion	OK	los de la entrada recursos-aplicacion de la especificación	recursos: 22
+27-12-2026-validacion	dev	recursos	recursos etiquetados con entorno = desarrollo	FALLO	los 13 de la entrada inventario-infraestructura de la especificación, más la IP pública del Gateway si lleva etiquetas	en el inventario: 13; de más: Microsoft.Network/networkSecurityGroups aks-agentpool-<id>-nsg mc_rg-tfm-unir-dev_aks-tfm-unir-dev_eastus2; faltan: Microsoft.Network/networkSecurityGroups aks-agentpool-<id>-nsg MC_rg-tfm-unir-dev_aks-tfm-unir-dev_eastus2
+27-12-2026-validacion	dev	recursos	recursos etiquetados de la ejecución	OK	27-12-2026-validacion	todos con ejecucion = 27-12-2026-validacion
+27-12-2026-validacion	dev	recursos	fila de la IP del Gateway en el inventario	DATO	no declarada: la crea AKS para el Service LoadBalancer	sí: kubernetes-a89cd48f574a14b579c38e542fa0b6e6
+27-12-2026-validacion	dev	configuración efectiva	plan sin cambios de azure/infraestructura	OK	código 0	sin cambios
+27-12-2026-validacion	dev	configuración efectiva	plan sin cambios de azure/aplicacion	OK	código 0	sin cambios
+27-12-2026-validacion	dev	configuración efectiva	base preparada (Job arranque-base-datos)	OK	CREATE ROLE, GRANT ROLE, CREATE DATABASE y GRANT en sus registros	los cuatro mensajes
+27-12-2026-validacion	dev	configuración efectiva	DB_HOST con etiqueta dev	OK	psql-tfm-unir-dev-coxez1.postgres.database.azure.com	psql-tfm-unir-dev-coxez1.postgres.database.azure.com
+27-12-2026-validacion	dev	configuración efectiva	nodos Ready	OK	2 nodos, todos Ready	nodos: 2, Ready: 2
+27-12-2026-validacion	dev	configuración efectiva	emisor OIDC y Workload Identity	OK	habilitados los dos	emisor OIDC: true, Workload Identity: true
+27-12-2026-validacion	dev	configuración efectiva	credencial federada de id-tfm-unir-dev-backend	OK	system:serviceaccount:gymscreen:backend, y ninguna más	system:serviceaccount:gymscreen:backend
+27-12-2026-validacion	dev	configuración efectiva	clúster sin claves SSH	OK	sin linuxProfile	sin linuxProfile
+27-12-2026-validacion	dev	configuración efectiva	Deployments disponibles	OK	backend, frontend con todas sus réplicas listas	backend 2/2, frontend 2/2
+27-12-2026-validacion	dev	configuración efectiva	Jobs de la aplicación completos	OK	migrate en Complete	migrate: Complete
+27-12-2026-validacion	dev	configuración efectiva	Jobs de la base completos	OK	arranque-base-datos, carga-catalogo en Complete	arranque-base-datos: Complete, carga-catalogo: Complete
+27-12-2026-validacion	dev	configuración efectiva	certificados Ready	OK	al menos uno, todos Ready	gymscreen-tls Ready True
+27-12-2026-validacion	dev	configuración efectiva	certificados del emisor de la sesión	OK	letsencrypt-prod	gymscreen-tls: letsencrypt-prod
+27-12-2026-validacion	dev	configuración efectiva	listener https del Gateway Programmed	OK	gymscreen: listener https Programmed	gymscreen: https Programmed True
+27-12-2026-validacion	dev	versiones	Kubernetes en la versión declarada	OK	1.36.x en el plano de control, el grupo de nodos y cada nodo, la misma en todos	plano de control 1.36.6, grupo de nodos 1.36.6, nodos 1.36.6, 1.36.6
+27-12-2026-validacion	dev	versiones	parche de Kubernetes	DATO	no declarado	1.36.6
+27-12-2026-validacion	dev	versiones	imagen de los nodos	DATO	no declarada	AKSUbuntu-2404gen2containerd-202612.17.0
+27-12-2026-validacion	dev	versiones	canales de actualización del clúster	DATO	no declarados	{"nodeOsUpgradeChannel":"NodeImage","upgradeChannel":"none"}
+27-12-2026-validacion	dev	versiones	PostgreSQL en la versión declarada	OK	18	18
+27-12-2026-validacion	dev	versiones	versiones del servidor PostgreSQL	DATO	no declaradas salvo la mayor	{"minorVersion":"7","version":"18"}
+27-12-2026-validacion	dev	versiones	Envoy Gateway en la versión declarada	OK	imagen del controlador (…/gateway) con la etiqueta v1.9.3	docker.io/envoyproxy/gateway:v1.9.3
+27-12-2026-validacion	dev	versiones	imágenes de envoy-gateway-system	DATO	no declaradas salvo la del controlador	docker.io/envoyproxy/gateway:v1.9.3 sha256:192fc9bdadb6d2462e8cf7bd702ce3dd9648f3310c6038787448a1f509b7cd9f, sha256:44a67dbbdf6ddbc4bfd5539cbe118400aa55ca5cf601c8263a853b62aeeecfc3 sha256:9d84a586119a27b50437dbb01eccd4722832741539b1ed53c8e9d6da6067a6e0
+27-12-2026-validacion	dev	versiones	cert-manager en la versión declarada	OK	todas sus imágenes con la etiqueta v1.21.3	quay.io/jetstack/cert-manager-cainjector:v1.21.3, quay.io/jetstack/cert-manager-controller:v1.21.3, quay.io/jetstack/cert-manager-webhook:v1.21.3
+27-12-2026-validacion	dev	versiones	imágenes de cert-manager	DATO	digests no declarados	quay.io/jetstack/cert-manager-cainjector:v1.21.3 sha256:083d0e906f8eb44e255fe4ff817ae54e49f9ed82e22f1011bb4e9e4f4b8a641f, quay.io/jetstack/cert-manager-controller:v1.21.3 sha256:9f4f96a33c7774cef24466fcd85031997531a03a8d117f151126baa8d1290dcc, quay.io/jetstack/cert-manager-webhook:v1.21.3 sha256:055ac8e9de6a0ba6763794838fe38944acc650f68ebe1b01dd8be079e580f458
+27-12-2026-validacion	dev	versiones	imagen del cliente de PostgreSQL	OK	arranque-base-datos: postgres:18; carga-catalogo: postgres:18	arranque-base-datos: postgres:18; carga-catalogo: postgres:18
+27-12-2026-validacion	dev	versiones	digests del cliente de PostgreSQL	DATO	no declarados: la etiqueta es la de la versión mayor	docker.io/library/postgres:18 sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+27-12-2026-validacion	dev	versiones	imágenes de la aplicación con la etiqueta de la sesión	OK	acrtfmunirk15bex.azurecr.io/<repositorio>:bc6a724 en todos los Deployments y Jobs	acrtfmunirk15bex.azurecr.io/gymscreen-backend:bc6a724, acrtfmunirk15bex.azurecr.io/gymscreen-frontend:bc6a724
+27-12-2026-validacion	dev	versiones	pods de la aplicación con los digests de la etiqueta	OK	el digest de bc6a724 en el ACR para cada repositorio	gymscreen-backend sha256:1816dc6c357bc7169e980648154ee592d79cf9f2f5746890f0c4d8763488debc, gymscreen-frontend sha256:3c5702353962c14fb7450aa05de25faafaab3286064fcd6d687798466d5214b9
+27-12-2026-validacion	dev	conectividad	registro A de dev.gymscreenapp.com en la zona autoritativa	OK	57.165.35.66	57.165.35.66 (servidor ns-669.awsdns-19.net)
+27-12-2026-validacion	dev	conectividad	Service LoadBalancer con la IP del Gateway	OK	57.165.35.66	57.165.35.66
+27-12-2026-validacion	dev	conectividad	IP del Gateway en el grupo de nodos	OK	una IP pública de MC_rg-tfm-unir-dev_aks-tfm-unir-dev_eastus2 con la dirección 57.165.35.66	kubernetes-a89cd48f574a14b579c38e542fa0b6e6
+27-12-2026-validacion	dev	conectividad	redirección de HTTP a HTTPS	OK	301 https://dev.gymscreenapp.com/	301 https://dev.gymscreenapp.com/
+27-12-2026-validacion	dev	conectividad	admin no publicado	OK	https://dev.gymscreenapp.com/admin/ sin el admin de Django	responde 200 sin el admin de Django
+27-12-2026-validacion	dev	conectividad	PostgreSQL sin acceso público	OK	publicNetworkAccess Disabled	publicNetworkAccess Disabled
+27-12-2026-validacion	dev	conectividad	NSG de la base: 5432 desde la subred del clúster	OK	regla de entrada Allow al 5432 desde 10.10.0.0/22	permitir-postgresql-desde-cluster
+27-12-2026-validacion	dev	conectividad	NSG de la base: resto de la VNet denegado	OK	regla de entrada Deny desde VirtualNetwork	denegar-resto-vnet
+27-12-2026-validacion	dev	conectividad	zona DNS privada enlazada a la VNet	OK	al menos un enlace de tfm-dev.private.postgres.database.azure.com	enlace-vnet-tfm-unir-dev
+27-12-2026-validacion	dev	conectividad	IP de los nodos en 10.10.0.0/22	OK	todas dentro de 10.10.0.0/22	10.10.0.4 10.10.0.5
+27-12-2026-validacion	dev	funcionamiento	disponibilidad	OK	200 con la lista de grupos musculares	GET https://dev.gymscreenapp.com/api/v1/muscle-groups/ responde 200 con la lista de grupos musculares (grupos: 10, intentos: 1)
+27-12-2026-validacion	dev	funcionamiento	consulta filtrada	OK	en cada grupo, sus exercise_count ejercicios, todos con ese grupo	GET /api/v1/exercises/?muscle_group=<id> devuelve en cada grupo sus exercise_count ejercicios, todos con ese grupo (grupos: 10, ejercicios: 87, reintentos: 0 de 2)
+27-12-2026-validacion	dev	funcionamiento	datos persistidos	OK	los exercise_count de la salida conteos	el exercise_count de cada grupo coincide con la referencia (grupos: 10)
+27-12-2026-validacion	dev	recursos	resultado de la dimensión	FALLO	todas OK	OK: 3, FALLO: 1, NO VERIFICADO: 0, DATO: 1
+27-12-2026-validacion	dev	configuración efectiva	resultado de la dimensión	OK	todas OK	OK: 14, FALLO: 0, NO VERIFICADO: 0, DATO: 0
+27-12-2026-validacion	dev	versiones	resultado de la dimensión	OK	todas OK	OK: 7, FALLO: 0, NO VERIFICADO: 0, DATO: 7
+27-12-2026-validacion	dev	conectividad	resultado de la dimensión	OK	todas OK	OK: 10, FALLO: 0, NO VERIFICADO: 0, DATO: 0
+27-12-2026-validacion	dev	funcionamiento	resultado de la dimensión	OK	todas OK	OK: 3, FALLO: 0, NO VERIFICADO: 0, DATO: 0

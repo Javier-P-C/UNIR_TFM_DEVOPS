@@ -58,7 +58,7 @@ Contra el resto de la especificación, con los códigos 9 a 13:
 10. que cada entorno llama a los módulos de la especificación con sus `source`;
 11. que los archivos de los controles de seguridad contienen lo que la especificación exige;
 12. que el log de apply del último ciclo correcto de cada entorno tiene los recursos de Terraform de la especificación;
-13. que el `inventario-5.tsv` de ese ciclo tiene los recursos en la nube de la especificación, con la etiqueta `entorno` del entorno.
+13. que el `inventario-5.tsv` de ese ciclo tiene los recursos en la nube de la especificación, con la etiqueta `entorno` del entorno. El tipo, el nombre y el grupo se comparan sin distinguir mayúsculas, porque Azure los devuelve con la caja de cada llamada: el grupo de nodos sale como `MC_…` o como `mc_…`.
 
 Las comprobaciones 12 y 13 leen el último ciclo correcto de cada entorno en la hoja `mediciones/automatizado/serie.tsv`. Cada línea dice de qué ejecución y de qué etiqueta de serie sale el registro. Con una línea `AVISO`, que no cambia el código de salida, el script informa de que:
 - el código actual de `entorno/azure/`, `k8s/` o `db/` difiere de esa etiqueta, también por un archivo nuevo sin versionar que git no ignora, y por tanto el registro describe una versión anterior del código;
@@ -76,10 +76,12 @@ Para registrar una evidencia, `SALIDA` se pone a mano, desde la raíz del reposi
 SALIDA=mediciones/evidencias/validacion-comprobar-entornos-<épica> bash scripts/validar-comprobar-entornos.sh
 ```
 - **Copia:** el script, `terraform/entorno/`, `k8s/`, `db/`, `mediciones/automatizado/` y la `.gitignore`, con los archivos versionados y los nuevos que git no ignora, en su estado actual. La copia es un repositorio git de un solo commit con las etiquetas de la hoja de la serie, así que el código copiado hace de código de la serie. No usa la configuración git del usuario.
-- **Casos:** 81, todos en el propio script:
-  - 66 fallos inyectados, al menos uno por cada camino de las comprobaciones 1 a 6 y 9 a 13 y de los códigos 7 y 8. Los casos 1 a 27 son los anteriores a la especificación y se repiten tal cual.
+- **Casos:** 85, todos en el propio script:
+  - 67 fallos inyectados, al menos uno por cada camino de las comprobaciones 1 a 6 y 9 a 13 y de los códigos 7 y 8. Los casos 1 a 27 son los anteriores a la especificación y se repiten tal cual.
   - 8 avisos, que tienen que terminar con `0` y con su línea `AVISO`.
-  - 7 controles negativos, que tienen que terminar con `0`. Uno es una copia sin cambios. Otro mueve un parámetro permitido dentro de su margen, y otro cambia entre entornos una variable fuera de alcance.
+  - 10 controles negativos, que tienen que terminar con `0`. Uno es una copia sin cambios. Otro mueve un parámetro permitido dentro de su margen, y otro cambia entre entornos una variable fuera de alcance.
+
+  Los casos 82 a 84 ponen en el inventario el grupo, el tipo o el nombre con otra caja: el 82, el grupo de nodos con `mc_` en las filas del NSG de los nodos y del balanceador, como sale en los `inventario-10.tsv` de la serie. Son controles negativos. El 85, un grupo que difiere en algo más que la caja, tiene que seguir fallando.
 - **Acierto:** un caso acierta si cumple todo esto:
   - el código de salida es el esperado;
   - el informe tiene la línea `FALLO [n]` de cada comprobación esperada, y ninguna si se espera `0`;
@@ -386,7 +388,7 @@ SALIDA=<prefijo> bash scripts/verificar-equivalencia.sh <entorno>
 - **Comprobaciones**, por dimensión:
   1. Recursos:
      - los recursos de Terraform de las dos configuraciones son los de las entradas `recursos_terraform` de la especificación;
-     - los recursos con la etiqueta del entorno en el inventario son los de la entrada `inventario`, todos de la ejecución. Se admite una fila más: la IP pública del Gateway, identificada por su dirección.
+     - los recursos con la etiqueta del entorno en el inventario son los de la entrada `inventario`, todos de la ejecución. Se admite una fila más: la IP pública del Gateway, identificada por su dirección. El tipo, el nombre y el grupo se comparan sin distinguir mayúsculas, como en la comprobación 13 de `scripts/comprobar-entornos.sh`.
 
      Si falla una consulta por etiquetas del inventario, el inventario no se compara.
   2. Configuración efectiva:
@@ -431,11 +433,13 @@ Para registrar una evidencia, `SALIDA` se pone a mano, desde la raíz del reposi
 SALIDA=mediciones/evidencias/validacion-verificar-equivalencia-<épica> bash scripts/validar-verificar-equivalencia.sh
 ```
 - **Requisitos:** bash, git, jq y python3.
-- **Casos:** 75, todos en el propio script:
-  - 48 fallos inyectados: al menos uno por comprobación de las cinco dimensiones, y dos que combinan dimensiones para comprobar qué código sale;
+- **Casos:** 79, todos en el propio script:
+  - 49 fallos inyectados: al menos uno por comprobación de las cinco dimensiones, y dos que combinan dimensiones para comprobar qué código sale;
   - 8 consultas que no se pueden hacer, que terminan con `6`;
   - 12 entradas no válidas;
-  - 7 controles negativos. En uno de ellos cambia todo lo no declarado y solo cambian las líneas `DATO`.
+  - 10 controles negativos. En uno de ellos cambia todo lo no declarado y solo cambian las líneas `DATO`.
+
+  Los casos 76 a 78 ponen en el inventario el grupo, el tipo o el nombre con otra caja: el 76 es lo que devolvió Azure en la ejecución de validación, con el grupo de nodos como `mc_` en el NSG de los nodos, el balanceador y la IP del Gateway. Son controles negativos. El 79, un grupo que difiere en algo más que la caja, tiene que seguir fallando.
 - **Acierto:** un caso acierta si cumple todo esto:
   - el código de salida es el esperado y el informe tiene la línea esperada;
   - con `0`, no hay ninguna línea `FALLO` ni `NO VERIFICADO`; con `6`, ninguna `FALLO`;

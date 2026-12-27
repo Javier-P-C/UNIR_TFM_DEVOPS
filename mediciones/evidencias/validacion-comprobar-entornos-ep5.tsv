@@ -1,16 +1,16 @@
 # script	scripts/comprobar-entornos.sh
-# blob	6641f9df8b49
-# ultimo commit del script	d3d316c 2026-12-24
+# blob	1d474e7ab668
+# ultimo commit del script	93bb695 2026-12-27
 # blob de la especificacion	d554a2b4f881
-# blob del arnes	d5fdfd332f93
-# commit del repositorio	c6d5c9e
+# blob del arnes	dac6b5461c6f
+# commit del repositorio	5c57e27
 # cambios locales en lo copiado	1
 # registros	dev 21-12-2026-f, prod 21-12-2026-h
-# fecha	2026-12-27T06:44:55Z
-# casos	81
-# fallos inyectados	66
+# fecha	2026-12-27T22:31:28Z
+# casos	85
+# fallos inyectados	67
 # avisos	8
-# controles negativos	7
+# controles negativos	10
 caso	comprobacion	descripcion	esperado	fallos_esperados	aviso_esperado	ok_esperadas	obtenido	fallos_informados	avisos	resultado
 1	1 Estructura	Un archivo común con contenido distinto en prod/ (main.tf)	1	1	-	-	1	1	2	OK
 2	1 Estructura	Un archivo que solo existe en prod/	1	1	-	-	1	1	2	OK
@@ -93,3 +93,7 @@ caso	comprobacion	descripcion	esperado	fallos_esperados	aviso_esperado	ok_espera
 79	Control negativo	tag_imagenes = 5155b29 en aplicacion/dev/ y bc6a724 en aplicacion/prod/: una variable fuera de alcance que difiere entre entornos	0	-	describe una versión anterior del código	1,2,3,4,5,6,9,10,11,12,13	0	-	2	OK
 80	Control negativo	La especificación con sus listas en orden inverso	0	-	!	1,2,3,4,5,6,9,10,11,12,13	0	-	0	OK
 81	Aviso	Un .tf nuevo sin versionar en un módulo también es código distinto de la etiqueta. Hallazgo de la validación: el aviso contaba solo los archivos versionados y los casos 2, 3, 4 y 13, que añaden archivos, terminaban sin avisos; el script cuenta ahora también los nuevos que git no ignora	0	-	describe una versión anterior del código	12,13	0	-	2	OK
+82	Control negativo	El grupo de nodos en minúsculas (mc_) en el NSG de los nodos y el balanceador del inventario de dev/, como lo devuelve Azure después de desplegar la aplicación: tipo, nombre y grupo se comparan sin distinguir mayúsculas	0	-	!	13	0	-	0	OK
+83	Control negativo	Los tipos del inventario de prod/ en minúsculas (microsoft.network/…): las máscaras se eligen sin distinguir mayúsculas	0	-	!	13	0	-	0	OK
+84	Control negativo	Los nombres con parte generada del inventario de prod/ en mayúsculas (conjunto de escalado, NSG de los nodos, PostgreSQL, IP pública): las máscaras se aplican sin distinguir mayúsculas	0	-	!	13	0	-	0	OK
+85	13 Inventario	El NSG de los nodos de prod/ en el grupo de nodos de dev, en minúsculas: un grupo que difiere en algo más que la caja sigue fallando	13	13	-	-	13	13	0	OK

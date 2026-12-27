@@ -543,11 +543,17 @@ for id in "${orden_controles[@]}"; do
 done
 
 # ---------- 12 y 13. Registros ----------
+# Tipos, nombres y grupos de Azure no distinguen mayúsculas, y Azure los devuelve con la caja que
+# tenga cada llamada (el grupo de nodos sale como MC_… o como mc_…): con un tipo, la máscara se
+# elige y se aplica sin distinguirlas, y una fila que coincide sin distinguirlas con una esperada
+# se escribe como ella. Las direcciones de Terraform (tipo null) se enmascaran como siempre
 MASCARAS='
 def enmascarar($tipo):
-  reduce ($esp.fuera_de_alcance.entradas[] | select(.tipo == "generado") | .mascara
-          | select(.tipo == null or .tipo == $tipo or ((.tipo | type) == "array" and (.tipo | index([$tipo])) != null))) as $m
-    (.; sub($m.patron; $m.token));
+  ($tipo | if . == null then null else ascii_downcase end) as $t
+  | reduce ($esp.fuera_de_alcance.entradas[] | select(.tipo == "generado") | .mascara
+            | select(.tipo == null or ([.tipo] | flatten | map(ascii_downcase) | index([$t])) != null)) as $m
+      (.; sub($m.patron; $m.token; if $t == null then "" else "i" end));
+def como_en($esperadas): . as $v | first($esperadas[] | select(ascii_downcase == ($v | ascii_downcase))) // $v;
 def diferencias($vistos; $esperados):
   ($vistos - $esperados) as $sobran | ($esperados - $vistos) as $faltan
   | (if ($sobran | length) > 0 then "; de más: \($sobran | join(", "))" else "" end)
@@ -567,8 +573,8 @@ def sust($s): split("{entorno}") | join($s.entorno) | split("{ubicacion}") | joi
 ({entorno: $e} + ([$tf[] | .[$e] // {}] | add)) as $s
 | (split("\n") | map(select(length > 0) | split("\t")) | map(select(.[1] != $ent.excluir_etiqueta))) as $filas
 | ($filas | map(.[1]) | unique) as $etiquetas
-| ($filas | map(. as $f | [$f[3], ($f[4] | enmascarar($f[3])), $f[5]] | join("\t")) | sort) as $vistos
 | ($ent.recursos | map([.tipo, (.nombre | sust($s)), (.grupo | sust($s))] | join("\t")) | sort) as $esperados
+| ($filas | map(. as $f | [$f[3], ($f[4] | enmascarar($f[3])), $f[5]] | join("\t") | como_en($esperados)) | sort) as $vistos
 | (if $etiquetas == [$ent.etiqueta | sust($s)]
    then "OK\t13\t\($ent.id) en \($e) (registro \($reg)): todos los recursos con entorno = \($etiquetas[0])"
    else "FALLO\t13\t\($ent.id) en \($e) (registro \($reg)): etiquetas entorno \($etiquetas | join(", ")); se espera \($ent.etiqueta | sust($s))" end),
