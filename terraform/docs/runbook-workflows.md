@@ -5,7 +5,7 @@ Este documento explica cómo se lanzan los workflows de `.github/workflows/`, qu
 | Workflow | Archivo | Cuándo se ejecuta | Qué hace |
 |---|---|---|---|
 | Prueba de autenticación | `prueba-autenticacion.yml` | A demanda | Inicia sesión en Azure y en AWS con OIDC (paso 8 de `terraform/docs/runbook-arranque-capa-base.md`) |
-| Comprobar entornos | `comprobar-entornos.yml` | Pull request y push a `master` o a la rama `dev` que tocan `terraform/entorno/`, `k8s/` o `db/` | `scripts/comprobar-entornos.sh`, sin credenciales |
+| Comprobar entornos | `comprobar-entornos.yml` | Pull request y push a `master` o a la rama `dev` que tocan `terraform/entorno/`, `k8s/`, `db/`, `mediciones/automatizado/`, `scripts/comprobar-entornos.sh` o el propio workflow; a demanda | `scripts/comprobar-entornos.sh`, sin credenciales |
 | Infraestructura | `infraestructura.yml` | Pull request que toca `terraform/`, `k8s/` o `db/`; a demanda | En pull request: formato, validación y plan. A demanda: crear o destruir un entorno |
 | Despliegues | `despliegues.yml` | Push a la rama `dev` o a `master` que toca el contenido desplegable | Comprobaciones, construcción, publicación, despliegue y verificación: la rama `dev` llega al entorno `dev` y `master` a `prod` |
 

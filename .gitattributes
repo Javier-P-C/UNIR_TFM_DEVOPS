@@ -3,3 +3,7 @@
 # scripts/comprobar-entornos.sh son byte a byte: con LF en todas partes, la comparación local y la
 # del pipeline no pueden discrepar. Git detecta solo los archivos binarios (imágenes, PDF).
 * text=auto eol=lf
+
+# Los registros de mediciones/ se guardan byte a byte, tal como los dejó cada ejecución: sin
+# normalizar los finales de línea. Un log puede llevar CR si copia un archivo que los tiene.
+mediciones/** -text
