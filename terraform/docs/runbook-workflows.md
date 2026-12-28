@@ -8,6 +8,7 @@ Este documento explica cómo se lanzan los workflows de `.github/workflows/`, qu
 | Comprobar entornos | `comprobar-entornos.yml` | Pull request y push a `master` o a la rama `dev` que tocan `terraform/entorno/`, `k8s/`, `db/`, `mediciones/automatizado/`, `scripts/comprobar-entornos.sh` o el propio workflow; a demanda | `scripts/comprobar-entornos.sh`, sin credenciales |
 | Infraestructura | `infraestructura.yml` | Pull request que toca `terraform/`, `k8s/` o `db/`; a demanda | En pull request: formato, validación y plan. A demanda: crear o destruir un entorno |
 | Despliegues | `despliegues.yml` | Push a la rama `dev` o a `master` que toca el contenido desplegable | Comprobaciones, construcción, publicación, despliegue y verificación: la rama `dev` llega al entorno `dev` y `master` a `prod` |
+| Réplica de imágenes | `replicar-imagenes.yml` | Al terminar bien Despliegues en la rama `dev`; a demanda, con una etiqueta | Copia a ECR las imágenes de esa etiqueta, con el mismo digest que en el ACR |
 
 En este documento, una ejecución **automatizada** es un ciclo completo hecho con el workflow. El mismo ciclo ejecutado con Terraform desde la terminal (`terraform/docs/runbook-capa-entorno.md`) se llama ejecución **desde la terminal**.
 
@@ -146,6 +147,26 @@ Requisito: el entorno creado, con el apartado 2 o desde la terminal con el códi
 - **Cambiar la etiqueta desplegada:** fuera de este workflow, solo con `terraform apply` de la configuración de aplicación (paso 8 del runbook de la capa de entorno). Cambiar las imágenes con `kubectl` deja el estado sin reflejar lo desplegado.
 
 Resultado: el resumen del job Registro muestra el commit y `marcas.tsv`.
+
+### Réplica de imágenes en ECR
+La recuperación en AWS despliega desde ECR, porque sin Azure tampoco está el ACR. `replicar-imagenes.yml` copia a ECR las imágenes de una etiqueta del ACR, con la misma etiqueta y el mismo digest. No forma parte de la serie del ciclo de Azure, sino de la de recuperación (`--serie recuperacion` del apartado 8).
+- **Cuándo se ejecuta:**
+  - solo, al terminar bien una ejecución de Despliegues en la rama `dev`. La etiqueta sale de su artefacto `imagenes-<etiqueta>`. Solo una ejecución correcta se puede promocionar a `prod`, así que se replica todo lo que puede llegar a correr allí;
+  - a demanda, con la etiqueta de una imagen que ya esté en el ACR, por ejemplo la que corre en `prod` desde antes de que existiera este workflow:
+    ```bash
+    gh workflow run replicar-imagenes.yml --ref dev -f etiqueta=<etiqueta>
+    ```
+- **Requisitos:**
+  - el workflow en la rama por defecto del repositorio, porque `workflow_run` solo se dispara así;
+  - las variables `ACR_SERVIDOR`, `AZURE_*`, `AWS_ROLE_ARN` y `AWS_REGION`, con la credencial OIDC del entorno `dev`;
+  - los repositorios `tfm-unir/backend` y `tfm-unir/frontend` de la capa base de AWS.
+- **Qué hace:**
+  - copia cada imagen con `crane`, de versión y suma fijas, que copia el manifiesto tal cual;
+  - una etiqueta de ECR no se sobrescribe: si ya existe con el mismo digest, queda como `ya estaba`, y si existe con otro, el workflow falla;
+  - al final comprueba que el digest en ECR es el del ACR.
+- **Resultado:**
+  - el resumen y el artefacto `replica-<etiqueta>` llevan una línea por imagen: repositorio en el ACR y en ECR, etiqueta, digest y `copiada` o `ya estaba`;
+  - si una etiqueta no está en el ACR, o en ECR tiene otro digest, el workflow falla.
 
 ## 5. Registro de la ejecución
 Cada ejecución sube el artefacto `mediciones-<ejecucion>`, también cuando falla.

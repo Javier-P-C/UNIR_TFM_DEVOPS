@@ -1,0 +1,54 @@
+# Emisores de certificados de Let's Encrypt para cert-manager (v1.21.3) en el clúster de
+# recuperación de AWS. Los mismos dos nombres que en Azure (k8s/cluster/clusterissuer-letsencrypt.yaml),
+# así que el Certificate del overlay (k8s/overlays/entorno/certificado.yaml, issuerRef) no cambia:
+#   letsencrypt-staging  certificados no confiables, sin el límite de producción. Para los ajustes.
+#   letsencrypt-prod     certificados válidos, con el límite de 5 por semana para el mismo conjunto
+#                        de nombres. Solo en las ejecuciones medidas.
+#
+# Desafío DNS-01 en Route 53, en lugar del HTTP-01 de Azure: el certificado del nombre de prod se
+# emite antes de que ese nombre apunte a AWS, así que la aplicación se verifica con certificado de
+# confianza antes de conmutar el tráfico. cert-manager crea y borra solo el registro TXT
+# _acme-challenge del nombre, con el permiso de politicas/cert-manager-route53.json.
+#
+# Credenciales del entorno (ambient credentials): las de EKS Pod Identity para el ServiceAccount
+# cert-manager/cert-manager. Sin claves en el clúster, y por eso la sección route53 solo lleva el
+# id de la zona: con Pod Identity, region se ignora, porque el agente pone AWS_REGION en el pod.
+# Requisitos del clúster, en su configuración:
+#   - el complemento del agente de EKS Pod Identity;
+#   - la asociación de Pod Identity de cert-manager/cert-manager con el rol que tiene ese permiso.
+# Las credenciales del entorno solo valen en un ClusterIssuer, no en un Issuer de namespace.
+#
+# Marcador, que se sustituye en una copia temporal antes de aplicar, como los del overlay:
+#   <zona-dns-id>  id de la zona de Route 53 (salida zona_dns_id de terraform/base/aws)
+# Lo aplican igual la configuración de Terraform y el runbook manual:
+#   kubectl apply -f <copia con los valores>
+#
+# Sin correo de contacto: es opcional en ACME y evita poner datos personales en el repositorio.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-staging
+spec:
+  acme:
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    # Clave de la cuenta ACME. Se guarda en el namespace de cert-manager.
+    privateKeySecretRef:
+      name: letsencrypt-staging-cuenta
+    solvers:
+      - dns01:
+          route53:
+            hostedZoneID: <zona-dns-id>
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-prod-cuenta
+    solvers:
+      - dns01:
+          route53:
+            hostedZoneID: <zona-dns-id>

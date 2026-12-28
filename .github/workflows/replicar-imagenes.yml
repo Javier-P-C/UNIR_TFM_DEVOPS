@@ -1,0 +1,173 @@
+name: Réplica de imágenes
+
+# Copia a ECR las imágenes que la rama dev publicó en el ACR, con la misma etiqueta y el mismo
+# digest. La recuperación en AWS despliega desde ECR: si Azure no está disponible, el ACR tampoco.
+#
+#   - Tras cada ejecución correcta de Despliegues en la rama dev: la etiqueta de esa ejecución, que
+#     sale de su artefacto imagenes-<etiqueta>. Solo una ejecución correcta se puede promocionar a
+#     producción, así que se replica todo lo que puede llegar a correr en prod.
+#   - A demanda, con una etiqueta que ya esté en el ACR: por ejemplo, la que corre en producción
+#     desde antes de que existiera este workflow.
+#
+# Una etiqueta de ECR no se sobrescribe nunca (los repositorios son inmutables): si ya existe con el
+# mismo digest, queda como replicada; con otro, el workflow falla. La copia es con crane, que copia
+# el manifiesto tal cual, y después se comprueba que el digest en ECR es el del ACR.
+#
+# workflow_run solo se dispara con el workflow en la rama por defecto del repositorio.
+# Requisitos y uso: terraform/docs/runbook-workflows.md.
+
+on:
+  workflow_run:
+    workflows: [Despliegues]
+    types: [completed]
+    branches: [dev]
+  workflow_dispatch:
+    inputs:
+      etiqueta:
+        description: Etiqueta de las imágenes en el ACR (commit corto, 7 caracteres)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write   # token OIDC para Azure y AWS
+  actions: read     # artefacto imagenes-<etiqueta> de la ejecución de Despliegues
+
+concurrency:
+  group: replicar-imagenes
+  cancel-in-progress: false
+
+env:
+  # crane fijo, con su suma: https://github.com/google/go-containerregistry/releases
+  CRANE_VERSION: v0.22.1
+  CRANE_SHA256: 0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0
+  # Repositorios de ECR de la capa base (terraform/base/aws/main.tf): <proyecto>/<componente>
+  ECR_PREFIJO: tfm-unir
+
+defaults:
+  run:
+    shell: bash   # bash -eo pipefail
+
+jobs:
+  replica:
+    name: Réplica en ECR
+    # Solo las ejecuciones correctas de Despliegues: las que fallan no se pueden promocionar
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: dev   # credencial OIDC: la misma con que la rama dev publica en el ACR
+    env:
+      ACR_SERVIDOR: ${{ vars.ACR_SERVIDOR }}
+      ETIQUETA_PEDIDA: ${{ inputs.etiqueta }}
+      EJECUCION_ORIGEN: ${{ github.event.workflow_run.id }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Etiqueta
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            etiqueta=$ETIQUETA_PEDIDA
+            echo "Etiqueta pedida a demanda: $etiqueta"
+          else
+            nombre=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$EJECUCION_ORIGEN/artifacts" \
+              -q '.artifacts[] | select(.name | startswith("imagenes-")) | .name' | head -n 1)
+            if [ -z "$nombre" ]; then
+              echo "::error::La ejecución $EJECUCION_ORIGEN de Despliegues no tiene el artefacto imagenes-<etiqueta>"
+              exit 1
+            fi
+            etiqueta=${nombre#imagenes-}
+            echo "Etiqueta de la ejecución $EJECUCION_ORIGEN de Despliegues: $etiqueta"
+          fi
+          if ! [[ "$etiqueta" =~ ^[0-9a-f]{7}$ ]]; then
+            echo "::error::La etiqueta debe ser un commit corto de 7 caracteres: '$etiqueta'"
+            exit 1
+          fi
+          echo "ETIQUETA=$etiqueta" >> "$GITHUB_ENV"
+
+      - name: Instalar crane
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/crane.tar.gz" \
+            "https://github.com/google/go-containerregistry/releases/download/$CRANE_VERSION/go-containerregistry_Linux_x86_64.tar.gz"
+          echo "$CRANE_SHA256  $RUNNER_TEMP/crane.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/crane.tar.gz" -C "$RUNNER_TEMP" crane
+          sudo install "$RUNNER_TEMP/crane" /usr/local/bin/crane
+          crane version
+
+      - name: Iniciar sesión en Azure (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Iniciar sesión en AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Sesión en los dos registros
+        run: |
+          # Token del ACR para crane: el usuario es siempre el GUID nulo
+          az acr login -n "${ACR_SERVIDOR%%.*}" --expose-token --query accessToken -o tsv \
+            | crane auth login "$ACR_SERVIDOR" -u 00000000-0000-0000-0000-000000000000 --password-stdin
+          cuenta=$(aws sts get-caller-identity --query Account --output text)
+          ecr="$cuenta.dkr.ecr.$AWS_REGION.amazonaws.com"
+          aws ecr get-login-password | crane auth login "$ecr" -u AWS --password-stdin
+          echo "ECR_SERVIDOR=$ecr" >> "$GITHUB_ENV"
+
+      - name: Réplica
+        run: |
+          printf 'repositorio_acr\trepositorio_ecr\tetiqueta\tdigest\tresultado\n' > "$RUNNER_TEMP/replica.tsv"
+          for repositorio in gymscreen-backend gymscreen-frontend; do
+            destino=$ECR_PREFIJO/${repositorio#gymscreen-}
+            origen="$ACR_SERVIDOR/$repositorio:$ETIQUETA"
+            copia="$ECR_SERVIDOR/$destino:$ETIQUETA"
+            # Falla si la etiqueta no está en el ACR
+            digest=$(crane digest "$origen")
+            # La etiqueta en ECR: ausente, con el mismo digest o con otro. Otro error no se toma por ausente
+            if existente=$(aws ecr describe-images --repository-name "$destino" --image-ids "imageTag=$ETIQUETA" \
+                             --query 'imageDetails[0].imageDigest' --output text 2>"$RUNNER_TEMP/error"); then
+              :
+            elif grep -q ImageNotFoundException "$RUNNER_TEMP/error"; then
+              existente=""
+            else
+              cat "$RUNNER_TEMP/error"
+              exit 1
+            fi
+            if [ -z "$existente" ]; then
+              crane copy "$origen" "$copia"
+              resultado=copiada
+            elif [ "$existente" = "$digest" ]; then
+              resultado="ya estaba"
+            else
+              echo "::error::$destino:$ETIQUETA ya está en ECR con otro digest ($existente; en el ACR, $digest): no se sobrescribe"
+              exit 1
+            fi
+            en_ecr=$(crane digest "$copia")
+            if [ "$en_ecr" != "$digest" ]; then
+              echo "::error::$destino:$ETIQUETA tiene en ECR el digest $en_ecr y en el ACR $digest"
+              exit 1
+            fi
+            printf '%s\t%s\t%s\t%s\t%s\n' "$repositorio" "$destino" "$ETIQUETA" "$digest" "$resultado" >> "$RUNNER_TEMP/replica.tsv"
+          done
+          cat "$RUNNER_TEMP/replica.tsv"
+
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "### Réplica de ${ETIQUETA:-sin etiqueta} en ECR"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/replica.tsv" 2>/dev/null || echo "Sin réplica"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Subir el registro de la réplica
+        if: always() && env.ETIQUETA != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: replica-${{ env.ETIQUETA }}
+          path: ${{ runner.temp }}/replica.tsv
+          if-no-files-found: ignore
+          overwrite: true

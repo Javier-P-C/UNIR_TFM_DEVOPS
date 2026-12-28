@@ -30,7 +30,7 @@ La aplicación tiene tres capas y depende de dos servicios gestionados de Azure 
 | Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4, React Router 7 | SPA que consume la API. Se compila a archivos estáticos (`npm run build` → `dist/`). | No |
 | Backend API | Python 3.13, Django 5.2, Django REST Framework 3.18 | API REST de solo lectura en `/api/v1/` y panel de administración (`/admin`) para editar el catálogo. | No. Todo el estado vive en la base de datos. |
 | Base de datos | PostgreSQL 18 (en local y en Azure Flexible Server) | Catálogo de ejercicios, usuarios del admin, sesiones y el historial de migraciones. | **Sí** |
-| Configuración | Azure Key Vault y Azure App Configuration (en local, el archivo `backend/env.local`) | Credenciales y parámetros por entorno (`ENV` = `local`, `dev` o `prod`). | Fuera de la aplicación |
+| Configuración | Azure Key Vault y Azure App Configuration; en la recuperación, AWS Secrets Manager y Parameter Store (en local, el archivo `backend/env.local`) | Credenciales y parámetros por entorno (`ENV` = `local`, `dev`, `prod` o `recuperacion`). | Fuera de la aplicación |
 
 Las partes que más importan para el despliegue:
 
@@ -40,10 +40,20 @@ Las partes que más importan para el despliegue:
   - Los parámetros (`ALLOWED_HOSTS`, `DB_NAME`, `DB_HOST`, `DB_PORT`, `DB_USER`, `CORS_ALLOWED_ORIGINS`) vienen de App Configuration, filtrados por la etiqueta del entorno.
   - Una variable de entorno con el nombre de un parámetro lo sustituye; por ejemplo, `ALLOWED_HOSTS` en el ConfigMap de Kubernetes. Los secretos no se pueden sustituir así.
   - Si falta un valor o un servicio no responde, el proceso termina al iniciar en lugar de fallar más tarde en una petición. Así, un contenedor mal configurado no llega a quedar listo.
+  - `ENV` decide la fuente, y solo él: `dev` y `prod` leen siempre de Azure, y `recuperacion`, siempre de AWS. Con `recuperacion`:
+    - los secretos vienen de Secrets Manager, con el nombre `<AWS_SECRETS_PREFIX>/<NOMBRE>`;
+    - los parámetros vienen de Parameter Store, con un parámetro por nombre bajo `AWS_PARAMETERS_PREFIX`;
+    - la región es `AWS_REGION`, y las tres variables son obligatorias.
 - **Autenticación hacia Azure sin credenciales en el código:**
   - El backend usa `DefaultAzureCredential`.
   - En AKS usa Workload Identity: los pods del backend y el Job de migraciones corren con la ServiceAccount `backend`, vinculada a una identidad administrada con permisos de lectura sobre Key Vault y App Configuration. En el clúster no se guarda ninguna credencial.
   - En local se usa la sesión de Azure CLI, si hace falta.
+- **Autenticación hacia AWS, igual sin credenciales:** el backend usa la cadena de credenciales por defecto de boto3. En EKS es la identidad de pod (EKS Pod Identity) de la ServiceAccount `backend`.
+- **Comprobación de la configuración:** [backend/gymscreen/gymscreen/test_config.py](backend/gymscreen/gymscreen/test_config.py) comprueba de qué fuente lee cada `ENV` y cómo informa la rama de AWS de un valor que falta o de un servicio que falla. Usa dobles de los SDK de las dos nubes, sin red. No está en CI. Se lanza desde `backend/gymscreen`, con las dependencias del backend instaladas:
+  ```bash
+  python -m unittest -v gymscreen.test_config
+  ```
+  El registro de su ejecución está en `mediciones/evidencias/validacion-config-ep6.txt`.
 - **Esquema versionado:**
   - El esquema de la base lo definen los modelos de Django ([backend/gymscreen/exercises/models.py](backend/gymscreen/exercises/models.py)).
   - Se aplica con las migraciones versionadas en [backend/gymscreen/exercises/migrations/](backend/gymscreen/exercises/migrations/).

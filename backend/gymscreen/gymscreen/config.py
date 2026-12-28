@@ -1,10 +1,18 @@
 """
 Application configuration, loaded once at startup.
 
-ENV=local      -> values from backend/env.local
-ENV=dev|prod   -> secrets from Azure Key Vault (KEY_VAULT_URL),
-                  non-sensitive settings from Azure App Configuration
-                  (APP_CONFIG_ENDPOINT, label = ENV)
+ENV=local         -> values from backend/env.local
+ENV=dev|prod      -> secrets from Azure Key Vault (KEY_VAULT_URL),
+                     non-sensitive settings from Azure App Configuration
+                     (APP_CONFIG_ENDPOINT, label = ENV)
+ENV=recuperacion  -> secrets from AWS Secrets Manager (AWS_SECRETS_PREFIX/<name>),
+                     non-sensitive settings from AWS Systems Manager Parameter
+                     Store (parameters under AWS_PARAMETERS_PREFIX), in AWS_REGION.
+                     Credentials come from the default boto3 chain (EKS Pod
+                     Identity in the cluster).
+
+ENV alone decides the source: dev and prod always read from Azure and
+recuperacion always from AWS, so an environment cannot read another cloud.
 
 In every ENV, an environment variable named like a non-sensitive setting
 (e.g. ALLOWED_HOSTS, DB_HOST) overrides the loaded value. Secrets cannot
@@ -23,15 +31,15 @@ from types import MappingProxyType
 from django.core.exceptions import ImproperlyConfigured
 
 ENV = os.getenv("ENV", "local")
-VALID_ENVS = ("local", "dev", "prod")
+VALID_ENVS = ("local", "dev", "prod", "recuperacion")
 
-# Credentials -> Key Vault
+# Credentials -> Key Vault or Secrets Manager
 SECRETS = [
     "DJANGO_SECRET_KEY",
     "DB_PASSWORD",
 ]
 
-# Non-sensitive settings -> App Configuration
+# Non-sensitive settings -> App Configuration or Parameter Store
 SETTINGS = [
     "ALLOWED_HOSTS",
     "DB_NAME",
@@ -96,11 +104,53 @@ def _load_azure():
     return values
 
 
+def _load_aws():
+    import boto3
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    region = _require_env("AWS_REGION")
+    secrets_prefix = _require_env("AWS_SECRETS_PREFIX").rstrip("/")
+    parameters_prefix = _require_env("AWS_PARAMETERS_PREFIX").rstrip("/")
+    values = {}
+
+    # Secrets Manager: one secret per name, e.g. tfm-unir/recuperacion/DB_PASSWORD
+    secrets_client = boto3.client("secretsmanager", region_name=region)
+    for name in SECRETS:
+        secret_id = f"{secrets_prefix}/{name}"
+        try:
+            values[name] = secrets_client.get_secret_value(SecretId=secret_id)["SecretString"]
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") == "ResourceNotFoundException":
+                continue  # reported as missing below
+            raise ImproperlyConfigured(f"Secrets Manager {secret_id} failed: {e}") from e
+        except BotoCoreError as e:
+            raise ImproperlyConfigured(f"Secrets Manager {secret_id} failed: {e}") from e
+
+    # Parameter Store: one parameter per setting, e.g. /tfm-unir/recuperacion/DB_HOST
+    ssm_client = boto3.client("ssm", region_name=region)
+    try:
+        pages = ssm_client.get_paginator("get_parameters_by_path").paginate(
+            Path=parameters_prefix, Recursive=False
+        )
+        for page in pages:
+            for parameter in page["Parameters"]:
+                name = parameter["Name"].rsplit("/", 1)[-1]
+                if name in SETTINGS:
+                    values[name] = parameter["Value"]
+    except (BotoCoreError, ClientError) as e:
+        raise ImproperlyConfigured(
+            f"Parameter Store {parameters_prefix} failed: {e}"
+        ) from e
+
+    return values
+
+
 def _apply_overrides(values):
     """
     An environment variable with the same name overrides a non-sensitive
     setting (e.g. ALLOWED_HOSTS or DB_HOST set in the Kubernetes manifest).
-    Secrets are never overridden: they only come from env.local or Key Vault.
+    Secrets are never overridden: they only come from env.local, Key Vault or
+    Secrets Manager.
     """
     for name in SETTINGS:
         override = os.getenv(name)
@@ -115,7 +165,9 @@ def _load():
 
     if ENV == "local":
         values = _load_local()
-    else:
+    elif ENV == "recuperacion":
+        values = _load_aws()
+    else:  # dev, prod
         values = _load_azure()
 
     values = _apply_overrides(values)  # for test purposes, e.g. DB_HOST=localhost
