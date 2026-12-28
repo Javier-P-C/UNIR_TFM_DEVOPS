@@ -1,0 +1,37 @@
+# GatewayClass envoy del clúster de recuperación en AWS, con los parámetros del proxy que crea
+# Envoy Gateway para cada Gateway. Mismo nombre que la de Azure (k8s/cluster/gatewayclass.yaml), así
+# que el Gateway del overlay no cambia. La de Azure no lleva parámetros; aquí el Service del proxy
+# necesita las anotaciones del balanceador de AWS:
+#   - un NLB (aws-load-balancer-type: nlb), del controlador de servicios que trae EKS, sin instalar
+#     el AWS Load Balancer Controller;
+#   - las etiquetas del proyecto en el balanceador, para que el inventario lo encuentre.
+#
+# Marcadores, que se sustituyen en una copia temporal antes de aplicar:
+#   <proyecto>, <etiqueta_entorno>, <ejecucion>  etiquetas de los recursos (las de la infraestructura)
+# Lo aplican igual la configuración de Terraform y el runbook manual, después de instalar Envoy
+# Gateway: kubectl apply -f <copia con los valores>
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: proxy-aws
+  namespace: envoy-gateway-system
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        annotations:
+          service.beta.kubernetes.io/aws-load-balancer-type: nlb
+          service.beta.kubernetes.io/aws-load-balancer-additional-resource-tags: "proyecto=<proyecto>,entorno=<etiqueta_entorno>,ejecucion=<ejecucion>"
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: envoy
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: proxy-aws
+    namespace: envoy-gateway-system

@@ -5,14 +5,20 @@ La infraestructura se divide en dos capas, cada una con sus propias configuracio
 | Capa | Ciclo de vida | Configuraciones |
 |---|---|---|
 | Base | Se crea una sola vez y no se destruye con los entornos | `base/azure/`, `base/aws/` |
-| Entorno | Se crea y se destruye en cada ciclo | `entorno/azure/infraestructura/`, `entorno/azure/aplicacion/` (y, más adelante, las de `entorno/aws/`) |
+| Entorno | Se crea y se destruye en cada ciclo | `entorno/azure/infraestructura/`, `entorno/azure/aplicacion/` |
+| Entorno, recuperación en AWS | Se crea y se destruye en cada recuperación | `recuperacion/aws/infraestructura/`, `recuperacion/aws/aplicacion/` |
 
 La capa de entorno lee las salidas de la capa base con `terraform_remote_state` y no modifica sus recursos: solo añade asignaciones de rol y claves que se destruyen con el entorno, de modo que destruirlo no afecta a la capa base.
 
 ## Estructura
 - `bootstrap/`: scripts del arranque manual (estado remoto).
 - `base/azure/` y `base/aws/`: capa base, una configuración por nube.
-- `entorno/`: capa de entorno, una carpeta por nube (`azure/`; `aws/` para el entorno de recuperación) y, dentro, una por configuración (`infraestructura/` y `aplicacion/`). Cada configuración tiene sus `modulos/` y un directorio por entorno (`dev/`, `prod/`) con el mismo código; ver «Capa de entorno: entornos».
+- `entorno/`: capa de entorno en Azure (`azure/`) y, dentro, una carpeta por configuración (`infraestructura/` y `aplicacion/`). Cada configuración tiene sus `modulos/` y un directorio por entorno (`dev/`, `prod/`) con el mismo código; ver «Capa de entorno: entornos».
+- `recuperacion/aws/`: el entorno de recuperación en AWS. Es un solo entorno, así que cada configuración es un directorio sin módulos. Va fuera de `entorno/` para que no cambie el instrumento congelado del ciclo de Azure, que incluye `entorno/` entero, ni lo que compara `scripts/comprobar-entornos.sh`. Ver «Recuperación en AWS: infraestructura». Contiene:
+  - `manifiestos/`: manifiestos propios de AWS, la GatewayClass con el balanceador y los emisores DNS-01;
+  - `kustomize/`: la capa de AWS sobre el overlay común y el script que renderiza las dos;
+  - `politicas/`: documentos de permisos;
+  - las dos configuraciones, `infraestructura/` y `aplicacion/`, que los usan igual que el runbook manual.
 - `docs/`:
   - `runbook-arranque-capa-base.md`: arranque y aplicación de la capa base, paso a paso;
   - `runbook-capa-entorno.md`: crear, verificar y destruir un entorno, con sus dos configuraciones (infraestructura y aplicación);
@@ -486,3 +492,69 @@ Se destruye antes que la infraestructura (ver «Orden de destrucción»). Al bor
 - **kubeconfig de los comandos locales.** Lo escribe `az aks get-credentials` con las credenciales de usuario del clúster, en un directorio temporal que el comando borra al terminar. No pasa por el estado ni por la salida de Terraform.
 - **Contraseña de los pods de herramientas.** Los pods de la restauración y del catálogo leen la contraseña de `tfm_app` con `secretKeyRef` del Secret que crea la infraestructura. Su namespace, nombre y clave llegan por la salida `secreto_base_datos` de la infraestructura, no la contraseña. Esta configuración no guarda otra copia.
 - **Respaldo en el disco de quien ejecuta.** El volcado pasa por un directorio temporal de quien ejecuta, y el script lo borra al terminar. Contiene los datos y el hash de la contraseña del superusuario.
+
+## Recuperación en AWS: infraestructura
+`recuperacion/aws/infraestructura/` crea el entorno de recuperación en `us-east-1`. Es un solo directorio, sin módulos ni directorios por entorno. Lee la capa base de AWS con `terraform_remote_state` y no lee nada de Azure. Su estado está en el bucket del estado de la capa base de AWS, con la clave `recuperacion-infraestructura.tfstate`.
+
+| Archivo | Qué crea |
+|---|---|
+| `red.tf` | VPC `10.20.0.0/16` en dos zonas (sin `use1-az3`), con subredes públicas (balanceador y un NAT), del clúster (salida por el NAT) y de la base (sin salida fuera de la VPC) |
+| `cluster.tf` | Clúster EKS 1.36 con soporte estándar, acceso por entradas de acceso, grupo de nodos administrado (2 × `c7a.large`, Amazon Linux 2023) y el complemento del agente de EKS Pod Identity |
+| `base-datos.tf` | PostgreSQL 18 en RDS (`db.t4g.medium`, 32 GiB), privado, con acceso al puerto solo desde el grupo de seguridad del clúster, y el parámetro `DB_HOST` en Parameter Store |
+| `identidades.tf` | Un rol y una asociación de Pod Identity para el backend (`gymscreen/backend`) y para cert-manager (`cert-manager/cert-manager`) |
+
+- **Entradas:**
+  - `terraform.tfvars`: los valores del entorno, versiones y tamaños, fijados entre mediciones;
+  - con `TF_VAR_`: `bucket_estado_aws` y `ejecucion`, como en Azure.
+- **Backend:** `backend.hcl` se copia de `backend.hcl.example` con el bucket de `base/aws/backend.hcl`, **sin la clave**. Si llevara la clave, `-backend-config` sustituiría la de `backend.tf`.
+- **Comandos,** desde el directorio:
+  ```bash
+  terraform init -backend-config=backend.hcl
+  terraform plan -out=recuperacion.tfplan
+  terraform apply recuperacion.tfplan
+  aws eks update-kubeconfig --region us-east-1 --name "$(terraform output -raw cluster_nombre)"
+  ```
+- **Quién puede aplicarla:** cualquier identidad con los permisos de la identidad de GitHub de la capa base: `PowerUserAccess`, más IAM limitado a roles y políticas con el prefijo `tfm-unir-`. Quien aplica y esa identidad de GitHub quedan como administradores del clúster, así que la terminal y el workflow pueden seguir el uno con lo que creó el otro.
+- **Salidas:**
+  - `region`, `cluster_nombre`, `cluster_endpoint` y `cluster_certificado_ca`: la conexión al clúster;
+  - `base_datos`, con host, puerto, base y usuario, y `db_host_parametro`;
+  - `roles_pod_identity`;
+  - `versiones`: los valores efectivos que la declaración no fija y que se registran como dato. Son la versión de Kubernetes y la de la plataforma de EKS, la imagen de los nodos, el agente de Pod Identity y la versión menor de PostgreSQL.
+- **Diferencia declarada con el entorno de Azure:** en AWS, la aplicación usa el usuario maestro de RDS. En Azure tiene su propio usuario, `tfm_app`, que crea el Job de preparación de la base con los permisos que le da (`arranque-base-datos.sql`), distinto del administrador del servidor.
+- **Base de datos:**
+  - el usuario maestro es el de la aplicación (`DB_USER`), con la contraseña `DB_PASSWORD` de Secrets Manager. RDS crea la base `DB_NAME` al crear la instancia;
+  - la contraseña se lee como valor efímero y se pasa con un argumento de solo escritura, así que no llega al estado ni al plan;
+  - no lleva instantánea final ni protección contra el borrado.
+- **Identidades de pod:**
+  - el backend solo puede leer los dos secretos de la recuperación y los parámetros de su prefijo;
+  - cert-manager solo puede crear y borrar registros TXT `_acme-challenge` en la zona (`politicas/cert-manager-route53.json`), no el registro del nombre de prod;
+  - las asociaciones no necesitan que existan todavía el namespace ni el ServiceAccount.
+- **Residuos:** la parte 3 de `scripts/inventario-recursos.sh` detecta en AWS un clúster EKS, una instancia RDS, un NAT, una IP elástica, un balanceador o una VPC que queden en pie.
+
+## Recuperación en AWS: aplicación
+`recuperacion/aws/aplicacion/` despliega la aplicación en el clúster de la recuperación. Lee las salidas de su infraestructura y las de la capa base de AWS con `terraform_remote_state`, y su estado tiene la clave `recuperacion-aplicacion.tfstate`. Se aplica después de crear la infraestructura y de restaurar los datos, y se destruye antes que la infraestructura.
+
+| Archivo | Qué hace |
+|---|---|
+| `controladores.tf` | Envoy Gateway y cert-manager, con las mismas versiones y valores que en Azure. La GatewayClass `envoy` y su `EnvoyProxy` (`manifiestos/gatewayclass-envoyproxy.yaml`) piden al controlador de servicios de EKS un NLB con las etiquetas del proyecto. Los emisores `letsencrypt-staging` y `letsencrypt-prod` resuelven el desafío DNS-01 en Route 53 (`manifiestos/clusterissuer-letsencrypt-dns01.yaml`) |
+| `aplicacion.tf` | Los manifiestos de `k8s/overlays/entorno` con la capa de `kustomize/` encima, en el orden de Azure: objetos, Job de migraciones y Deployments. También el certificado del nombre de prod |
+| `outputs.tf` | `url`, `balanceador`, `conteos` y `valores_sesion` |
+
+- **Capa de AWS** (`kustomize/kustomization.yaml`):
+  - sustituye las imágenes del ACR por las de ECR, con la misma etiqueta;
+  - añade al ConfigMap `backend-config` la región y los prefijos que lee la rama `recuperacion` de `config.py`. `ENV=recuperacion` llega por el marcador `<entorno>` del overlay común;
+  - el overlay común no cambia. Sus marcadores de Azure reciben valores que la rama de AWS no lee.
+- **Renderizado:**
+  - `kustomize/renderizar.sh` copia `k8s/` en un temporal, sustituye los marcadores de las dos capas y ejecuta `kubectl kustomize`. Si queda un marcador sin valor, termina con un error;
+  - lo usan igual Terraform (fuente de datos `external`) y el runbook manual, con un JSON por la entrada estándar: `ruta_k8s`, `ruta_capa` y `marcadores`.
+- **Entradas:**
+  - `terraform.tfvars`: `entorno`, `etiqueta_entorno`, `region` y las versiones de los controladores;
+  - con `TF_VAR_`: `bucket_estado_aws`, `ejecucion` (la etiqueta del NLB), `tag_imagenes` (una etiqueta replicada en ECR), `emisor_certificado`, y `conteos_clave` y `conteos_version` (los conteos guardados con el respaldo restaurado).
+- **Backend:** como el de la infraestructura, `backend.hcl` sin la clave.
+- **Clúster:** los proveedores piden un token con `aws eks get-token` en cada llamada, así que necesitan la CLI de AWS con sesión, y el token no caduca en un apply largo.
+- **Lo que no hace, a diferencia de la aplicación de Azure:**
+  - no crea el registro DNS: la conmutación del tráfico es un paso aparte;
+  - no lleva el criterio de respuesta por HTTP, que necesitaría el nombre ya apuntando aquí. La verificación es `scripts/verificar-funcional.sh --resolver <ipv4 del balanceador> <url> <conteos>`;
+  - no restaura los datos: la restauración es un paso propio antes de este apply. El Job de migraciones encuentra el esquema ya aplicado.
+- **Certificado:** con DNS-01 se pide en cuanto existen los emisores, sin esperar a ningún registro DNS, y el apply espera a que esté `Ready`.
+- **Destrucción:** antes de desinstalar Envoy Gateway, espera a que desaparezca el Service LoadBalancer del proxy, y con él el NLB. Si quedara el NLB, la VPC no se podría borrar con la infraestructura.

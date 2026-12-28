@@ -1,0 +1,36 @@
+# Capa de la recuperación en AWS sobre el overlay común de los entornos (k8s/overlays/entorno), sin
+# cambiarlo. renderizar.sh copia k8s/ en un temporal, pone esta capa en overlays/recuperacion/,
+# sustituye los marcadores de las dos y ejecuta kubectl kustomize sobre esta. Los mismos
+# manifiestos para la configuración de Terraform y para el runbook manual.
+#
+#   - Imágenes de ECR en lugar del ACR. El overlay común las deja como registro-de-azure/<nombre>,
+#     porque su marcador <acr_servidor> no tiene valor en AWS.
+#   - ConfigMap backend-config: se le añaden la región y los prefijos de AWS que lee la rama
+#     recuperacion de backend/gymscreen/gymscreen/config.py. ENV=recuperacion lo pone el overlay
+#     común con su marcador <entorno>.
+#
+# Marcadores: <ecr_backend>, <ecr_frontend>, <sha-del-commit>, <region>, <prefijo_secretos>,
+# <prefijo_parametros>
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: gymscreen
+
+resources:
+  - ../entorno
+
+images:
+  - name: registro-de-azure/gymscreen-backend
+    newName: "<ecr_backend>"
+    newTag: "<sha-del-commit>"
+  - name: registro-de-azure/gymscreen-frontend
+    newName: "<ecr_frontend>"
+    newTag: "<sha-del-commit>"
+
+configMapGenerator:
+  - name: backend-config
+    behavior: merge
+    literals:
+      - AWS_REGION=<region>
+      - AWS_SECRETS_PREFIX=<prefijo_secretos>
+      - AWS_PARAMETERS_PREFIX=<prefijo_parametros>
