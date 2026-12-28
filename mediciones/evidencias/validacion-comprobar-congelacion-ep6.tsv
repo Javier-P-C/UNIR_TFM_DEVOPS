@@ -1,0 +1,45 @@
+# script	scripts/comprobar-congelacion.sh
+# blob	9756d7d5d8a5
+# ultimo commit del script	93bb695 2026-12-27
+# blob del arnes	4692104073f3
+# commit del repositorio	faf8045
+# cambios locales en lo verificado	2
+# herramientas	bash 5.1.16, git 2.34.1
+# fecha	2026-12-28T03:15:27Z
+# casos	29
+# ajuste	3
+# control negativo	6
+# diferencia	11
+# referencia	3
+# entrada	4
+# sin acceso	2
+caso	clase	descripcion	esperado	obtenido	resultado
+1	Ajuste	Sin ninguna etiqueta, con la serie por defecto	0	0	OK
+2	Ajuste	--serie recuperacion con ciclo-automatizado-1 y un cambio en k8s posterior: la etiqueta de la otra serie no cuenta	0	0	OK
+3	Ajuste	Etiquetas fuera del patrón (ciclo-automatizado-x, ciclo-automatizado-2-bis, recuperacion-manual) y un cambio posterior: se ignoran	0	0	OK
+4	Control negativo	ciclo-automatizado-1 en el commit que se ejecuta	0	0	OK
+5	Control negativo	--serie ciclo-automatizado escrita: igual que la serie por defecto	0	0	OK
+6	Control negativo	Cambios fuera de todas las rutas (README.md, backend/, frontend/)	0	0	OK
+7	Control negativo	Serie del ciclo con cambios solo en rutas de la recuperación	0	0	OK
+8	Control negativo	Serie de recuperación con cambios solo en rutas del ciclo (infraestructura.yml, terraform/entorno, verificar-equivalencia.sh)	0	0	OK
+9	Control negativo	Serie de recuperación con un cambio en runbook-recuperacion.md, que queda fuera a propósito	0	0	OK
+10	Diferencia	Ciclo: despliegues.yml cambiado; lista el archivo y sugiere ciclo-automatizado-2	1	1	OK
+11	Diferencia	Ciclo: un archivo nuevo en terraform/entorno	1	1	OK
+12	Diferencia	Ciclo: un archivo borrado de docker/	1	1	OK
+13	Diferencia	Ciclo: solo cambia el modo de un script de las rutas	1	1	OK
+14	Diferencia	Recuperación: un archivo cambiado en terraform/recuperacion; sugiere recuperacion-2	1	1	OK
+15	Diferencia	Recuperación: el runbook manual cambiado	1	1	OK
+16	Diferencia	Recuperación: un script nuevo en scripts/recuperacion	1	1	OK
+17	Diferencia	Ruta de las dos series (k8s), con la serie del ciclo	1	1	OK
+18	Diferencia	Ruta de las dos series (k8s), con la serie de recuperación	1	1	OK
+19	Diferencia	verificar-funcional.sh cambiado, con la serie de recuperación	1	1	OK
+20	Diferencia	El propio comprobar-congelacion.sh cambiado, con la serie del ciclo	1	1	OK
+21	Referencia	recuperacion-2 antigua y recuperacion-10 en el commit: compara con la de número más alto en orden numérico, no alfabético	0	0	OK
+22	Referencia	Etiqueta ligera en lugar de anotada	0	0	OK
+23	Referencia	Commit explícito anterior a un cambio en despliegues.yml, aunque HEAD sea distinto	0	0	OK
+24	Entrada	--serie con un nombre desconocido	2	2	OK
+25	Entrada	--serie sin valor	2	2	OK
+26	Entrada	Un commit que no existe, con etiqueta	2	2	OK
+27	Sin acceso	Fuera de un repositorio git: antes salía 0, como ajuste	2	2	OK
+28	Sin acceso	Clon superficial sin etiquetas, como el checkout por defecto de GitHub Actions: antes salía 0, como ajuste	2	2	OK
+29	Entrada	Un commit que no existe, sin etiquetas: el commit se valida antes de buscar la etiqueta; antes salía 0, como ajuste	2	2	OK

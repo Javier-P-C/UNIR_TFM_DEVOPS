@@ -297,6 +297,8 @@ Scripts auxiliares del proyecto, en `scripts/`:
 - `validar-verificar-funcional.sh`: valida `verificar-funcional.sh` contra una API simulada en local. Es el único script que necesita `openssl`.
 - `verificar-equivalencia.sh`: comprueba que un entorno en pie es el que declara, en cinco dimensiones: recursos, configuración efectiva, versiones, conectividad y funcionamiento. Deja un registro con una fila por comprobación. Lo ejecuta el paso 9 de un ciclo.
 - `validar-verificar-equivalencia.sh`: valida `verificar-equivalencia.sh` con sustitutos de las herramientas de la nube y datos de ejemplo de un entorno correcto.
+- `comprobar-congelacion.sh`: comprueba que lo que participa en una serie medida es idéntico a lo de su última etiqueta de congelación: el ciclo de Azure (`ciclo-automatizado-<n>`) o la recuperación en AWS (`recuperacion-<n>`, con `--serie recuperacion`). Es el primer paso de los workflows de la serie.
+- `validar-comprobar-congelacion.sh`: valida `comprobar-congelacion.sh` en repositorios git temporales, con etiquetas y cambios controlados.
 
 ## Conexión nube - github
 ### Entornos y variables en GitHub

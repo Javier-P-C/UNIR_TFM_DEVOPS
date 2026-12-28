@@ -313,12 +313,14 @@ Se eligió así porque:
 
 No sustituye al criterio de respuesta (paso 9.9 del runbook). Se lanza así:
 ```bash
-bash scripts/verificar-funcional.sh [--inseguro] <url> <referencia>
+bash scripts/verificar-funcional.sh [--inseguro] [--resolver <ipv4>] <url> <referencia>
 ```
 - **Entradas:**
   - `url`: la URL pública, `terraform output -raw url`.
   - `referencia`: el `exercise_count` de cada grupo muscular. Es la salida `conteos` (`terraform output -json conteos`) o una lista con el formato de `db/conteos.json`.
   - `--inseguro`: no verifica el certificado, para el emisor `letsencrypt-staging`.
+  - `--resolver <ipv4>`: conecta a esa dirección en lugar de la que da el DNS para el nombre de la URL (`curl --resolve`). El nombre sigue en el SNI y en la cabecera `Host`, así que el certificado y el host permitido se comprueban contra él. Sirve para verificar un entorno antes de que el nombre apunte a él. Si el balanceador tiene nombre, se resuelve antes a una IPv4.
+  - Las opciones van en cualquier orden, antes de la URL.
   - Variables opcionales:
     - `TIEMPO_MAXIMO`: 10 s por intento;
     - `REINTENTOS`: 5, de la disponibilidad;
@@ -330,6 +332,7 @@ bash scripts/verificar-funcional.sh [--inseguro] <url> <referencia>
   2. Consulta filtrada: `GET /api/v1/exercises/?muscle_group=<id>` devuelve, para cada grupo, tantos ejercicios como su `exercise_count`, todos con ese grupo.
   3. Datos persistidos: el `exercise_count` de cada grupo es el de la referencia.
 - **Salida:**
+  - con `--resolver`, primero una línea `Resolución: <nombre>:<puerto> → <ip> (--resolver), sin DNS`;
   - una línea `OK` o `FALLO` por comprobación, con los intentos o reintentos que usó;
   - una línea `RESULTADO` con los reintentos usados.
 
@@ -353,15 +356,23 @@ Para registrar una evidencia, `SALIDA` se pone a mano, desde la raíz del reposi
 ```bash
 SALIDA=mediciones/evidencias/validacion-verificar-funcional-<épica> bash scripts/validar-verificar-funcional.sh
 ```
-- **Requisitos:** bash, git, curl y jq, más `python3` para la API simulada y `openssl` para el certificado de los casos HTTPS. Es el único script del repositorio que necesita `openssl`.
-- **Casos:** 35, todos en el propio script:
-  - 29 fallos inyectados: entradas no válidas, cada camino de las tres comprobaciones, reintentos agotados e intentos que no contestan;
-  - 6 controles negativos, entre ellos los reintentos que acaban bien.
+- **Requisitos:** bash, git, curl y jq, más `python3` para la API simulada y `openssl` para los certificados de los casos HTTPS: uno autofirmado y una CA de prueba con certificados para `funcional.invalid` y `otro.invalid`. Es el único script del repositorio que necesita `openssl`.
+- **Casos:** 43, todos en el propio script:
+  - 34 fallos inyectados: entradas no válidas, cada camino de las tres comprobaciones, reintentos agotados e intentos que no contestan;
+  - 9 controles negativos, entre ellos los reintentos que acaban bien.
+
+  Los casos 36 a 43 cubren `--resolver`, con el nombre `funcional.invalid`, que no resuelve nunca:
+  - **llega a la API solo con la opción:** casos 36 y 37;
+  - **el certificado se verifica contra el nombre:** el 38 pasa con un certificado de la CA para ese nombre; el 39, con el de otro nombre, falla (`curl: (60)`), así que `--resolver` no desactiva la verificación;
+  - **las opciones van en cualquier orden:** caso 40;
+  - **sin puerto, se usa el 443:** caso 41;
+  - **entradas no válidas:** casos 42 y 43.
 - **Acierto:** un caso acierta si cumple todo esto:
   - el código de salida es el esperado;
   - el informe tiene la línea `FALLO [n]` de cada comprobación esperada y la línea `OK [n]` de cada una que debe pasar;
   - con `0`, no hay ninguna línea `FALLO`; con `4`, ninguna `OK` ni `FALLO`;
-  - si el caso fija un máximo de segundos, el script termina antes.
+  - si el caso fija un máximo de segundos, el script termina antes;
+  - si el caso fija una línea esperada, el informe la tiene.
 - **Registro:** `${SALIDA}.tsv`. Si ya existe, el arnés no lo sobrescribe y termina con `2`. La cabecera lleva:
   - el blob y el último commit del script, y el blob del arnés;
   - el commit del repositorio y los cambios locales;

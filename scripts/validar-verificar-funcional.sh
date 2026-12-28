@@ -4,12 +4,16 @@
 # La API simulada es un servidor HTTP local (python3, en 127.0.0.1) con los grupos musculares de
 # db/conteos.json y, para cada grupo, tantos ejercicios como su exercise_count. Cada caso la arranca
 # en un modo que rompe una sola cosa, o sin ella, y ejecuta el script contra ella. Los casos HTTPS
-# usan un certificado autofirmado que se genera con openssl en el directorio temporal.
+# usan certificados que se generan con openssl en el directorio temporal: uno autofirmado para
+# 127.0.0.1 y, firmados por una CA de prueba que curl acepta con CURL_CA_BUNDLE, uno para
+# funcional.invalid y otro para otro.invalid. Los casos de --resolver usan ese nombre, que no
+# resuelve nunca: solo se llega a la API si la opción da la dirección.
 # Un caso acierta si:
 #   - el código de salida es el esperado;
 #   - el informe tiene la línea «FALLO [n]» de cada comprobación esperada y la línea «OK [n]» de
 #     cada una que debe pasar; con 0, ninguna FALLO; con 4, ninguna OK ni FALLO;
-#   - si el caso fija un máximo de segundos, el script termina antes.
+#   - si el caso fija un máximo de segundos, el script termina antes;
+#   - si el caso fija una línea esperada, el informe la tiene.
 #
 # Requisitos: bash, git, curl, jq, python3 y openssl. Sin nube ni credenciales.
 # Variable opcional: SALIDA, prefijo del registro. Por defecto /tmp/validacion-verificar-funcional-<fecha>,
@@ -141,11 +145,26 @@ if ! openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=127.0.0.1" -ad
      -keyout "$T/clave.pem" -out "$T/certificado.pem" >/dev/null 2>&1; then
   echo "No se pudo generar el certificado de la API simulada" >&2; exit 2
 fi
+# CA de prueba y dos certificados firmados por ella, cada uno para un nombre: <nombre>.pem y <nombre>.clave
+certificado_de_la_ca() {
+  openssl req -newkey rsa:2048 -nodes -subj "/CN=$1" -keyout "$T/$1.clave" -out "$T/$1.csr" >/dev/null 2>&1 \
+    && openssl x509 -req -in "$T/$1.csr" -CA "$T/ca.pem" -CAkey "$T/ca.clave" -CAcreateserial -days 1 -out "$T/$1.pem" \
+         -extfile <(printf 'subjectAltName=DNS:%s\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n' "$1") >/dev/null 2>&1
+}
+if ! openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=CA de prueba" -keyout "$T/ca.clave" -out "$T/ca.pem" \
+       -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" >/dev/null 2>&1 \
+   || ! certificado_de_la_ca funcional.invalid || ! certificado_de_la_ca otro.invalid; then
+  echo "No se pudieron generar la CA de prueba y sus certificados" >&2; exit 2
+fi
 
-# Arranca la API en un modo; deja la URL base en $base
+# Arranca la API en un modo; deja la URL base en $base. Con HTTPS, el certificado es el autofirmado
+# o, si CERTIFICADO tiene un nombre, el de la CA de prueba para ese nombre
 arrancar() {
   local esquema=http tls=()
-  if [ "$HTTPS" = 1 ]; then esquema=https; tls=("$T/certificado.pem" "$T/clave.pem"); fi
+  if [ "$HTTPS" = 1 ]; then
+    esquema=https
+    if [ -n "$CERTIFICADO" ]; then tls=("$T/$CERTIFICADO.pem" "$T/$CERTIFICADO.clave"); else tls=("$T/certificado.pem" "$T/clave.pem"); fi
+  fi
   rm -f "$T/puerto"
   python3 -I "$T/api.py" "$RAIZ/$CONTEOS" "$T/puerto" "$1" "${tls[@]}" 2>>"$T/api.log" &
   pid=$!
@@ -169,6 +188,7 @@ for h in curl mktemp rm cat grep tail sed sleep; do ln -sf "$(command -v "$h")" 
 
 # ---------- Casos ----------
 # caso|comprobación|código esperado|comprobaciones con FALLO esperadas|con OK esperadas|máximo de segundos|descripción
+#   y, opcional: |línea esperada en el informe (expresión regular extendida)
 CASOS=(
   "1|Entrada|4||||Falta jq en el PATH"
   "2|Entrada|4||||Sin argumentos"
@@ -205,6 +225,14 @@ CASOS=(
   "33|1 Disponibilidad|1|1,2,3||8|La API acepta la conexión y no contesta: con TIEMPO_MAXIMO=2 y REINTENTOS=1, dos intentos cortados y una espera (5 s)"
   "34|Control negativo|0||1,2,3||Dos consultas filtradas fallan una vez cada una: los 2 reintentos compartidos las cubren"
   "35|2 Consulta filtrada|2|2|1,3|11|Una consulta filtrada no contesta: con TIEMPO_MAXIMO=2, tres intentos cortados y dos esperas (8 s)"
+  "36|Control negativo|0||1,2,3||HTTP a funcional.invalid con --resolver 127.0.0.1: el nombre no resuelve en DNS y las tres comprobaciones pasan|^Resolución: funcional\.invalid:[0-9]+ → 127\.0\.0\.1 \(--resolver\), sin DNS$"
+  "37|1 Disponibilidad|1|1,2,3|||La misma URL sin --resolver: el nombre no resuelve, así que la dirección del caso 36 sale de la opción|curl: \(6\)"
+  "38|Control negativo|0||1,2,3||HTTPS con un certificado de la CA de prueba para funcional.invalid, --resolver y sin --inseguro: el certificado se verifica contra el nombre|^Resolución: funcional\.invalid:"
+  "39|1 Disponibilidad|1|1,2,3|||HTTPS con un certificado de la CA de prueba para otro.invalid, --resolver y sin --inseguro: --resolver no desactiva la verificación del certificado|curl: \((51|60)\)"
+  "40|Control negativo|0||1,2,3||--resolver antes que --inseguro, con el certificado autofirmado: las opciones van en cualquier orden"
+  "41|1 Disponibilidad|1|1,2,3|||URL https sin puerto y --resolver 127.0.0.1: se conecta al 443, que no escucha|port 443"
+  "42|Entrada|4||||--resolver sin dirección"
+  "43|Entrada|4||||--resolver con un nombre en lugar de una IPv4"
 )
 
 # Cada preparación fija el modo de la API (ninguno: sin servidor) y, si hace falta, los argumentos,
@@ -245,6 +273,17 @@ preparar_32() { MODO=filtradas-fallan-una-vez-3; }
 preparar_33() { MODO=colgada; ENTORNO+=(REINTENTOS=1 TIEMPO_MAXIMO=2); }
 preparar_34() { MODO=filtradas-fallan-una-vez-2; }
 preparar_35() { MODO=filtrada-colgada; ENTORNO+=(TIEMPO_MAXIMO=2); }
+# 36 a 43: --resolver. NOMBRE sustituye a 127.0.0.1 en la URL, y CERTIFICADO elige el de la CA de prueba
+preparar_36() { NOMBRE=funcional.invalid; OPCIONES=(--resolver 127.0.0.1); }
+preparar_37() { NOMBRE=funcional.invalid; }
+preparar_38() { HTTPS=1; CERTIFICADO=funcional.invalid; NOMBRE=funcional.invalid; OPCIONES=(--resolver 127.0.0.1)
+                ENTORNO+=(CURL_CA_BUNDLE="$T/ca.pem"); }
+preparar_39() { HTTPS=1; CERTIFICADO=otro.invalid; NOMBRE=funcional.invalid; OPCIONES=(--resolver 127.0.0.1)
+                ENTORNO+=(CURL_CA_BUNDLE="$T/ca.pem"); }
+preparar_40() { HTTPS=1; NOMBRE=funcional.invalid; OPCIONES=(--resolver 127.0.0.1 --inseguro); }
+preparar_41() { MODO=ninguno; URL="https://funcional.invalid/"; OPCIONES=(--resolver 127.0.0.1); }
+preparar_42() { OPCIONES=(--resolver); }
+preparar_43() { OPCIONES=(--resolver balanceador.example); }
 
 # ---------- Registro ----------
 archivo="${SALIDA}.tsv"
@@ -274,8 +313,9 @@ ultimo=$(git -C "$RAIZ" log -1 --format='%h %ad' --date=short -- "$SCRIPT")
 lista() { grep -oE "^$1 +\[[0-9]+\]" "$T/informe" | grep -oE '[0-9]+' | sort -un | paste -sd, -; }
 aciertos=0
 for fila in "${CASOS[@]}"; do
-  IFS='|' read -r n comprobacion esperado esperadas correctas maximo descripcion <<<"$fila"
+  IFS='|' read -r n comprobacion esperado esperadas correctas maximo descripcion linea <<<"$fila"
   MODO=ok; HTTPS=0; INSEGURO=0; REFERENCIA="$RAIZ/$CONTEOS"; SUFIJO=/; URL=""; RUTA=$PATH
+  NOMBRE=""; CERTIFICADO=""; OPCIONES=()
   ENTORNO=(REINTENTOS=0 ESPERA_REINTENTO=1 TIEMPO_MAXIMO=5)
   ARGUMENTOS=(url referencia)
   "preparar_$n"
@@ -285,7 +325,10 @@ for fila in "${CASOS[@]}"; do
   fi
   argumentos=()
   if [ "$INSEGURO" = 1 ]; then argumentos+=(--inseguro); fi
-  if [ "${#ARGUMENTOS[@]}" -gt 0 ]; then argumentos+=("${URL:-$base$SUFIJO}" "$REFERENCIA"); fi
+  argumentos+=("${OPCIONES[@]}")
+  destino=${URL:-$base$SUFIJO}
+  if [ -n "$NOMBRE" ]; then destino=${destino/127.0.0.1/$NOMBRE}; fi
+  if [ "${#ARGUMENTOS[@]}" -gt 0 ]; then argumentos+=("$destino" "$REFERENCIA"); fi
   inicio=$(date +%s%N)
   (cd "$RAIZ" && env "${ENTORNO[@]}" PATH="$RUTA" "$BASH" "$SCRIPT" "${argumentos[@]}") > "$T/informe" 2>&1
   obtenido=$?
@@ -301,6 +344,7 @@ for fila in "${CASOS[@]}"; do
   if [ "$esperado" = 0 ] && [ -n "$informados" ]; then bien=0; fi
   if [ "$esperado" = 4 ] && [ -n "$informados$correctas_informadas" ]; then bien=0; fi
   if [ -n "$maximo" ] && [ "$ms" -gt $((maximo * 1000)) ]; then bien=0; fi
+  if [ -n "$linea" ] && ! grep -qE -- "$linea" "$T/informe"; then bien=0; fi
   if [ "$bien" = 1 ]; then resultado=OK; aciertos=$((aciertos + 1)); else resultado=FALLO; fi
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$n" "$comprobacion" "$descripcion" "$esperado" "${esperadas:--}" \
     "${correctas:--}" "${maximo:--}" "$obtenido" "${informados:--}" "${correctas_informadas:--}" "$segundos" "$resultado" >> "$archivo"

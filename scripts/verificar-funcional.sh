@@ -10,11 +10,16 @@
 # o reintentos que usó, también si pasa, y la línea RESULTADO los resume: un reintento que acaba
 # bien queda a la vista.
 #
-# Uso: scripts/verificar-funcional.sh [--inseguro] <url> <referencia>
+# Uso: scripts/verificar-funcional.sh [--inseguro] [--resolver <ipv4>] <url> <referencia>
 #   url          URL pública de la aplicación (terraform output -raw url).
 #   referencia   JSON con el exercise_count de cada grupo muscular: la salida conteos
 #                (terraform output -json conteos) o una lista con el formato de db/conteos.json.
 #   --inseguro   no verifica el certificado (emisor letsencrypt-staging).
+#   --resolver   conecta a esa dirección en lugar de la que da el DNS para el nombre de la URL, con
+#                el mismo nombre en el SNI y en la cabecera Host: el certificado y el host permitido
+#                se comprueban contra el nombre (curl --resolve). Sirve para verificar un entorno
+#                antes de que el nombre apunte a él. El informe empieza con la línea «Resolución:».
+#   Las opciones van en cualquier orden, antes de la URL.
 #
 # Reintentos y tiempos, con variables opcionales:
 #   TIEMPO_MAXIMO (10 s)     lo que puede durar cada intento.
@@ -37,13 +42,31 @@ set -uo pipefail
 for herramienta in curl jq; do
   command -v "$herramienta" >/dev/null 2>&1 || { echo "Falta la herramienta: $herramienta" >&2; exit 4; }
 done
-uso() { echo "Uso: $0 [--inseguro] <url> <referencia>" >&2; exit 4; }
+uso() { echo "Uso: $0 [--inseguro] [--resolver <ipv4>] <url> <referencia>" >&2; exit 4; }
 
 inseguro=0
-if [ "${1:-}" = --inseguro ]; then inseguro=1; shift; fi
+resolver=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --inseguro) inseguro=1; shift ;;
+    --resolver) [ "$#" -ge 2 ] || uso; resolver=$2; shift 2 ;;
+    --*) uso ;;
+    *) break ;;
+  esac
+done
 [ "$#" -eq 2 ] || uso
 URL=${1%/}
 [[ "$URL" =~ ^https?://[^/]+ ]] || { echo "La URL debe empezar por http:// o https://: $1" >&2; exit 4; }
+# Con --resolver, el nombre y el puerto de la URL (443 o 80 por defecto) van a curl --resolve
+if [ -n "$resolver" ]; then
+  [[ "$URL" =~ ^(https?)://([^/:@]+)(:([0-9]+))?(/.*)?$ ]] \
+    || { echo "Con --resolver, la URL tiene que ser <esquema>://<nombre>[:<puerto>][/<ruta>]: $1" >&2; exit 4; }
+  nombre=${BASH_REMATCH[2]}
+  puerto=${BASH_REMATCH[4]:-$([ "${BASH_REMATCH[1]}" = https ] && echo 443 || echo 80)}
+  octeto='(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])'
+  [[ "$resolver" =~ ^$octeto\.$octeto\.$octeto\.$octeto$ ]] \
+    || { echo "--resolver necesita una dirección IPv4, no un nombre: $resolver" >&2; exit 4; }
+fi
 TIEMPO_MAXIMO=${TIEMPO_MAXIMO:-10}
 REINTENTOS=${REINTENTOS:-5}
 ESPERA_REINTENTO=${ESPERA_REINTENTO:-10}
@@ -66,6 +89,7 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 opciones_curl=(-sS --fail --max-time "$TIEMPO_MAXIMO" -o "$T/cuerpo")
 if [ "$inseguro" = 1 ]; then opciones_curl+=(--insecure); fi
+if [ -n "$resolver" ]; then opciones_curl+=(--resolve "$nombre:$puerto:$resolver"); fi
 
 codigo=0
 reintentos_1=0
@@ -98,6 +122,8 @@ obtener() {
 }
 # El error de curl es su línea «curl: (n) ...»: algunos, como el de certificado, siguen con una explicación
 error_curl() { grep -m 1 -E '^curl: \([0-9]+\)' "$T/error" || grep -v '^[[:space:]]*$' "$T/error" | tail -n 1; }
+
+if [ -n "$resolver" ]; then echo "Resolución: $nombre:$puerto → $resolver (--resolver), sin DNS"; fi
 
 # ---------- 1. Disponibilidad ----------
 ruta=/api/v1/muscle-groups/

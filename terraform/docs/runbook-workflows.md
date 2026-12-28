@@ -290,9 +290,29 @@ Lo comprueban los propios workflows, como primer paso, con `scripts/comprobar-co
   - Si son idénticas, el workflow sigue.
   - Si difieren, el workflow falla antes de escribir ninguna marca y lista los archivos cambiados. Esa ejecución no es de la serie y no deja artefacto de mediciones.
   - Para seguir con un cambio legítimo hay que crear antes la etiqueta siguiente.
+- **Sin acceso al repositorio:** fuera de un repositorio git, o en un clon superficial sin etiquetas, como el checkout por defecto de GitHub Actions, termina con `2` y el workflow falla. No se puede saber si hay congelación, así que no pasa como ajuste. Los workflows hacen el checkout con `fetch-depth: 0`. Límite: un clon completo sin etiquetas (`git clone --no-tags`) no se distingue de un repositorio sin congelación y pasa como ajuste.
 - **Registro:** el resultado queda en el registro y en el resumen de la ejecución, con la etiqueta y el commit comparados.
 
 Para comprobarlo antes de lanzar una ejecución: `bash scripts/comprobar-congelacion.sh <commit>` desde la raíz del repositorio, con las etiquetas descargadas (`git fetch --tags`).
+
+El mismo script comprueba la serie de la recuperación en AWS con `--serie recuperacion`, contra sus etiquetas `recuperacion-<n>` y sus propias rutas, que están en el script: `bash scripts/comprobar-congelacion.sh --serie recuperacion [<commit>]`. Sin `--serie`, la serie es `ciclo-automatizado`. Códigos de salida: `0` sin etiqueta de la serie o sin diferencias; `1` con diferencias; `2` si la serie o el commit no son válidos, la etiqueta no se puede leer o no hay acceso al repositorio.
+
+**Validación de la congelación.** `scripts/validar-comprobar-congelacion.sh` ejecuta el script en repositorios git temporales, con etiquetas y cambios en las rutas de las dos series. Se lanza sin red ni credenciales, y por defecto deja el registro en `/tmp`:
+```bash
+bash scripts/validar-comprobar-congelacion.sh
+SALIDA=mediciones/evidencias/validacion-comprobar-congelacion-<épica> bash scripts/validar-comprobar-congelacion.sh   # para registrar una evidencia
+```
+- **Requisitos:** bash y git.
+- **Casos:** 29, todos en el propio script:
+  - 3 de ajuste;
+  - 6 controles negativos: cambios fuera de las rutas o solo en las de la otra serie;
+  - 11 diferencias, también de modo, de archivos nuevos o borrados y de las rutas de las dos series;
+  - 3 de la etiqueta de referencia: orden numérico, etiqueta ligera y commit explícito;
+  - 4 entradas no válidas, entre ellas un commit que no existe cuando no hay etiquetas: el commit se valida antes de buscarla;
+  - 2 sin acceso al repositorio.
+- **Acierto:** el código de salida es el esperado y la salida tiene la línea esperada del caso.
+- **Registro:** `${SALIDA}.tsv`, con una línea por caso. La cabecera lleva los blobs del script y del arnés, el commit del repositorio, la versión de git, la fecha y los recuentos por clase. Si el registro ya existe, el arnés no lo sobrescribe y termina con `2`.
+- **Código de salida:** `0` si todos los casos dan lo esperado, `1` si alguno no, y `2` si falta una herramienta, no se pudo preparar un caso o el registro ya existe.
 
 ### Después de la congelación
 - **Toda ejecución cuenta, también las que fallan.** Una ejecución con la marca `abortada <paso>` se recoge con el apartado 6 y entra en los indicadores como fallida. No se descarta ni se sustituye por una repetición.
