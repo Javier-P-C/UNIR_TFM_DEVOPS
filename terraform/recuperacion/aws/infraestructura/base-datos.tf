@@ -23,11 +23,12 @@ locals {
   puerto_base_datos = tonumber(data.aws_ssm_parameter.base_datos["DB_PORT"].insecure_value)
 }
 
+# Sin el prefijo sg- en el nombre: AWS lo reserva para los identificadores de grupo
 resource "aws_security_group" "base_datos" {
-  name        = "sg-${local.nombre}-base-datos"
+  name        = "${local.nombre}-base-datos"
   description = "PostgreSQL de la recuperacion: solo desde el cluster"
   vpc_id      = aws_vpc.entorno.id
-  tags        = { Name = "sg-${local.nombre}-base-datos" }
+  tags        = { Name = "${local.nombre}-base-datos" }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "postgresql_desde_cluster" {
