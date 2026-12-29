@@ -195,7 +195,7 @@ Pendiente:
 
 - Pipeline de CI/CD: construir y subir las imágenes, y crear y destruir los entornos desde GitHub Actions.
 - Respaldo de producción a S3 antes de destruir el entorno, como paso del workflow de destrucción. Mientras no exista, destruir `prod` pierde los datos escritos desde la última restauración.
-- Entorno de recuperación en AWS (EKS).
+- Recuperación en AWS. El entorno de recuperación (EKS y RDS, en `terraform/recuperacion/aws/`) y la capa de datos (sondeo, respaldo, restauración y contraste, en `scripts/recuperacion/`) están construidos y validados. Queda pendiente el procedimiento de recuperación: el workflow, el runbook manual y la conmutación del tráfico.
 
 ## Puesta en marcha local
 
@@ -296,7 +296,7 @@ Documentos históricos, válidos en su commit y no en HEAD:
 - [k8s/docs/runbook-linea-base-produccion.md](k8s/docs/runbook-linea-base-produccion.md): línea base manual del entorno de producción, con la que se midió el ciclo manual, etiqueta `linea-base-manual`.
 
 ## Infraestructura
-La carpeta `terraform/` contiene la infraestructura como código: una capa base persistente en Azure y AWS, y una capa de entorno que crea y destruye cada entorno (`dev` y `prod` en Azure, con el mismo código y distintos valores; más adelante, el de recuperación en AWS). La zona DNS está en AWS Route 53. Estructura, decisiones y notas de seguridad: [terraform/README.md](terraform/README.md).
+La carpeta `terraform/` contiene la infraestructura como código: una capa base persistente en Azure y AWS, y una capa de entorno que crea y destruye cada entorno (`dev` y `prod` en Azure, con el mismo código y distintos valores, y el de recuperación en AWS, en `terraform/recuperacion/aws/`). La zona DNS está en AWS Route 53. Estructura, decisiones y notas de seguridad: [terraform/README.md](terraform/README.md).
 
 ## Scripts
 Scripts auxiliares del proyecto, en `scripts/`:
@@ -304,11 +304,13 @@ Scripts auxiliares del proyecto, en `scripts/`:
 - `comprobar-entornos.sh`: compara cada entorno con `terraform/entorno/especificacion.json`: el código (mismo código, mismos proveedores, estado atado a cada directorio y catálogo de referencia al día), las variables, los módulos, los controles de seguridad y los registros del último ciclo de cada entorno. Lo ejecuta en cada pull request el workflow `.github/workflows/comprobar-entornos.yml`.
 - `validar-comprobar-entornos.sh`: valida `comprobar-entornos.sh` inyectando fallos controlados en copias temporales del repositorio.
 - `verificar-funcional.sh`: comprueba la aplicación publicada: disponibilidad, consulta filtrada a la API y datos persistidos frente a una referencia. Lo ejecutan la verificación del workflow de despliegues y el paso 9 de un ciclo.
-- `validar-verificar-funcional.sh`: valida `verificar-funcional.sh` contra una API simulada en local. Es el único script que necesita `openssl`.
+- `validar-verificar-funcional.sh`: valida `verificar-funcional.sh` contra una API simulada en local. Necesita `openssl`, como `validar-recuperacion-datos.sh`.
 - `verificar-equivalencia.sh`: comprueba que un entorno en pie es el que declara, en cinco dimensiones: recursos, configuración efectiva, versiones, conectividad y funcionamiento. Deja un registro con una fila por comprobación. Lo ejecuta el paso 9 de un ciclo.
 - `validar-verificar-equivalencia.sh`: valida `verificar-equivalencia.sh` con sustitutos de las herramientas de la nube y datos de ejemplo de un entorno correcto.
 - `comprobar-congelacion.sh`: comprueba que lo que participa en una serie medida es idéntico a lo de su última etiqueta de congelación: el ciclo de Azure (`ciclo-automatizado-<n>`) o la recuperación en AWS (`recuperacion-<n>`, con `--serie recuperacion`). Es el primer paso de los workflows de la serie.
 - `validar-comprobar-congelacion.sh`: valida `comprobar-congelacion.sh` en repositorios git temporales, con etiquetas y cambios controlados.
+- `recuperacion/`: los datos de la recuperación en AWS. Son el sondeo de pérdida de datos en el origen (`sondeo.sh`), el respaldo a S3 con instantánea exportada y manifiesto (`respaldo.sh`), la restauración en RDS comparada con el manifiesto (`restaurar.sh`) y el contraste del sondeo entre las dos bases (`contrastar-sondeo.sh`). Ver «Recuperación en AWS: datos» en [terraform/README.md](terraform/README.md).
+- `validar-recuperacion-datos.sh`: valida los scripts de `recuperacion/` sin ninguna nube, contra dos PostgreSQL 18 en Docker y con dobles de las herramientas de la nube en `validar-recuperacion-datos/`. Tiene una pasada previa, `--permisiva`, contra una copia de los scripts que lo acepta todo: todos los casos de fallo tienen que fallar.
 
 ## Conexión nube - github
 ### Entornos y variables en GitHub

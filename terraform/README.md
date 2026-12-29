@@ -362,7 +362,7 @@ Para registrar una evidencia, `SALIDA` se pone a mano, desde la raíz del reposi
 ```bash
 SALIDA=mediciones/evidencias/validacion-verificar-funcional-<épica> bash scripts/validar-verificar-funcional.sh
 ```
-- **Requisitos:** bash, git, curl y jq, más `python3` para la API simulada y `openssl` para los certificados de los casos HTTPS: uno autofirmado y una CA de prueba con certificados para `funcional.invalid` y `otro.invalid`. Es el único script del repositorio que necesita `openssl`.
+- **Requisitos:** bash, git, curl y jq, más `python3` para la API simulada y `openssl` para los certificados de los casos HTTPS: uno autofirmado y una CA de prueba con certificados para `funcional.invalid` y `otro.invalid`. Con `validar-recuperacion-datos.sh`, son los dos scripts del repositorio que necesitan `openssl`.
 - **Casos:** 43, todos en el propio script:
   - 34 fallos inyectados: entradas no válidas, cada camino de las tres comprobaciones, reintentos agotados e intentos que no contestan;
   - 9 controles negativos, entre ellos los reintentos que acaban bien.
@@ -558,3 +558,83 @@ Se destruye antes que la infraestructura (ver «Orden de destrucción»). Al bor
   - no restaura los datos: la restauración es un paso propio antes de este apply. El Job de migraciones encuentra el esquema ya aplicado.
 - **Certificado:** con DNS-01 se pide en cuanto existen los emisores, sin esperar a ningún registro DNS, y el apply espera a que esté `Ready`.
 - **Destrucción:** antes de desinstalar Envoy Gateway, espera a que desaparezca el Service LoadBalancer del proxy, y con él el NLB. Si quedara el NLB, la VPC no se podría borrar con la infraestructura.
+
+## Recuperación en AWS: datos
+Los scripts de `scripts/recuperacion/` toman el respaldo de la base de origen, que es la de prod en Azure, lo restauran en RDS y miden cuántos datos se pierden. Se ejecutan desde la terminal, con sesión en las dos nubes, y no usan Terraform. La restauración va antes del apply de la aplicación de AWS.
+
+| Script | Qué hace |
+|---|---|
+| `sondeo.sh iniciar` | Lanza en el clúster de origen el pod `sondeo`, que ejecuta `bucle-sondeo.sh`: crea `public.sondeo` y escribe una fila por segundo, numerada y con la hora de la base. Mide el periodo real con las filas 1 a 6 y deja la marca «sondeo inicio» |
+| `respaldo.sh` | Pide los conteos a la API del origen, exporta una instantánea, calcula con ella el estado de la base (`estado-base.sql`) y lanza `pg_dump --snapshot`. Sube a S3 el volcado, los conteos y el manifiesto, y deja las marcas «respaldo inicio» y «respaldo fin» |
+| `sondeo.sh parar` | Marca t0, para el sondeo y registra la última fila escrita (n) y el desfase entre el reloj de quien ejecuta y el de la base |
+| `restaurar.sh` | Restaura en RDS el volcado del manifiesto y compara el resultado con el estado del manifiesto (`comparar-estado.sh`) |
+| `contrastar-sondeo.sh` | Lee el sondeo en las dos bases y decide con `contrastar-filas.sh` qué filas se recuperaron, cuáles no y cuánto se perdió |
+
+`bucle-sondeo.sh`, `estado-base.sql`, `comparar-estado.sh` y `contrastar-filas.sh` son piezas de los otros. Las dos últimas solo leen archivos, para poder comprobarlas sin nubes.
+
+- **Orden de una ejecución:** `sondeo.sh iniciar`, `respaldo.sh`, `sondeo.sh parar`, `restaurar.sh`, el apply de la aplicación de AWS con los conteos del respaldo, la verificación funcional con `--resolver` y `contrastar-sondeo.sh`. El contraste va al final, con el origen todavía en pie, porque lee de él todas las filas escritas.
+- **Entradas:** variables de entorno, ninguna sensible. Cada script lista las suyas en la cabecera:
+  - origen: `SUSCRIPCION`, `GRUPO_RECURSOS`, `CLUSTER`, `NAMESPACE`, `IMAGEN`, `SECRETO_NOMBRE`, `SECRETO_CLAVE`, `PG_HOST`, `PG_PUERTO`, `DB_USUARIO` y `DB_NOMBRE`, con los mismos valores que recibe `restaurar-respaldo.sh` en la aplicación de Azure;
+  - destino: `CLUSTER_AWS`, `NAMESPACE_AWS`, `PREFIJO_PARAMETROS` y `PREFIJO_SECRETOS` (los `AWS_PARAMETERS_PREFIX` y `AWS_SECRETS_PREFIX` del backend) y `AWS_REGION`. Las dos primeras llevan el sufijo `_AWS` para convivir en la misma sesión con las del origen;
+  - respaldo: `BUCKET`, el de respaldos de la capa base de AWS, `HOST_PUBLICO` y `EMISOR_CERTIFICADO`. `restaurar.sh` toma las `RESPALDO_*` de `respaldo.env`;
+  - ejecución: `EJECUCION` y `TRABAJO`, la carpeta de la ejecución, con su `marcas.tsv`.
+- **Marcas,** en `$TRABAJO/marcas.tsv`, con `recuperacion` en la tercera columna:
+  - «sondeo inicio», cuando se confirma que el sondeo escribe;
+  - «respaldo inicio», la hora de quien ejecuta en el instante en que se exporta la instantánea. Es la frontera de los datos, no el comienzo del script;
+  - «respaldo fin». `respaldo.sh` escribe sus dos marcas solo si termina bien: un intento fallido no deja marcas;
+  - «t0», la hora de quien ejecuta justo antes del aviso de parada. `sondeo.sh parar` la escribe en cuanto la tiene, aunque algo falle después, y no escribe otra si ya hay una.
+- **Respaldo en S3:**
+  - prefijo `prod/recuperacion/<EJECUCION>/`, con `respaldo.dump`, `conteos.json` y `manifiesto.json`;
+  - el prefijo tiene que estar sin usar, sin objetos, versiones ni marcas de borrado, y nada se sobrescribe (`--if-none-match '*'`). Si falla después de subir algo, la ejecución se repite con otro identificador;
+  - el manifiesto lleva la clave, el `VersionId`, el sha256 y el tamaño de los otros dos, así que para restaurar basta con el manifiesto y su `VersionId`;
+  - `$TRABAJO/respaldo/respaldo.env`, para cargar con `.`, deja las `RESPALDO_*` de `restaurar.sh` y `CONTEOS_CLAVE` y `CONTEOS_VERSION`, que son `TF_VAR_conteos_clave` y `TF_VAR_conteos_version` de la aplicación.
+- **Instantánea:** una sola sesión de `psql`, en un pod del clúster de origen, abre una transacción `REPEATABLE READ` de solo lectura y exporta su instantánea. En esa transacción calcula el estado y lanza `pg_dump --snapshot`. El volcado y el estado ven los mismos datos, así que el manifiesto sabe hasta qué fila del sondeo entra en el volcado (k). Lo que se escribe mientras dura el volcado no entra.
+- **Dos fuentes de conteos:** `conteos.json` sale de la API del origen, y el conteo de cada tabla del manifiesto sale de la instantánea. Son dos caminos distintos, así que una divergencia queda a la vista: la restauración compara RDS con el estado del manifiesto, y la verificación funcional compara la API restaurada con `conteos.json`. Los conteos se piden antes de la instantánea: sin conteos no hay respaldo.
+- **Restauración:**
+  - lee la conexión de donde la lee el backend: `DB_HOST`, `DB_PORT`, `DB_USER` y `DB_NAME` en Parameter Store, y `DB_PASSWORD` en Secrets Manager;
+  - **guarda:** si RDS ya tiene `django_migrations`, no restaura, lo dice y pasa a comparar;
+  - sin esquema, comprueba el sha256 y el tamaño del volcado antes de `pg_restore`, que va en una sola transacción, como en Azure;
+  - termina con `0` solo si la base coincide con el manifiesto: las mismas migraciones, las mismas tablas con los mismos conteos (una tabla que falta no cuenta como vacía) y el sondeo de 1 a k.
+- **Sondeo:**
+  - escribe al ritmo de 1 s con una conexión nueva por fila. Si la base no responde, reintenta la misma fila, y `ON CONFLICT DO NOTHING` evita duplicados;
+  - se para con un archivo de aviso que `parar` crea dentro del pod, y el bucle termina en la vuelta siguiente;
+  - la tabla queda en el origen y entra en el volcado: la base restaurada la tiene con las filas 1 a k. La aplicación no la usa;
+  - `iniciar` se niega si la tabla ya tiene filas: cada ejecución empieza con ella vacía.
+- **Tolerancia de 2 s,** la misma en los dos bordes:
+  - **frontera:** la fila k queda a 2 s o menos antes de la instantánea. Si no, el sondeo no escribía cuando se tomó el respaldo y el límite inferior de la pérdida sería falso. Lo comprueban `respaldo.sh` y el contraste;
+  - **parada:** la fila n queda a 2 s o menos de t0, las dos en el reloj de la base. Si no, el sondeo dejó de escribir antes y la pérdida observada saldría menor que la real. `sondeo.sh parar` avisa y el contraste falla;
+  - el periodo del bucle es el mínimo de los dos bordes. `iniciar` lo mide y deja en `$TRABAJO/sondeo-inicio.json` el margen hasta la tolerancia, con un `AVISO` si se agota.
+- **Contraste:**
+  - exige que lo escrito vaya de 1 a n sin huecos, que lo recuperado sea exactamente el tramo de 1 a k con los mismos `escrito_en`, las dos guardas, y que cada marca sea la hora que registró su script;
+  - da dos pérdidas: la observada, `escrito_en(n) − escrito_en(k)` en el reloj de la base, y la de las marcas, `t0 − «respaldo inicio»` en el de quien ejecuta;
+  - desglosa su diferencia sin resto: `marcas − observada = resolución − latencias + bordes`. La resolución es el truncamiento de las marcas al segundo; las latencias, lo que va de cada frontera a su marca; los bordes, la parada y la frontera. El desfase de los relojes no interviene, porque cada pérdida es una resta dentro de un solo reloj;
+  - **la precisión se mide en cada ejecución:** el desglose y su cota, `1 s + |bordes| + latencias`, salen de las horas de esa ejecución. Las latencias dependen de lo que tarda `kubectl exec` hasta el clúster de origen, así que la terminal y un ejecutor de GitHub dan valores distintos;
+  - deja en `$TRABAJO/contraste/` las filas leídas, `contraste.json` y `contraste.txt`.
+- **Secretos:**
+  - en el origen, la contraseña llega a los pods desde el Secret de la base, no desde la definición del pod;
+  - en EKS no hay Secret de la base. `restaurar.sh` y `contrastar-sondeo.sh` crean uno temporal con `kubectl create`, que no copia la contraseña en la anotación last-applied, y lo borran al salir, también si algo falla. La contraseña pasa por la entrada estándar de los comandos, nunca por sus argumentos;
+  - el volcado contiene los datos y el hash de la contraseña del superusuario. En el pod va en un volumen en memoria y en quien ejecuta, en un directorio temporal que se borra al salir: no se guarda en `$TRABAJO`.
+- **Requisitos:** bash, `az` con sesión, la CLI de AWS v2 con sesión, kubectl, jq, curl y las coreutils de GNU.
+- **Código de salida:** `0` si el script hace lo suyo y lo comprueba; `1` si no; `2` si una entrada no es válida o falta una herramienta, y entonces no toca nada.
+
+**Validación de los datos.** `scripts/validar-recuperacion-datos.sh` ejecuta los scripts sin ninguna nube: los que deciden, sobre archivos preparados, y los demás contra dos PostgreSQL 18 en Docker, origen y destino. Los dobles de `az`, `aws`, `kubectl` y `curl` están en `scripts/validar-recuperacion-datos/`: el de `kubectl` convierte cada pod en un contenedor, y el de `aws` simula S3 con versiones, Parameter Store y Secrets Manager. Tarda unos 10 minutos. Se lanza desde la raíz del repositorio, primero la pasada previa y después la buena:
+```bash
+bash scripts/validar-recuperacion-datos.sh --permisiva mediciones/evidencias/validacion-recuperacion-datos-<épica>-previa.tsv
+bash scripts/validar-recuperacion-datos.sh mediciones/evidencias/validacion-recuperacion-datos-<épica>.tsv
+```
+- **Requisitos:** bash, git, jq, docker con la imagen `postgres:18`, openssl, timeout, base64 y las coreutils de GNU.
+- **Casos:** 64, todos en el propio script, en cuatro grupos:
+  - A, la comparación con el manifiesto (casos 1 a 19);
+  - B, el contraste, con los dos relojes desfasados 0,3 s: el desfase no debe aparecer en ningún resultado (20 a 41, 63 y 64);
+  - C, los scripts enteros contra los dos servidores, con SSL, un usuario que no es superusuario y el destino en otra zona horaria (42 a 54 y 60 a 62);
+  - D, lo que los scripts hacen con la nube, sobre los registros de los dobles (55 a 59).
+
+  Son 47 fallos inyectados y 17 controles negativos. El 42 fuerza escrituras durante el volcado con un bloqueo de 12 s; si aun así no las hubiera, el caso no es concluyente.
+- **Pasada previa:** con `--permisiva`, los mismos casos contra una copia de los scripts que lo acepta todo. Tienen que fallar todos los casos de fallo inyectado: el que pasara no probaría nada. Su registro va junto al de la pasada buena.
+- **Registro:** el archivo del argumento; sin él, solo el resumen en la salida. **Si ya existe, se sobrescribe**, así que el nombre tiene que ser nuevo. La cabecera lleva:
+  - el blob de cada archivo de `scripts/recuperacion/`, el del arnés y los de sus dobles;
+  - el commit del repositorio y los cambios locales;
+  - las herramientas, el digest de la imagen, el modo, la fecha y los recuentos.
+
+  Después viene una línea por caso, con lo esperado, lo obtenido y el resultado. Con `CONSERVAR_TEMPORAL=1` se conservan los registros de cada caso en el directorio temporal.
+- **Código de salida:** `0` si todos los casos dan lo esperado (con `--permisiva`, si fallan todos los de fallo); `1` si alguno no; `3` si ninguno falla pero alguno no es concluyente; `2` si falta algo para empezar.

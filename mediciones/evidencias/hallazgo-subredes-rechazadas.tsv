@@ -1,0 +1,41 @@
+# documento	Llamadas CreateSubnet de los dos applies de terraform/recuperacion/aws/infraestructura (ejecuciones 28-12-2026-a y 29-12-2026-a), copiadas del historial de eventos de CloudTrail, y las filas de subred que scripts/inventario-recursos.sh encontró después de cada destrucción.
+# hallazgo	En los dos applies, Terraform lanza las seis CreateSubnet de red.tf en el mismo segundo y EC2 rechaza cuatro con Client.RequestLimitExceeded; cada día son otras cuatro. El proveedor las reintenta, las cuatro se crean entre 2 y 4 s después y el apply termina con las seis subredes. La API de etiquetado, de la que lee la parte 2 del inventario, conserva además una entrada por cada llamada rechazada, con un identificador de subred que no devolvió ninguna llamada y que EC2 no conoce. Después de la destrucción, el inventario las cuenta como residuos hasta que la API las purga, horas más tarde. Lo reproducen las dos ejecuciones.
+# criterio	Una fila por evento CreateSubnet de cada ventana (registro llamada) y una por fila de subred de la ejecución en su inventario-despues.tsv (registro inventario). name: la etiqueta Name de la petición, o la que daba la API de etiquetado para la fila del inventario. en_logs_de_terraform: si el identificador está en algún log de Terraform de la ejecución; en las llamadas con éxito, en una línea «Creation complete» del apply. ec2: describe-subnets de cada identificador del inventario en la fecha de la cabecera.
+# llamadas	aws cloudtrail lookup-events con EventName=CreateSubnet en us-east-1, ventanas 2026-12-28T23:10:00Z a 23:30:00Z y 2026-12-29T19:50:00Z a 20:10:00Z. Todas las hace el mismo usuario IAM con Terraform 1.17.1 y terraform-provider-aws/6.75.0, y llevan en la petición las etiquetas entorno=recuperacion y ejecucion=<ejecución>. CloudTrail guarda el historial 90 días: estas llamadas dejan de estar hacia el 2027-03-28.
+# filas del inventario	inventario-despues.tsv de cada ejecución, tomado al terminar la destrucción (2026-12-29T00:23:20Z y 2026-12-29T21:35:51Z): las filas subnet/ con entorno recuperacion y la ejecución en sus etiquetas. El Name de las de 28-12-2026-a se consultó en la API de etiquetado el 2026-12-29T00:34:47Z; el de las de 29-12-2026-a no se consultó mientras estaban.
+# correspondencia	28-12-2026-a: los Name de las 4 filas del inventario son los de las 4 llamadas rechazadas, uno a uno. 29-12-2026-a: 4 llamadas rechazadas y 4 filas, con la etiqueta de la ejecución.
+# purga	28-12-2026-a, destrucción terminada a las 2026-12-29T00:22Z: las 4 filas seguían a las 00:34:47Z y no quedaba ninguna a las 06:00Z. 29-12-2026-a, destrucción terminada a las 21:24:54Z: 4 a las 21:35:51Z, 3 a las 21:48:37Z, 2 a las 21:51:11Z y ninguna a las 23:11:16Z.
+# configuracion	terraform/recuperacion/aws/infraestructura/red.tf, blob 0d838ab4cae0, sin cambios desde su único commit, d90daa3 (2026-12-28T06:41Z), anterior a los dos applies
+# commit del repositorio	24d0491
+# cambios locales en lo verificado	0
+# herramientas	aws-cli 2.44.9, jq 1.6, bash 5.1.16
+# fecha	2026-12-29T23:11:16Z
+ejecucion	registro	hora	resultado	cidr	zona	name	subred	id_evento	id_peticion	en_logs_de_terraform	ec2
+28-12-2026-a	llamada	2026-12-28T23:14:30Z	ok	10.20.0.0/22	us-east-1a	snet-cluster-us-east-1a	subnet-0ad462eae018596e7	9203bcba-e934-484e-b241-1b18f40d285d	46b3e568-f4a1-474a-b617-e7709ac7e7a3	si	-
+28-12-2026-a	llamada	2026-12-28T23:14:30Z	ok	10.20.4.0/24	us-east-1a	snet-base-datos-us-east-1a	subnet-02904df4aa80b23c5	15447c53-4395-49f5-8eb2-ed17f2592685	a21db374-c83b-472c-ba65-3292a04b4b35	si	-
+28-12-2026-a	llamada	2026-12-28T23:14:30Z	Client.RequestLimitExceeded	10.20.12.0/24	us-east-1a	snet-publica-us-east-1a	-	a7b756a9-2ddd-42b3-9b0a-1e09a74abdda	01a7ee30-e1d2-49f1-a2ff-6a0a5839c8ed	-	-
+28-12-2026-a	llamada	2026-12-28T23:14:30Z	Client.RequestLimitExceeded	10.20.13.0/24	us-east-1b	snet-publica-us-east-1b	-	abf22f41-206f-4fb1-8257-80137fa3526c	1ecb6a96-1cbf-44f1-a5af-98c0a727c8bc	-	-
+28-12-2026-a	llamada	2026-12-28T23:14:30Z	Client.RequestLimitExceeded	10.20.5.0/24	us-east-1b	snet-base-datos-us-east-1b	-	54fa853d-dd7e-4b5a-b623-d6c30dca5c22	7da24073-e7da-4ee1-9279-760f78666159	-	-
+28-12-2026-a	llamada	2026-12-28T23:14:30Z	Client.RequestLimitExceeded	10.20.8.0/22	us-east-1b	snet-cluster-us-east-1b	-	524b1edd-0cb0-4433-9124-0b5ebf9f09c4	855d6665-bda0-4784-a954-713f8e279aff	-	-
+28-12-2026-a	llamada	2026-12-28T23:14:32Z	ok	10.20.12.0/24	us-east-1a	snet-publica-us-east-1a	subnet-04a0c825e88296576	daa277ed-1e58-4742-bd87-1a500c4b7ffe	961d7221-0550-4c35-8e74-31bbfbcd8f2e	si	-
+28-12-2026-a	llamada	2026-12-28T23:14:32Z	ok	10.20.13.0/24	us-east-1b	snet-publica-us-east-1b	subnet-06e89d1a7b99143da	aa1004f4-25c0-4f54-9437-020fc89cfb4c	a3c77e0a-bb6e-418c-a4d9-8e6fd5576bb4	si	-
+28-12-2026-a	llamada	2026-12-28T23:14:33Z	ok	10.20.5.0/24	us-east-1b	snet-base-datos-us-east-1b	subnet-0d26623b6abc9d77b	07456b44-0ecf-47f4-b344-24b2d159009f	dffcda37-3e62-4a45-900c-ee1ee2a7bed9	si	-
+28-12-2026-a	llamada	2026-12-28T23:14:33Z	ok	10.20.8.0/22	us-east-1b	snet-cluster-us-east-1b	subnet-05008299cf24efbb8	38f997ab-c59c-4450-88e7-8fe213f3dabf	ee74f2fa-f351-45a9-8659-eece12f82202	si	-
+28-12-2026-a	inventario	2026-12-29T00:23:20Z	-	-	-	snet-publica-us-east-1b	subnet-0189761ee610e8998	-	-	no	InvalidSubnetID.NotFound
+28-12-2026-a	inventario	2026-12-29T00:23:20Z	-	-	-	snet-publica-us-east-1a	subnet-0e31a3e3268ea7550	-	-	no	InvalidSubnetID.NotFound
+28-12-2026-a	inventario	2026-12-29T00:23:20Z	-	-	-	snet-cluster-us-east-1b	subnet-0b7a966ce888e5200	-	-	no	InvalidSubnetID.NotFound
+28-12-2026-a	inventario	2026-12-29T00:23:20Z	-	-	-	snet-base-datos-us-east-1b	subnet-01143bf76b4cc28a4	-	-	no	InvalidSubnetID.NotFound
+29-12-2026-a	llamada	2026-12-29T19:54:19Z	ok	10.20.13.0/24	us-east-1b	snet-publica-us-east-1b	subnet-0622a6a6fe9972d89	babe3981-2fef-4f41-9357-afae8b0c2df4	c73f7209-8971-4140-80a7-cf960106c746	si	-
+29-12-2026-a	llamada	2026-12-29T19:54:19Z	ok	10.20.8.0/22	us-east-1b	snet-cluster-us-east-1b	subnet-07f0b538f9a795900	0eb55428-06d7-4c13-aad8-7001d32fb294	a863e4f4-ef6e-4c85-930d-17531263b626	si	-
+29-12-2026-a	llamada	2026-12-29T19:54:19Z	Client.RequestLimitExceeded	10.20.0.0/22	us-east-1a	snet-cluster-us-east-1a	-	002a7117-9199-447b-84c2-ca335b04d9df	a8b32f35-aec4-492d-b6d9-078b674678dd	-	-
+29-12-2026-a	llamada	2026-12-29T19:54:19Z	Client.RequestLimitExceeded	10.20.12.0/24	us-east-1a	snet-publica-us-east-1a	-	2bad89dd-f764-432d-81cf-833861f8d44c	37ec01c3-7a66-4db0-a9a0-e5b52d3b624f	-	-
+29-12-2026-a	llamada	2026-12-29T19:54:19Z	Client.RequestLimitExceeded	10.20.4.0/24	us-east-1a	snet-base-datos-us-east-1a	-	874e9863-e8ec-4276-9035-029476d149f6	4d7923ab-7cd5-441b-8a6c-47e610152dea	-	-
+29-12-2026-a	llamada	2026-12-29T19:54:19Z	Client.RequestLimitExceeded	10.20.5.0/24	us-east-1b	snet-base-datos-us-east-1b	-	8e0eaf77-e6fa-4b4f-8ddb-ec05332ffbc9	aaa65e24-95b8-4821-b749-aaf5a814bd2c	-	-
+29-12-2026-a	llamada	2026-12-29T19:54:21Z	ok	10.20.12.0/24	us-east-1a	snet-publica-us-east-1a	subnet-084abfdd41750be9a	3c469e0d-1c70-4d56-8d36-77c43e5d39ea	c5e6a332-588f-4dd6-9508-60e87f799467	si	-
+29-12-2026-a	llamada	2026-12-29T19:54:21Z	ok	10.20.5.0/24	us-east-1b	snet-base-datos-us-east-1b	subnet-055bd288520edd441	c259b4ad-a69e-4f96-8bed-4b5364295536	8a71c22e-a3df-4ad3-8b1c-cc725b8aba98	si	-
+29-12-2026-a	llamada	2026-12-29T19:54:22Z	ok	10.20.4.0/24	us-east-1a	snet-base-datos-us-east-1a	subnet-03a73dd04efe876e1	9c64797a-31aa-4d2c-9960-7bfd5f9d5890	684aaa6d-537d-4717-b073-03a2d2fa694d	si	-
+29-12-2026-a	llamada	2026-12-29T19:54:23Z	ok	10.20.0.0/22	us-east-1a	snet-cluster-us-east-1a	subnet-04358e5567a9174af	bbe4b03a-af42-49ab-ad83-dd2ae45d83e2	69f96297-0350-4560-b33f-05f209af68c3	si	-
+29-12-2026-a	inventario	2026-12-29T21:35:51Z	-	-	-	-	subnet-060fb0b289be874a1	-	-	no	InvalidSubnetID.NotFound
+29-12-2026-a	inventario	2026-12-29T21:35:51Z	-	-	-	-	subnet-0a7dea9946a1868de	-	-	no	InvalidSubnetID.NotFound
+29-12-2026-a	inventario	2026-12-29T21:35:51Z	-	-	-	-	subnet-0799504a34af9c938	-	-	no	InvalidSubnetID.NotFound
+29-12-2026-a	inventario	2026-12-29T21:35:51Z	-	-	-	-	subnet-02ad50a337dd4928f	-	-	no	InvalidSubnetID.NotFound
