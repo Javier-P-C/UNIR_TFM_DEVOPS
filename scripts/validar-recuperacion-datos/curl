@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Doble de curl para scripts/validar-recuperacion-datos.sh: la API del origen que consulta
+# respaldo.sh. Con DOBLE_API=ok (por defecto) escribe en -o la lista de $DOBLE_NUBE/api.json; con
+# DOBLE_API=vacia, una lista vacía; con DOBLE_API=500, falla como curl --fail ante un 500.
+# Registra cada llamada en $DOBLE_NUBE/llamadas.log.
+set -uo pipefail
+echo "curl $*" >>"$DOBLE_NUBE/llamadas.log"
+salida=""
+anterior=""
+for a in "$@"; do
+  [ "$anterior" = -o ] && salida=$a
+  anterior=$a
+done
+[ -n "$salida" ] || { echo "doble de curl: falta -o" >&2; exit 2; }
+case "${DOBLE_API:-ok}" in
+  ok) cp "$DOBLE_NUBE/api.json" "$salida" ;;
+  vacia) echo '[]' >"$salida" ;;
+  500) echo "curl: (22) The requested URL returned error: 500" >&2; exit 22 ;;
+  *) echo "doble de curl: DOBLE_API desconocido" >&2; exit 2 ;;
+esac

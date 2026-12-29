@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Doble de aws para scripts/validar-recuperacion-datos.sh, sobre archivos de $DOBLE_NUBE:
+#   s3api        list-object-versions, put-object (con versiones y --if-none-match '*'), head-object y
+#                get-object, en s3/<bucket>/<clave>/<versión>.datos y .tipo; actual guarda la última
+#                versión de cada clave. Cada subida se anota en subidas.log: clave y versión.
+#   ssm          get-parameters, en ssm/<nombre>.
+#   secretsmanager get-secret-value, en secretos/<nombre>: devuelve el valor como cadena JSON, que es lo
+#                que da la CLI con --query SecretString --output json.
+#   eks          update-kubeconfig: escribe en --kubeconfig un kubeconfig que el doble de kubectl
+#                reconoce como el clúster de AWS.
+# Registra cada llamada en $DOBLE_NUBE/llamadas.log. Nunca pasa un valor secreto por un argumento.
+set -uo pipefail
+n=$DOBLE_NUBE
+echo "aws $*" >>"$n/llamadas.log"
+servicio=${1:-}
+operacion=${2:-}
+shift 2 2>/dev/null || true
+
+bucket="" clave="" version="" prefijo="" cuerpo="" tipo="" ninguno="" secreto="" kubeconfig="" nombre=""
+nombres=()
+posicionales=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --bucket) bucket=$2; shift 2 ;;
+    --key) clave=$2; shift 2 ;;
+    --version-id) version=$2; shift 2 ;;
+    --prefix) prefijo=$2; shift 2 ;;
+    --body) cuerpo=$2; shift 2 ;;
+    --content-type) tipo=$2; shift 2 ;;
+    --if-none-match) ninguno=$2; shift 2 ;;
+    --secret-id) secreto=$2; shift 2 ;;
+    --kubeconfig) kubeconfig=$2; shift 2 ;;
+    --name) nombre=$2; shift 2 ;;
+    --names)
+      shift
+      while [ $# -gt 0 ] && [[ "$1" != --* ]]; do nombres+=("$1"); shift; done
+      ;;
+    --region | --query | --output | --checksum-algorithm) shift 2 ;;
+    --*) shift ;;
+    *) posicionales+=("$1"); shift ;;
+  esac
+done
+
+error() { echo "An error occurred ($1) when calling the $2 operation: $3" >&2; exit 254; }
+dir_clave() { echo "$n/s3/$bucket/$clave"; }
+
+case "$servicio $operacion" in
+  "s3api list-object-versions")
+    raiz="$n/s3/$bucket"
+    [ -d "$raiz" ] || { echo '{}'; exit 0; }
+    find "$raiz" -name actual -printf '%h\n' | sort | while IFS= read -r d; do
+      k=${d#"$raiz"/}
+      case "$k" in "$prefijo"*) ;; *) continue ;; esac
+      for f in "$d"/*.datos; do
+        v=$(basename "$f" .datos)
+        jq -n --arg k "$k" --arg v "$v" --arg a "$(cat "$d/actual")" '{Key: $k, VersionId: $v, IsLatest: ($v == $a)}'
+      done
+    done | jq -s 'if length == 0 then {} else {Versions: .} end'
+    ;;
+  "s3api put-object")
+    d=$(dir_clave)
+    if [ "$ninguno" = '*' ] && [ -f "$d/actual" ]; then
+      error PreconditionFailed PutObject "At least one of the pre-conditions you specified did not hold"
+    fi
+    mkdir -p "$d"
+    contador="$n/s3/contador"
+    v=$(($(cat "$contador" 2>/dev/null || echo 0) + 1))
+    echo "$v" >"$contador"
+    v="v$v"
+    cp "$cuerpo" "$d/$v.datos"
+    printf '%s' "$tipo" >"$d/$v.tipo"
+    echo "$v" >"$d/actual"
+    printf '%s\t%s\n' "$clave" "$v" >>"$n/subidas.log"
+    jq -n --arg v "$v" --arg e "$(md5sum "$cuerpo" | cut -d' ' -f1)" '{ETag: "\"\($e)\"", VersionId: $v}'
+    ;;
+  "s3api head-object" | "s3api get-object")
+    d=$(dir_clave)
+    [ -n "$version" ] || version=$(cat "$d/actual" 2>/dev/null)
+    [ -f "$d/$version.datos" ] || error 404 HeadObject "Not Found"
+    if [ "$operacion" = head-object ]; then
+      printf '%s\t%s\n' "$(stat -c %s "$d/$version.datos")" "$(cat "$d/$version.tipo")"
+    else
+      cp "$d/$version.datos" "${posicionales[0]}"
+      jq -n --arg v "$version" '{VersionId: $v}'
+    fi
+    ;;
+  "ssm get-parameters")
+    for p in "${nombres[@]}"; do
+      if [ -f "$n/ssm$p" ]; then
+        jq -n --arg nombre "$p" --rawfile valor "$n/ssm$p" '{encontrado: {Name: $nombre, Value: $valor, Type: "String"}}'
+      else
+        jq -n --arg nombre "$p" '{falta: $nombre}'
+      fi
+    done | jq -s '{Parameters: [.[] | .encontrado // empty], InvalidParameters: [.[] | .falta // empty]}'
+    ;;
+  "secretsmanager get-secret-value")
+    [ -f "$n/secretos/$secreto" ] || error ResourceNotFoundException GetSecretValue "Secrets Manager can't find the specified secret."
+    jq -n --rawfile valor "$n/secretos/$secreto" '$valor'
+    ;;
+  "eks update-kubeconfig")
+    [ -n "$kubeconfig" ] || { echo "doble de aws: falta --kubeconfig" >&2; exit 2; }
+    printf 'nube=aws\ncluster=%s\n' "$nombre" >"$kubeconfig"
+    ;;
+  *)
+    echo "doble de aws: no simula «$servicio $operacion»" >&2
+    exit 2
+    ;;
+esac

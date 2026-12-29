@@ -1,0 +1,203 @@
+#!/usr/bin/env bash
+# Doble de kubectl para scripts/validar-recuperacion-datos.sh: traduce a Docker lo que hacen con
+# kubectl los scripts de scripts/recuperacion/.
+#   - El clúster sale del kubeconfig ($KUBECONFIG), que escriben los dobles de az y aws: nube=azure o
+#     nube=aws. Un pod es el contenedor ${DOBLE_PREFIJO}-<nube>-<pod>, en la red $DOBLE_RED.
+#   - apply/create -f -: manifiestos en JSON (los de jq) o en YAML (los de los heredoc), con varios
+#     documentos separados por «---». Un Secret guarda sus datos en $DOBLE_NUBE/k8s/<nube>/secret/.
+#     Un Pod arranca su contenedor con el usuario 999, la imagen y el comando del manifiesto, sus
+#     variables (las de secretKeyRef, resueltas desde ese almacén) en un archivo --env-file, para que
+#     ningún valor secreto vaya en un argumento, y un tmpfs en /trabajo si el manifiesto monta ahí un
+#     volumen (el emptyDir en memoria).
+#   - delete pod: antes de borrar el pod «respaldo», guarda la hora de /trabajo/pg_dump.codigo, que es
+#     cuando terminó pg_dump, en $DOBLE_NUBE/fin-volcado.
+#   - get pod, wait, logs y exec, sobre el contenedor.
+# Registra cada llamada en $DOBLE_NUBE/llamadas.log, cada exec en exec.log y la vida de pods y
+# Secrets en estado.log.
+set -uo pipefail
+n=$DOBLE_NUBE
+echo "kubectl $*" >>"$n/llamadas.log"
+nube=$(sed -n 's/^nube=//p' "${KUBECONFIG:-/dev/null}" 2>/dev/null)
+[ -n "$nube" ] || { echo "doble de kubectl: el kubeconfig no es de un doble" >&2; exit 1; }
+contenedor() { echo "${DOBLE_PREFIJO}-$nube-$1"; }
+existe() { docker inspect "$(contenedor "$1")" >/dev/null 2>&1; }
+fase() {
+  local s
+  s=$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$(contenedor "$1")" 2>/dev/null) || return 1
+  case "$s" in
+    "running "*) echo Running ;;
+    "exited 0") echo Succeeded ;;
+    exited* | dead*) echo Failed ;;
+    *) echo Pending ;;
+  esac
+}
+no_existe() { echo "Error from server (NotFound): pods \"$1\" not found" >&2; exit 1; }
+
+# Líneas clave=valor de un manifiesto: kind, name, image, command (JSON), tmpfs, env, envsecret, data
+lineas_json() {
+  jq -r '
+    "kind=\(.kind)", "name=\(.metadata.name)",
+    (select(.kind == "Pod") | .spec.containers[0]
+      | "image=\(.image)", "command=\(.command | tojson)",
+        ((.volumeMounts // [])[] | select(.mountPath == "/trabajo") | "tmpfs=/trabajo"),
+        ((.env // [])[] | if .value != null then "env=\(.name)=\(.value)"
+                          else "envsecret=\(.name) \(.valueFrom.secretKeyRef.name) \(.valueFrom.secretKeyRef.key)" end))'
+}
+lineas_yaml() {
+  awk '
+    /^kind: / { print "kind=" $2 }
+    /^metadata:/ { meta = 1; next }
+    meta && /^  name: / { v = $0; sub(/^  name: */, "", v); gsub(/"/, "", v); print "name=" v; meta = 0 }
+    /^[a-z]/ { meta = 0 }
+    /^ *image: / { v = $0; sub(/^ *image: */, "", v); print "image=" v }
+    /^ *command: / { v = $0; sub(/^ *command: */, "", v); print "command=" v }
+    /^ *mountPath: \/trabajo *$/ { print "tmpfs=/trabajo" }
+    /^ *- name: PG[A-Z]+ *$/ { var = $3; ref = 0; next }
+    var != "" && /^ *value: / { v = $0; sub(/^ *value: */, "", v); gsub(/^"|"$/, "", v); print "env=" var "=" v; var = ""; next }
+    var != "" && /^ *valueFrom:/ { ref = 1; next }
+    ref && /^ *name: / { v = $0; sub(/^ *name: */, "", v); gsub(/"/, "", v); sec = v; next }
+    ref && /^ *key: / { v = $0; sub(/^ *key: */, "", v); gsub(/"/, "", v); print "envsecret=" var " " sec " " v; var = ""; ref = 0; next }
+    /^data:/ { datos = 1; next }
+    datos && /^  [A-Za-z_]+: / { v = $0; sub(/^  /, "", v); k = v; sub(/:.*/, "", k); sub(/^[^:]*: */, "", v); print "data=" k " " v }
+  '
+}
+
+crear_documento() {  # $1 = archivo con las líneas clave=valor de un documento
+  local kind nombre imagen comando tmpfs="" c entorno linea k v s clave
+  kind=$(sed -n 's/^kind=//p' "$1")
+  nombre=$(sed -n 's/^name=//p' "$1" | head -n 1)
+  case "$kind" in
+    Secret)
+      s="$n/k8s/$nube/secret/$nombre"
+      if [ -d "$s" ] && [ "$accion" = create ]; then
+        echo "Error from server (AlreadyExists): secrets \"$nombre\" already exists" >&2; return 1
+      fi
+      mkdir -p "$s"
+      while IFS= read -r linea; do
+        k=${linea#data=}; v=${k#* }; k=${k%% *}
+        printf '%s' "$v" | base64 -d >"$s/$k" || return 1
+      done < <(grep '^data=' "$1")
+      echo "secret creado $nube $nombre" >>"$n/estado.log"
+      ;;
+    Pod)
+      c=$(contenedor "$nombre")
+      if existe "$nombre"; then
+        echo "Error from server (AlreadyExists): pods \"$nombre\" already exists" >&2; return 1
+      fi
+      imagen=$(sed -n 's/^image=//p' "$1")
+      comando=$(sed -n 's/^command=//p' "$1")
+      grep -q '^tmpfs=' "$1" && tmpfs="--tmpfs=/trabajo:rw,mode=1777"
+      entorno="$n/env/$c.env"
+      mkdir -p "$n/env"
+      : >"$entorno"
+      chmod 600 "$entorno"
+      while IFS= read -r linea; do
+        case "$linea" in
+          env=*) printf '%s\n' "${linea#env=}" >>"$entorno" ;;
+          envsecret=*)
+            read -r k s clave <<<"${linea#envsecret=}"
+            [ -f "$n/k8s/$nube/secret/$s/$clave" ] || { echo "doble de kubectl: falta el Secret $s/$clave" >&2; return 1; }
+            printf '%s=%s\n' "$k" "$(cat "$n/k8s/$nube/secret/$s/$clave")" >>"$entorno"
+            ;;
+        esac
+      done <"$1"
+      mapfile -d '' -t cmd < <(jq -j '.[] | . + "\u0000"' <<<"$comando")
+      docker run -d --name "$c" --network "$DOBLE_RED" --user 999 --env-file "$entorno" \
+        ${tmpfs:+"$tmpfs"} "$imagen" "${cmd[@]}" >/dev/null || return 1
+      echo "pod creado $nube $nombre" >>"$n/estado.log"
+      ;;
+    *) echo "doble de kubectl: no simula kind $kind" >&2; return 1 ;;
+  esac
+}
+
+accion=${1:-}
+shift || true
+case "$accion" in
+  apply | create)
+    [ "${1:-} ${2:-}" = "-f -" ] || { echo "doble de kubectl: solo -f -" >&2; exit 2; }
+    m=$(mktemp -d)
+    cat >"$m/entrada"
+    if grep -q '^[[:space:]]*{' "$m/entrada"; then
+      lineas_json <"$m/entrada" >"$m/doc-1" || { rm -rf "$m"; exit 1; }
+    else
+      awk -v d="$m" 'BEGIN { i = 1 } /^---$/ { i++; next } { print > (d "/yaml-" i) }' "$m/entrada"
+      for y in "$m"/yaml-*; do lineas_yaml <"$y" >"${y/yaml-/doc-}"; done
+    fi
+    for doc in "$m"/doc-*; do crear_documento "$doc" || { rm -rf "$m"; exit 1; }; done
+    rm -rf "$m"
+    ;;
+  delete)
+    tipo=$1; nombre=$2; shift 2
+    ignorar=no
+    for a in "$@"; do [ "$a" = --ignore-not-found ] && ignorar=si; done
+    case "$tipo" in
+      pod)
+        if existe "$nombre"; then
+          if [ "$nombre" = respaldo ]; then
+            docker exec "$(contenedor "$nombre")" stat -c %.6Y /trabajo/pg_dump.codigo >"$n/fin-volcado" 2>/dev/null \
+              || rm -f "$n/fin-volcado"
+          fi
+          docker rm -f "$(contenedor "$nombre")" >/dev/null
+          echo "pod borrado $nube $nombre" >>"$n/estado.log"
+        elif [ "$ignorar" = no ]; then
+          no_existe "$nombre"
+        fi
+        ;;
+      secret)
+        if [ -d "$n/k8s/$nube/secret/$nombre" ]; then
+          rm -rf "$n/k8s/$nube/secret/$nombre"
+          echo "secret borrado $nube $nombre" >>"$n/estado.log"
+        elif [ "$ignorar" = no ]; then
+          echo "Error from server (NotFound): secrets \"$nombre\" not found" >&2; exit 1
+        fi
+        ;;
+      *) echo "doble de kubectl: no simula delete $tipo" >&2; exit 2 ;;
+    esac
+    ;;
+  wait)
+    nombre=${1#pod/}
+    limite=120
+    for a in "$@"; do
+      case "$a" in
+        --timeout=*m) minutos=${a#--timeout=}; limite=$((${minutos%m} * 60)) ;;
+      esac
+    done
+    for _ in $(seq 1 "$limite"); do
+      case "$(fase "$nombre")" in
+        Running) exit 0 ;;
+        Succeeded | Failed) echo "doble de kubectl: el pod $nombre terminó" >&2; exit 1 ;;
+      esac
+      sleep 1
+    done
+    echo "error: timed out waiting for the condition on pods/$nombre" >&2
+    exit 1
+    ;;
+  get)
+    [ "${1:-}" = pod ] || { echo "doble de kubectl: solo get pod" >&2; exit 2; }
+    nombre=$2; shift 2
+    f=$(fase "$nombre") || no_existe "$nombre"
+    if [[ " $* " == *"jsonpath={.status.phase}"* ]]; then
+      printf '%s' "$f"
+    else
+      printf 'NAME\tSTATUS\n%s\t%s\n' "$nombre" "$f"
+    fi
+    ;;
+  logs)
+    existe "$1" || no_existe "$1"
+    docker logs "$(contenedor "$1")" 2>&1
+    ;;
+  exec)
+    interactivo=()
+    if [ "${1:-}" = -i ]; then interactivo=(-i); shift; fi
+    nombre=$1; shift
+    while [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done
+    shift
+    existe "$nombre" || no_existe "$nombre"
+    echo "$nube $nombre $*" >>"$n/exec.log"
+    exec docker exec "${interactivo[@]}" "$(contenedor "$nombre")" "$@"
+    ;;
+  *)
+    echo "doble de kubectl: no simula «$accion»" >&2
+    exit 2
+    ;;
+esac

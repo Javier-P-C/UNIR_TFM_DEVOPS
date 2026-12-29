@@ -1,0 +1,25 @@
+# documento	Comprobación de que la lectura de las entradas de recursos de scripts/comprobar-entornos.sh (línea 634 en HEAD) no pudo saltarse en silencio ninguna entrada con ninguna versión de la especificación del historial.
+# hallazgo	La línea 634 lee cada entrada recursos_terraform con IFS=$'\t' read. Con la configuración vacía, read junta los dos tabuladores y desplaza los campos: el directorio de entorno no existe y la entrada se salta con continue, sin fallo ni aviso. La validación de la especificación solo comprueba la configuración en las entradas de tipo variable, así que no lo impediría. El script está congelado y no se corrige.
+# criterio	Una fila por commit que cambió la especificación, por etiqueta ciclo-automatizado-* y por HEAD, y por entorno (subdirectorios de terraform/entorno/<nube>/<configuración>/ salvo modulos). lectura_en_el_script: si el script de ese commit ya tiene esa lectura. comprobadas: entradas con la configuración no vacía y con su directorio terraform/entorno/<configuración>/<entorno> en ese commit. saltadas: las demás.
+# ciclo-automatizado-1	d1e7fab: sin especificación; scripts/comprobar-entornos.sh (blob 28fa17c140e5) todavía no la leía, así que la lectura no existía
+# script	scripts/comprobar-entornos.sh
+# blob	1d474e7ab668
+# ultimo commit del script	0329fdc 2026-12-27
+# blobs de la especificacion	bc1cb2aa5af9 (d3d316c), d554a2b4f881 (078d900)
+# commit del repositorio	fd63369
+# cambios locales en lo verificado	0
+# herramientas	bash 5.1.16, git 2.34.1, jq 1.6
+# fecha	2026-12-29T03:58:13Z
+commit	fecha	etiquetas	blob_especificacion	lectura_en_el_script	entorno	entradas_recursos	configuracion_vacia	registro_vacio	comprobadas	saltadas	entradas_inventario
+d3d316c	2026-12-24	-	bc1cb2aa5af9	si	dev	2	0	0	2	0	1
+d3d316c	2026-12-24	-	bc1cb2aa5af9	si	prod	2	0	0	2	0	1
+078d900	2026-12-27	-	d554a2b4f881	si	dev	2	0	0	2	0	1
+078d900	2026-12-27	-	d554a2b4f881	si	prod	2	0	0	2	0	1
+45bef56	2026-12-27	ciclo-automatizado-2	d554a2b4f881	si	dev	2	0	0	2	0	1
+45bef56	2026-12-27	ciclo-automatizado-2	d554a2b4f881	si	prod	2	0	0	2	0	1
+0329fdc	2026-12-27	ciclo-automatizado-3	d554a2b4f881	si	dev	2	0	0	2	0	1
+0329fdc	2026-12-27	ciclo-automatizado-3	d554a2b4f881	si	prod	2	0	0	2	0	1
+92e0684	2026-12-27	ciclo-automatizado-4	d554a2b4f881	si	dev	2	0	0	2	0	1
+92e0684	2026-12-27	ciclo-automatizado-4	d554a2b4f881	si	prod	2	0	0	2	0	1
+fd63369	2026-12-28	HEAD	d554a2b4f881	si	dev	2	0	0	2	0	1
+fd63369	2026-12-28	HEAD	d554a2b4f881	si	prod	2	0	0	2	0	1

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Doble de az para scripts/validar-recuperacion-datos.sh. Solo atiende az aks get-credentials:
+# escribe en --file un kubeconfig que el doble de kubectl reconoce como el clúster de Azure.
+# Registra cada llamada en $DOBLE_NUBE/llamadas.log.
+set -uo pipefail
+echo "az $*" >>"$DOBLE_NUBE/llamadas.log"
+[ "${1:-} ${2:-}" = "aks get-credentials" ] || { echo "doble de az: no simula «$*»" >&2; exit 2; }
+archivo="" nombre=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --file) archivo=$2; shift 2 ;;
+    -n | --name) nombre=$2; shift 2 ;;
+    *) shift ;;
+  esac
+done
+[ -n "$archivo" ] || { echo "doble de az: falta --file" >&2; exit 2; }
+printf 'nube=azure\ncluster=%s\n' "$nombre" >"$archivo"
