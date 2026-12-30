@@ -1,0 +1,476 @@
+name: Recuperación
+
+# Recuperación en AWS (terraform/recuperacion/aws/ y scripts/recuperacion/), a demanda.
+#
+#   - recuperar: pasos 2 a 10 de terraform/docs/runbook-recuperacion.md. Empieza en t1, la hora en
+#     que el paso 1 (el desastre, desde la terminal) confirmó la caída del origen, que llega como
+#     entrada. Termina en t4: la aplicación disponible en AWS, con la verificación funcional superada
+#     por el nombre de prod contra el balanceador de AWS. La conmutación del tráfico (t5) queda fuera.
+#
+# No usa Azure: ni inicia sesión ni lee nada de él. Las imágenes salen de ECR, el respaldo de S3 y
+# los secretos de Secrets Manager. Una recuperación que dependiera de la nube caída no lo sería.
+#
+# Cada ejecución sube el artefacto recuperacion-<ejecucion>, con la carpeta <ejecucion>/: marcas.tsv,
+# la salida de cada plan y cada apply, la restauración y la verificación. No se llama
+# mediciones-<ejecucion> porque la destrucción de infraestructura.yml recupera el artefacto más
+# reciente con ese nombre, y una sesión de recuperación comparte la ejecución con el origen en Azure.
+#
+# Requisitos, entradas y recogida de los artefactos: terraform/docs/runbook-workflows.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: Recuperar el entorno en AWS
+        type: choice
+        options:
+          - recuperar
+      ejecucion:
+        description: Identificador de la ejecución, DD-MM-AAAA-x, el del respaldo y el de la sesión
+        type: string
+        required: true
+      t1:
+        description: "Recuperar: t1, hora UTC en que se confirmó la caída del origen (AAAA-MM-DDTHH:MM:SSZ)"
+        type: string
+        required: false
+      tag_imagenes:
+        description: "Recuperar: etiqueta de las imágenes en ECR (commit corto)"
+        type: string
+        required: false
+      emisor_certificado:
+        description: "Recuperar: emisor del certificado"
+        type: choice
+        options:
+          - letsencrypt-prod
+          - letsencrypt-staging
+        default: letsencrypt-prod
+
+permissions:
+  contents: read
+  id-token: write   # token OIDC para AWS
+
+env:
+  TF_VERSION: 1.17.1   # la misma versión que las ejecuciones desde la terminal y que infraestructura.yml
+  TF_INPUT: "0"
+  # kubectl fijo, el mismo binario que en infraestructura.yml (kustomize v5.7.1): la aplicación
+  # renderiza los manifiestos con kubectl kustomize, y otra versión podría generar otro plan
+  KUBECTL_VERSION: v1.35.10
+  KUBECTL_SHA256: c49a28f1f4efc4d475ed05f47f2ce8e563bf7bef69ed77fe1b924ea6d83b6327
+  # Imagen del pod de herramientas de la restauración: la misma que en el origen
+  IMAGEN_HERRAMIENTAS: postgres:18
+  # Guarda de t1: un t1 equivocado falsearía el RTO sin que nada fallara
+  T1_ANTIGUEDAD_MAXIMA_S: "1800"
+  # Espera máxima a que alguna IPv4 del balanceador responda 200 por el nombre de prod
+  ESPERA_BALANCEADOR_S: "600"
+
+defaults:
+  run:
+    shell: bash   # bash -eo pipefail: terraform ... | tee devuelve el código de terraform
+
+jobs:
+  # ======================================================================
+  # Recuperar: pasos 2 a 10 de terraform/docs/runbook-recuperacion.md
+  # ======================================================================
+  recuperar:
+    name: Recuperar en AWS
+    if: inputs.accion == 'recuperar'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # Credencial OIDC de AWS: la confianza del rol de la capa base acepta los entornos dev y prod.
+    # El entorno prod no tiene reglas de protección: no añade ninguna aprobación entre t1 y t4
+    environment: prod
+    # Una sola operación a la vez sobre el entorno de recuperación
+    concurrency:
+      group: recuperacion
+      cancel-in-progress: false
+    env:
+      ENTORNO: recuperacion   # tercera columna de las marcas, la misma que escriben scripts/recuperacion/
+      EJECUCION: ${{ inputs.ejecucion }}
+      T1: ${{ inputs.t1 }}
+      TAG_IMAGENES: ${{ inputs.tag_imagenes }}
+      EMISOR: ${{ inputs.emisor_certificado }}
+      ECR_URL_BACKEND: ${{ vars.ECR_URL_BACKEND }}
+      ECR_URL_FRONTEND: ${{ vars.ECR_URL_FRONTEND }}
+      INFRA: terraform/recuperacion/aws/infraestructura
+      APLICACION: terraform/recuperacion/aws/aplicacion
+    steps:
+      # Hora de «requisitos inicio»: el tramo empieza aquí, antes del checkout. Se escribe en
+      # marcas.tsv en el paso Registro, después de comprobar la congelación.
+      - name: Hora de inicio
+        run: date -u +%Y-%m-%dT%H:%M:%SZ > "$RUNNER_TEMP/requisitos-inicio"
+
+      # ---- Congelación: antes de registrar nada (apartado 8 de terraform/docs/runbook-workflows.md) ----
+      - name: Obtener el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # historia y etiquetas recuperacion-<n>
+          persist-credentials: false
+
+      - name: Congelación del instrumento
+        run: bash scripts/comprobar-congelacion.sh --serie recuperacion "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # ---- Requisitos (dentro de t1 → t2: entre t1 y t4 no hay ningún paso manual) ----
+      - name: Registro de la ejecución
+        run: |
+          if ! [[ "$EJECUCION" =~ ^[0-9]{2}-[0-9]{2}-[0-9]{4}-[a-z0-9-]+$ ]]; then
+            echo "::error::ejecucion debe tener la forma DD-MM-AAAA-x, por ejemplo 18-12-2026-a: '$EJECUCION'"
+            exit 1
+          fi
+          if ! [[ "$TAG_IMAGENES" =~ ^[0-9a-f]{7}$ ]]; then
+            echo "::error::Recuperar necesita tag_imagenes, un commit corto de 7 caracteres: '$TAG_IMAGENES'"
+            exit 1
+          fi
+          # t1: con segundos y en UTC, como las marcas. La vuelta por date descarta las fechas que no
+          # existen (date -d normalizaría algunas en lugar de rechazarlas)
+          if ! [[ "$T1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] \
+             || ! t1_s=$(date -u -d "$T1" +%s 2>/dev/null) \
+             || [ "$(date -u -d "@$t1_s" +%Y-%m-%dT%H:%M:%SZ)" != "$T1" ]; then
+            echo "::error::Recuperar necesita t1, una hora UTC con la forma AAAA-MM-DDTHH:MM:SSZ: '$T1'"
+            exit 1
+          fi
+          inicio=$(cat "$RUNNER_TEMP/requisitos-inicio")
+          inicio_s=$(date -u -d "$inicio" +%s)
+          if [ "$t1_s" -gt "$inicio_s" ]; then
+            echo "::error::t1 ($T1) es posterior al comienzo de esta ejecución ($inicio)"
+            exit 1
+          fi
+          if [ $((inicio_s - t1_s)) -gt "$T1_ANTIGUEDAD_MAXIMA_S" ]; then
+            echo "::error::t1 ($T1) es de más de $((T1_ANTIGUEDAD_MAXIMA_S / 60)) min antes del comienzo de esta ejecución ($inicio): un t1 equivocado falsearía el RTO"
+            exit 1
+          fi
+          trabajo="$RUNNER_TEMP/recuperacion/$EJECUCION"
+          mkdir -p "$trabajo"
+          # Funciones de todos los pasos (BASH_ENV las carga en cada uno). marca escribe la misma
+          # línea que la terminal y los scripts de la recuperación: hora UTC, ejecución, entorno y
+          # marca. Con MARCA_HORA, la marca lleva esa hora en lugar de la actual.
+          cat > "$RUNNER_TEMP/funciones.sh" <<'EOF'
+          marca() { printf '%s\t%s\t%s\t%s\n' "${MARCA_HORA:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" "$EJECUCION" "$ENTORNO" "$*" | tee -a "$TRABAJO/marcas.tsv"; }
+          fallos=0
+          comprobar() { local d=$1; shift; if "$@"; then echo "OK    $d"; else echo "FALLO $d"; fallos=$((fallos + 1)); fi; }
+          valor_tfvars() { sed -n "s/^$1 *= *\"\([^\"]*\)\".*/\1/p" terraform.tfvars; }
+          # El plan guardado solo crea: ni cambia ni destruye nada, tampoco de la capa base
+          solo_creaciones() {
+            local plan; plan=$(terraform show -json plan.tfplan)
+            echo "Recursos que crea el plan: $(jq '[.resource_changes[]? | select(.change.actions == ["create"])] | length' <<<"$plan")"
+            jq -e '[.resource_changes[]? | select(.change.actions | (. != ["create"] and . != ["no-op"] and . != ["read"]))] | length == 0' <<<"$plan" >/dev/null
+          }
+          # Plan sin cambios, con su salida en el registro de la ejecución
+          plan_limpio() {
+            terraform -chdir="$1" plan -detailed-exitcode -no-color 2>&1 | tee "$2"
+            return "${PIPESTATUS[0]}"
+          }
+          EOF
+          {
+            echo "TRABAJO=$trabajo"
+            echo "BASH_ENV=$RUNNER_TEMP/funciones.sh"
+            echo "RAIZ=$GITHUB_WORKSPACE"
+            echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig"
+          } >> "$GITHUB_ENV"
+          # La usa marca, que viene de funciones.sh: shellcheck no sigue el source (SC2034)
+          # shellcheck disable=SC2034
+          TRABAJO=$trabajo
+          source "$RUNNER_TEMP/funciones.sh"
+          # t1 la escribe el paso 1 en la terminal, con esta misma línea: así el registro del
+          # artefacto tiene el tramo t1 → t4 completo, y al juntarlo con el de la terminal la línea
+          # repetida es idéntica
+          MARCA_HORA=$T1 marca "1 fin"
+          MARCA_HORA=$inicio marca "requisitos inicio"
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Iniciar sesión en AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: tfm-unir-recuperar-${{ github.run_id }}
+          role-duration-seconds: 7200   # el máximo del rol en la capa base
+
+      - name: Instalar kubectl
+        run: |
+          # Versión fija (KUBECTL_VERSION): la aplicación renderiza los manifiestos con su kustomize
+          dir="$RUNNER_TEMP/kubectl"
+          mkdir -p "$dir"
+          curl -fsSLo "$dir/kubectl" "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/amd64/kubectl"
+          echo "$KUBECTL_SHA256  $dir/kubectl" | sha256sum -c -
+          chmod +x "$dir/kubectl"
+          echo "$dir" >> "$GITHUB_PATH"
+          "$dir/kubectl" version --client
+
+      - name: Herramientas e imágenes
+        working-directory: ${{ env.INFRA }}
+        run: |
+          # Las de scripts/recuperacion/restaurar.sh, scripts/verificar-funcional.sh y las de los
+          # comandos locales de la aplicación (renderizar.sh, aws eks get-token)
+          for h in aws kubectl jq curl getent base64 sha256sum; do
+            command -v "$h" >/dev/null || { echo "::error::Falta la herramienta: $h"; exit 1; }
+          done
+          terraform version
+          kubectl version --client
+          aws --version
+          # La región de la sesión es la de la recuperación: restaurar.sh y la CLI la toman de AWS_REGION
+          comprobar "región de la sesión ($AWS_REGION) = region de terraform.tfvars" [ "$AWS_REGION" = "$(valor_tfvars region)" ]
+          # Las dos imágenes, con esa etiqueta, en ECR: la recuperación no puede leer el ACR
+          for url in "$ECR_URL_BACKEND" "$ECR_URL_FRONTEND"; do
+            repositorio=${url#*/}
+            comprobar "$repositorio:$TAG_IMAGENES en ECR" aws ecr describe-images --repository-name "$repositorio" \
+              --image-ids "imageTag=$TAG_IMAGENES" --query 'imageDetails[0].imageDigest' --output text
+          done
+          [ "$fallos" -eq 0 ]
+          marca "requisitos fin"
+
+      # ---- 2 a 5. Infraestructura: red, IAM, RDS y EKS con sus nodos, en un solo apply ----
+      - name: 2-5. Infraestructura, inicializar, plan y respaldo
+        working-directory: ${{ env.INFRA }}
+        run: |
+          marca "2 inicio"
+          # backend.hcl está versionado y lleva el bucket del estado, el mismo de la capa base de AWS
+          test -f backend.hcl
+          bucket_estado=$(sed -n 's/^bucket *= *"\([^"]*\)".*/\1/p' backend.hcl)
+          export TF_VAR_bucket_estado_aws=$bucket_estado TF_VAR_ejecucion=$EJECUCION
+          {
+            echo "TF_VAR_bucket_estado_aws=$bucket_estado"
+            echo "TF_VAR_ejecucion=$EJECUCION"
+          } >> "$GITHUB_ENV"
+          comprobar "bucket del estado en backend.hcl" [ -n "$bucket_estado" ]
+          comprobar "entorno = \"$ENTORNO\" en terraform.tfvars" [ "$(valor_tfvars entorno)" = "$ENTORNO" ]
+          comprobar "clave recuperacion-infraestructura.tfstate en backend.tf" grep -q 'recuperacion-infraestructura.tfstate' backend.tf
+          [ "$fallos" -eq 0 ]
+
+          terraform init -reconfigure -backend-config=backend.hcl -no-color
+          git diff --exit-code .terraform.lock.hcl
+          # Ningún entorno en pie: con recursos en el estado, el plan saldría sin cambios y
+          # solo_creaciones lo daría por bueno
+          comprobar "estado de la infraestructura vacío" [ -z "$(terraform state list)" ]
+          [ "$fallos" -eq 0 ]
+          terraform plan -no-color -out=plan.tfplan 2>&1 | tee -a "$TRABAJO/recuperacion-infraestructura-plan.log"
+          solo_creaciones | tee -a "$TRABAJO/recuperacion-infraestructura-plan.log"
+
+          # Respaldo de la ejecución, antes de crear nada. El bucket y los prefijos son salidas que
+          # ya da el plan. El prefijo de la ejecución no se sobrescribe nunca (respaldo.sh), así que
+          # el manifiesto tiene una sola versión: es la que se restaura, y queda registrada
+          salidas=$(terraform show -json plan.tfplan | jq '.planned_values.outputs')
+          bucket=$(jq -r '.bucket_respaldos.value // empty' <<<"$salidas")
+          prefijo_parametros=$(jq -r '.prefijo_parametros.value // empty' <<<"$salidas")
+          prefijo_secretos=$(jq -r '.prefijo_secretos.value // empty' <<<"$salidas")
+          comprobar "bucket de respaldos y prefijos en las salidas del plan" [ -n "$bucket" -a -n "$prefijo_parametros" -a -n "$prefijo_secretos" ]
+          [ "$fallos" -eq 0 ]
+          clave="prod/recuperacion/$EJECUCION/manifiesto.json"
+          versiones=$(aws s3api list-object-versions --bucket "$bucket" --prefix "$clave" --output json)
+          n_versiones=$(jq --arg k "$clave" '[.Versions[]? | select(.Key == $k)] | length' <<<"$versiones")
+          n_borrados=$(jq --arg k "$clave" '[.DeleteMarkers[]? | select(.Key == $k)] | length' <<<"$versiones")
+          comprobar "s3://$bucket/$clave con una sola versión y sin marcas de borrado ($n_versiones y $n_borrados)" \
+            [ "$n_versiones" -eq 1 -a "$n_borrados" -eq 0 ]
+          [ "$fallos" -eq 0 ]
+          version=$(jq -r --arg k "$clave" '.Versions[] | select(.Key == $k) | .VersionId' <<<"$versiones")
+          aws s3api get-object --bucket "$bucket" --key "$clave" --version-id "$version" "$RUNNER_TEMP/manifiesto.json" >/dev/null
+          conteos_clave=$(jq -r '.conteos.clave // empty' "$RUNNER_TEMP/manifiesto.json")
+          conteos_version=$(jq -r '.conteos.version // empty' "$RUNNER_TEMP/manifiesto.json")
+          comprobar "el manifiesto es de la ejecución $EJECUCION" [ "$(jq -r .ejecucion "$RUNNER_TEMP/manifiesto.json")" = "$EJECUCION" ]
+          comprobar "el manifiesto lleva los conteos del mismo bucket, con su clave y su versión" \
+            [ "$(jq -r '.conteos.bucket // empty' "$RUNNER_TEMP/manifiesto.json")" = "$bucket" -a -n "$conteos_clave" -a -n "$conteos_version" ]
+          [ "$fallos" -eq 0 ]
+          echo "Manifiesto: s3://$bucket/$clave (versión $version)"
+          {
+            echo "RESPALDO_BUCKET=$bucket"
+            echo "RESPALDO_MANIFIESTO_CLAVE=$clave"
+            echo "RESPALDO_MANIFIESTO_VERSION=$version"
+            echo "PREFIJO_PARAMETROS=$prefijo_parametros"
+            echo "PREFIJO_SECRETOS=$prefijo_secretos"
+            echo "TF_VAR_conteos_clave=$conteos_clave"
+            echo "TF_VAR_conteos_version=$conteos_version"
+          } >> "$GITHUB_ENV"
+          comprobar "ninguna variable vacía" [ -z "$(grep -E '^[A-Za-z_]+=$' "$GITHUB_ENV")" ]
+          [ "$fallos" -eq 0 ]
+
+      - name: 2-5. Infraestructura, aplicar
+        working-directory: ${{ env.INFRA }}
+        run: |
+          terraform apply -no-color plan.tfplan 2>&1 | tee -a "$TRABAJO/recuperacion-infraestructura-apply.log"
+          marca "5 fin"
+
+      # ---- 6. Verificación de la infraestructura: su fin es t2 ----
+      - name: 6. Infraestructura, verificación
+        working-directory: ${{ env.INFRA }}
+        run: |
+          marca "6 inicio"
+          cluster=$(terraform output -raw cluster_nombre)
+          echo "CLUSTER_AWS=$cluster" >> "$GITHUB_ENV"
+          aws eks update-kubeconfig --region "$AWS_REGION" --name "$cluster" --kubeconfig "$KUBECONFIG" >/dev/null
+
+          # Nodos
+          nodos=$(sed -n 's/^nodos.*cantidad *= *\([0-9]*\).*/\1/p' terraform.tfvars)
+          listos=$(kubectl get nodes -o json \
+            | jq '[.items[] | select(any(.status.conditions[]; .type == "Ready" and .status == "True"))] | length')
+          comprobar "$nodos nodos Ready" [ "$listos" = "$nodos" ]
+
+          # Base de datos: disponible, y DB_HOST en Parameter Store con su dirección
+          host=$(terraform output -json base_datos | jq -r .host)
+          comprobar "RDS ${host%%.*} disponible" [ "$(aws rds describe-db-instances --db-instance-identifier "${host%%.*}" \
+            --query 'DBInstances[0].DBInstanceStatus' --output text)" = available ]
+          comprobar "DB_HOST = $host" [ "$(aws ssm get-parameter --name "$(terraform output -raw db_host_parametro)" \
+            --query Parameter.Value --output text)" = "$host" ]
+
+          # Identidades de pod: el agente y una asociación por ServiceAccount
+          comprobar "agente de EKS Pod Identity activo" [ "$(aws eks describe-addon --cluster-name "$cluster" \
+            --addon-name eks-pod-identity-agent --query addon.status --output text)" = ACTIVE ]
+          asociaciones=$(aws eks list-pod-identity-associations --cluster-name "$cluster" --output json)
+          for variable in service_account_backend service_account_cert_manager; do
+            cuenta=$(sed -n "s/^$variable.*namespace *= *\"\([^\"]*\)\".*nombre *= *\"\([^\"]*\)\".*/\1:\2/p" terraform.tfvars)
+            # $n y $s son variables de jq, no de bash: van entre comillas simples a propósito (SC2016)
+            # shellcheck disable=SC2016
+            comprobar "asociación de Pod Identity para $cuenta" jq -e --arg n "${cuenta%%:*}" --arg s "${cuenta#*:}" \
+              'any(.associations[]; .namespace == $n and .serviceAccount == $s)' <<<"$asociaciones"
+          done
+          [ "$fallos" -eq 0 ]
+          marca "6 fin"
+
+      # ---- 7. Restauración: su fin es t3 ----
+      - name: 7. Restauración
+        env:
+          NAMESPACE_AWS: default
+          IMAGEN: ${{ env.IMAGEN_HERRAMIENTAS }}
+        run: |
+          marca "7 inicio"
+          # Termina con 0 solo si la base coincide con el manifiesto: migraciones, tablas con sus
+          # conteos y el sondeo de 1 a k
+          bash "$RAIZ/scripts/recuperacion/restaurar.sh" 2>&1 | tee "$TRABAJO/restaurar.txt"
+          marca "7 fin"
+
+      # ---- 8 y 9. Aplicación: controladores, emisores, manifiestos y certificado, en un solo apply ----
+      - name: 8-9. Aplicación, inicializar y plan
+        working-directory: ${{ env.APLICACION }}
+        run: |
+          marca "8 inicio"
+          test -f backend.hcl
+          export TF_VAR_tag_imagenes=$TAG_IMAGENES TF_VAR_emisor_certificado=$EMISOR
+          {
+            echo "TF_VAR_tag_imagenes=$TAG_IMAGENES"
+            echo "TF_VAR_emisor_certificado=$EMISOR"
+          } >> "$GITHUB_ENV"
+          # Los conteos son los guardados con el respaldo restaurado, del manifiesto (paso 2-5)
+          comprobar "ningún TF_VAR_ vacío" [ -z "$(env | grep -E '^TF_VAR_[A-Za-z_]+=$')" ]
+          comprobar "ningún TF_VAR_ termina en retorno de carro" [ "$(env | grep '^TF_VAR_' | grep -c $'\r')" -eq 0 ]
+          comprobar "entorno = \"$ENTORNO\" en terraform.tfvars" [ "$(valor_tfvars entorno)" = "$ENTORNO" ]
+          comprobar "clave recuperacion-aplicacion.tfstate en backend.tf" grep -q 'recuperacion-aplicacion.tfstate' backend.tf
+          [ "$fallos" -eq 0 ]
+
+          terraform init -reconfigure -backend-config=backend.hcl -no-color
+          git diff --exit-code .terraform.lock.hcl
+          comprobar "estado de la aplicación vacío" [ -z "$(terraform state list)" ]
+          [ "$fallos" -eq 0 ]
+          terraform plan -no-color -out=plan.tfplan 2>&1 | tee -a "$TRABAJO/recuperacion-aplicacion-plan.log"
+          solo_creaciones | tee -a "$TRABAJO/recuperacion-aplicacion-plan.log"
+
+      - name: 8-9. Aplicación, aplicar
+        working-directory: ${{ env.APLICACION }}
+        run: |
+          terraform apply -no-color plan.tfplan 2>&1 | tee -a "$TRABAJO/recuperacion-aplicacion-apply.log"
+          marca "9 fin"
+
+      # ---- 10. Verificación funcional antes de conmutar: su fin es t4 ----
+      - name: 10. Verificación funcional
+        working-directory: ${{ env.APLICACION }}
+        run: |
+          marca "10 inicio"
+          url=$(terraform output -raw url)
+          nombre=${url#https://}
+          nombre=${nombre%%/*}
+          balanceador=$(terraform output -raw balanceador)
+          terraform output -json conteos > "$RUNNER_TEMP/conteos.json"
+          # Como el criterio de Azure, el certificado solo se verifica con letsencrypt-prod
+          opciones=()
+          inseguro=()
+          if [ "$EMISOR" != letsencrypt-prod ]; then opciones+=(--inseguro); inseguro+=(-k); fi
+
+          # El nombre del NLB tarda en resolver, y sus destinos en estar sanos, después del apply. Se
+          # espera a que alguna de sus IPv4 responda 200 por el nombre de prod: con el tráfico local
+          # del Service, no todas tienen por qué responder. ips-nlb.txt deja la última vuelta
+          ip=""
+          limite=$((SECONDS + ESPERA_BALANCEADOR_S))
+          while [ -z "$ip" ] && [ "$SECONDS" -lt "$limite" ]; do
+            : > "$TRABAJO/ips-nlb.txt"
+            for i in $(getent ahostsv4 "$balanceador" | awk '{ print $1 }' | sort -u); do
+              codigo=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "${inseguro[@]}" \
+                --resolve "$nombre:443:$i" "https://$nombre/api/v1/muscle-groups/" || true)
+              echo "$i $codigo" >> "$TRABAJO/ips-nlb.txt"
+              if [ "$codigo" = 200 ] && [ -z "$ip" ]; then ip=$i; fi
+            done
+            if [ -z "$ip" ]; then sleep 10; fi
+          done
+          cat "$TRABAJO/ips-nlb.txt"
+          if [ -z "$ip" ]; then
+            echo "::error::Ninguna IPv4 de $balanceador respondió 200 por $nombre en $ESPERA_BALANCEADOR_S s"
+            exit 1
+          fi
+
+          # Disponibilidad, consulta filtrada y datos persistidos, por el nombre de prod contra esa
+          # IP. La referencia son los conteos guardados con el respaldo restaurado
+          bash "$RAIZ/scripts/verificar-funcional.sh" "${opciones[@]}" --resolver "$ip" "$url" "$RUNNER_TEMP/conteos.json" \
+            | tee "$TRABAJO/verificacion-funcional.txt"
+          marca "10 fin"
+
+      # ---- Después de t4 (fuera de la medición) ----
+      - name: Comprobaciones posteriores (fuera de la medición)
+        run: |
+          # Planes sin cambios: lo creado es lo declarado
+          comprobar "plan de la infraestructura sin cambios" plan_limpio "$INFRA" "$TRABAJO/recuperacion-infraestructura-plan-limpio.log"
+          comprobar "plan de la aplicación sin cambios" plan_limpio "$APLICACION" "$TRABAJO/recuperacion-aplicacion-plan-limpio.log"
+
+          # Pods, certificado y Gateway
+          kubectl get pods -n gymscreen
+          comprobar "Deployments disponibles" jq -e 'all(.items[]; .status.readyReplicas == .spec.replicas)' \
+            <<<"$(kubectl get deployments -n gymscreen -o json)"
+          comprobar "certificado gymscreen-tls Ready" [ "$(kubectl get certificate gymscreen-tls -n gymscreen \
+            -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')" = True ]
+          comprobar "listener https del Gateway Programmed" [ "$(kubectl get gateway gymscreen -n gymscreen -o json \
+            | jq -r '.status.listeners[] | select(.name == "https") | .conditions[] | select(.type == "Programmed") | .status')" = True ]
+
+          # Salidas de las dos configuraciones, para la hoja de registro: versiones efectivas,
+          # balanceador y valores de sesión
+          terraform -chdir="$INFRA" output -no-color > "$TRABAJO/recuperacion-infraestructura-salidas.txt"
+          terraform -chdir="$APLICACION" output -no-color > "$TRABAJO/recuperacion-aplicacion-salidas.txt"
+          cat "$TRABAJO/recuperacion-infraestructura-salidas.txt" "$TRABAJO/recuperacion-aplicacion-salidas.txt"
+          [ "$fallos" -eq 0 ]
+
+      # ---- Cierre ----
+      - name: Marca de ejecución abortada
+        if: failure()
+        run: |
+          # Si falló un paso medido, su última marca es «N inicio»: se marca «abortada N»
+          [ -f "$TRABAJO/marcas.tsv" ] || exit 0
+          ultima=$(tail -n 1 "$TRABAJO/marcas.tsv" | cut -f4)
+          case "$ultima" in
+            *" inicio") marca "abortada ${ultima% inicio}" ;;
+          esac
+
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "### Recuperar en AWS ($EJECUCION)"
+            echo "- Commit: ${GITHUB_SHA::7}"
+            echo "- t1: ${T1:-sin t1}"
+            echo "- Imágenes: $TAG_IMAGENES"
+            echo "- Emisor: $EMISOR"
+            echo "- Manifiesto: ${RESPALDO_MANIFIESTO_CLAVE:-sin manifiesto} (versión ${RESPALDO_MANIFIESTO_VERSION:-sin versión})"
+            echo "- Artefacto: recuperacion-$EJECUCION"
+            echo
+            echo '```'
+            cat "$TRABAJO/marcas.tsv" 2>/dev/null || echo "Sin marcas"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Subir el registro de la ejecución
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recuperacion-${{ inputs.ejecucion }}
+          # La raíz del artefacto es recuperacion/: dentro queda la carpeta <ejecucion>/
+          path: ${{ runner.temp }}/recuperacion/
+          if-no-files-found: warn
+          overwrite: true

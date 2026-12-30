@@ -39,6 +39,25 @@ output "db_host_parametro" {
   value       = aws_ssm_parameter.db_host.name
 }
 
+# ---- Respaldo y configuración del backend ----
+# Para scripts/recuperacion/restaurar.sh, que va antes que la aplicación. Solo dependen de la capa
+# base y de las variables, así que ya se conocen en el plan: el workflow las lee del plan guardado
+# para comprobar el respaldo antes de crear nada
+output "bucket_respaldos" {
+  description = "Bucket de respaldos de la capa base, con el volcado, los conteos y el manifiesto de cada ejecución"
+  value       = local.base.bucket_respaldos
+}
+
+output "prefijo_parametros" {
+  description = "Prefijo de Parameter Store del que lee el backend (AWS_PARAMETERS_PREFIX), de la capa base"
+  value       = local.base.prefijo_parametros
+}
+
+output "prefijo_secretos" {
+  description = "Prefijo de Secrets Manager del que lee el backend (AWS_SECRETS_PREFIX): el mismo valor que pone aplicacion.tf en la capa de kustomize"
+  value       = "${var.proyecto}/${var.entorno}"
+}
+
 # ---- Identidades de pod ----
 output "roles_pod_identity" {
   description = "Rol de cada ServiceAccount asociado con EKS Pod Identity"
