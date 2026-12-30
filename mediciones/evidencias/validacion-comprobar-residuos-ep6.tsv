@@ -1,0 +1,45 @@
+# script	scripts/recuperacion/comprobar-residuos.sh
+# blob comprobar-residuos.sh	26abf028161d
+# blob inventario-recursos.sh (sin cambios)	8070c2cb34f0
+# blob del arnes	9bed66f4d85c
+# blobs de los dobles	aws 4b6e7d4a2bf2, az 28b7225768f0
+# commit del repositorio	f5c3575
+# cambios locales en lo verificado	3
+# herramientas	bash 5.1.16, jq 1.6, date (GNU coreutils) 8.32
+# modo	normal
+# fecha	2026-12-30T02:50:11Z
+# casos	31
+# fallos inyectados	23
+# controles negativos	8
+caso	grupo	tipo	descripcion	esperado	obtenido	resultado	detalle
+1	A	fallo	Falta PREFIJO_PARAMETROS	2, sin consultar nada ni escribir	2; 0 consultas; archivos como estaban	OK	ERROR: falta la variable PREFIJO_PARAMETROS
+2	A	fallo	Falta SALIDA	2, sin consultar nada ni escribir	2; 0 consultas; archivos como estaban	OK	ERROR: falta la variable SALIDA
+3	A	fallo	Falta una herramienta: aws no está en el PATH	2, sin consultar nada ni escribir	2; 0 consultas; archivos como estaban	OK	ERROR: falta la herramienta aws
+4	A	fallo	Ya existe <SALIDA>.tsv: no se sobrescribe	2, sin consultar nada ni escribir	2; 0 consultas; archivos como estaban	OK	ERROR: ya existe /tmp/tmp.ocHf4H9pPp/caso-4/residuos.tsv: no se sobrescribe
+5	A	fallo	No está scripts/inventario-recursos.sh junto al script	2, sin consultar nada ni escribir	2; 0 consultas; archivos como estaban	OK	ERROR: no está /tmp/tmp.ocHf4H9pPp/arbol-sin-inventario/scripts/inventario-recursos.sh
+6	B	control	Nada fuera de la capa base, ninguna línea de AWS en la parte 3 y DB_HOST borrado	0; DB_HOST no existe y ninguna fila de la parte 2	0; no existe 1; 	OK	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 1)
+7	B	control	Las seis filas del 29-12 (NAT en deleted; regla y cuatro subredes NotFound)	0; 6 filas de la parte 2 y DB_HOST, todas no existe	0; no existe 7; 	OK	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 7)
+8	B	control	Sin sesión de Azure, como en el workflow: el inventario termina con 3 y Azure no cuenta	0; el inventario terminó con 3	0; no existe 1; 	OK	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 1)
+9	B	control	Azure con prod en pie (filas produccion, AKS y PostgreSQL en la parte 3): no cuentan	0; filas de prod en el inventario y ninguna comprobación de Azure	0; no existe 1; 	OK	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 1)
+10	B	control	La fila de DB_HOST sigue en la API de etiquetado con el parámetro ya borrado	0; la fila y la comprobación directa, no existe	0; no existe 2; 	OK	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 2)
+11	B	control	Una fila de otra ejecución de recuperación, ya inexistente: se comprueba igual	0; la fila de 28-12-2026-a, no existe	0; no existe 2; 	OK	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 2)
+12	C	fallo	Una subred available	1; la fila, EXISTE	1; no existe 1; EXISTE 1; 	OK	RESULTADO: queda algo de la recuperación en AWS (queda: 1; sin confirmar: 0; comprobaciones: 2)
+13	C	fallo	Un NAT en deleting	1; la fila, EXISTE	1; no existe 1; EXISTE 1; 	OK	RESULTADO: queda algo de la recuperación en AWS (queda: 1; sin confirmar: 0; comprobaciones: 2)
+14	C	fallo	Un NAT en available	1; la fila, EXISTE	1; no existe 1; EXISTE 1; 	OK	RESULTADO: queda algo de la recuperación en AWS (queda: 1; sin confirmar: 0; comprobaciones: 2)
+15	C	fallo	Una regla de grupo de seguridad que existe	1; la fila, EXISTE	1; no existe 1; EXISTE 1; 	OK	RESULTADO: queda algo de la recuperación en AWS (queda: 1; sin confirmar: 0; comprobaciones: 2)
+16	C	fallo	Una fila de Parameter Store cuyo parámetro sigue vivo	1; la fila EXISTE y DB_HOST no existe	1; no existe 1; EXISTE 1; 	OK	RESULTADO: queda algo de la recuperación en AWS (queda: 1; sin confirmar: 0; comprobaciones: 2)
+17	C	fallo	DB_HOST vivo y sin fila en la API de etiquetado: lo ve la comprobación directa	1; DB_HOST EXISTE sin filas en la parte 2	1; EXISTE 1; 	OK	RESULTADO: queda algo de la recuperación en AWS (queda: 1; sin confirmar: 0; comprobaciones: 1)
+18	C	fallo	Un clúster EKS en la parte 3, sin ninguna fila etiquetada	1; aws eks ACTIVO	1; ACTIVO 1; no existe 1; 	OK	RESULTADO: queda algo de la recuperación en AWS (queda: 1; sin confirmar: 0; comprobaciones: 2)
+19	C	fallo	Un NLB en la parte 3	1; aws balanceador ACTIVO	1; ACTIVO 1; no existe 1; 	OK	RESULTADO: queda algo de la recuperación en AWS (queda: 1; sin confirmar: 0; comprobaciones: 2)
+20	C	fallo	Un volumen sin adjuntar en la parte 3	1; aws volumen sin adjuntar ACTIVO	1; ACTIVO 1; no existe 1; 	OK	RESULTADO: queda algo de la recuperación en AWS (queda: 1; sin confirmar: 0; comprobaciones: 2)
+21	C	fallo	Una fila que existe y otra de un tipo sin comprobación: gana queda algo, e informa de las dos	1; EXISTE y OTRO TIPO	1; OTRO TIPO 1; no existe 1; EXISTE 1; 	OK	RESULTADO: queda algo de la recuperación en AWS (queda: 1; sin confirmar: 1; comprobaciones: 3)
+22	D	fallo	Falla la consulta de AWS de la parte 1: sin filas de AWS, pero no vale como limpio	3; NO SE PUDO COMPROBAR	3; NO SE PUDO COMPROBAR 2; no existe 1; 	OK	RESULTADO: no se puede confirmar que no quede nada (sin confirmar: 2; comprobaciones: 3)
+23	D	fallo	Falla una consulta de AWS de la parte 3 (aws rds)	3; aws rds NO SE PUDO COMPROBAR	3; NO SE PUDO COMPROBAR 1; no existe 1; 	OK	RESULTADO: no se puede confirmar que no quede nada (sin confirmar: 1; comprobaciones: 2)
+24	D	fallo	Una fila de un tipo sin comprobación (vpc)	3; OTRO TIPO	3; OTRO TIPO 1; no existe 1; 	OK	RESULTADO: no se puede confirmar que no quede nada (sin confirmar: 1; comprobaciones: 2)
+25	D	fallo	describe-subnets falla con RequestLimitExceeded: no cuenta como inexistente	3; la fila, NO SE PUDO COMPROBAR	3; NO SE PUDO COMPROBAR 1; no existe 1; 	OK	RESULTADO: no se puede confirmar que no quede nada (sin confirmar: 1; comprobaciones: 2)
+26	D	fallo	describe-nat-gateways devuelve un estado que no se conoce (None)	3; la fila, NO SE PUDO COMPROBAR	3; NO SE PUDO COMPROBAR 1; no existe 1; 	OK	RESULTADO: no se puede confirmar que no quede nada (sin confirmar: 1; comprobaciones: 2)
+27	D	fallo	La comprobación directa de DB_HOST falla con otro error (AccessDeniedException)	3; DB_HOST NO SE PUDO COMPROBAR	3; NO SE PUDO COMPROBAR 1; 	OK	RESULTADO: no se puede confirmar que no quede nada (sin confirmar: 1; comprobaciones: 1)
+28	D	fallo	La salida del inventario no trae la cabecera de la parte 3	3; sin la parte 3	3; NO SE PUDO COMPROBAR 1; no existe 1; 	OK	RESULTADO: no se puede confirmar que no quede nada (sin confirmar: 1; comprobaciones: 2)
+29	E	control	<SALIDA>-residuos.tsv: una línea por comprobación, con origen, tipo, nombre, resultado y detalle, sin campos desplazados	1; las cuatro líneas exactas y 5 campos en cada una	1; ACTIVO 1; no existe 3; 	OK	RESULTADO: queda algo de la recuperación en AWS (queda: 1; sin confirmar: 0; comprobaciones: 4)
+30	E	control	El inventario en <SALIDA>.tsv; su salida, sus avisos y su código en <SALIDA>.txt; el resultado en su última línea	0; TSV con la cabecera y las filas de la base; el .txt con todo y RESULTADO al final	0; no existe 1; 	OK	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 1)
+31	D	fallo	Inventario con un código inesperado (5), solo filas de Azure y ningún aviso de AWS	3; ninguna fila de AWS	3; NO SE PUDO COMPROBAR 1; no existe 1; 	OK	RESULTADO: no se puede confirmar que no quede nada (sin confirmar: 1; comprobaciones: 2)

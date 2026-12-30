@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Doble de aws para scripts/validar-comprobar-residuos.sh: lo que consultan scripts/inventario-recursos.sh
+# y scripts/recuperacion/comprobar-residuos.sh.
+#   resourcegroupstaggingapi get-resources  el JSON del archivo $FALSO_ETIQUETADO. Con
+#                                           FALSO_ETIQUETADO_FALLA=1, un error AccessDeniedException
+#   parte 3 del inventario                  los identificadores de FALSO_P3_<SERVICIO>, separados por
+#                                           espacios: EKS, RDS, NAT, ELB, ELB_CLASICO, EIP, INSTANCIAS,
+#                                           VOLUMENES, VPC. Con FALSO_P3_FALLA=<SERVICIO>, esa consulta falla
+#   describe-subnets, describe-nat-gateways --nat-gateway-ids, describe-security-group-rules y
+#   ssm get-parameter                       según el archivo $FALSO_RECURSOS, con líneas
+#                                           «identificador<tab>respuesta». La respuesta es lo que imprime
+#                                           la consulta con código 0 (un estado o un identificador),
+#                                           NotFound (el error NotFound de ese tipo) o error:<código> (ese
+#                                           error). Un identificador que no está en el archivo: NotFound
+# Los errores tienen la forma de la CLI («An error occurred (<código>) when calling the <operación>
+# operation: …») y salen con 254. Cada llamada queda en $LLAMADAS: hora, herramienta y argumentos.
+printf '%s\taws\t%s\n' "$(date +%s%6N)" "$*" >>"$LLAMADAS"
+
+error() {  # código operación
+  printf '\nAn error occurred (%s) when calling the %s operation: error del doble\n' "$1" "$2" >&2
+  exit 254
+}
+# Valor de una opción: valor --subnet-ids
+valor() {
+  local nombre=$1; shift
+  while [ $# -gt 0 ]; do
+    if [ "$1" = "$nombre" ]; then echo "${2:-}"; return; fi
+    shift
+  done
+}
+parte3() {  # SERVICIO operación
+  local falla="${FALSO_P3_FALLA:-}" variable="FALSO_P3_$1"
+  [ "$falla" != "$1" ] || error AccessDenied "$2"
+  # --output text: los valores separados por tabuladores; sin valores, nada
+  if [ -n "${!variable:-}" ]; then tr ' ' '\t' <<<"${!variable}"; fi
+  exit 0
+}
+recurso() {  # identificador código_notfound operación
+  local respuesta
+  respuesta=$(awk -F'\t' -v id="$1" '$1 == id { print $2; exit }' "${FALSO_RECURSOS:-/dev/null}")
+  case "$respuesta" in
+    "" | NotFound) error "$2" "$3" ;;
+    error:*) error "${respuesta#error:}" "$3" ;;
+    *) echo "$respuesta"; exit 0 ;;
+  esac
+}
+
+case "${1:-} ${2:-}" in
+  "resourcegroupstaggingapi get-resources")
+    [ "${FALSO_ETIQUETADO_FALLA:-0}" = 0 ] || error AccessDeniedException GetResources
+    cat "$FALSO_ETIQUETADO"
+    ;;
+  "eks list-clusters") parte3 EKS ListClusters ;;
+  "rds describe-db-instances") parte3 RDS DescribeDBInstances ;;
+  "elbv2 describe-load-balancers") parte3 ELB DescribeLoadBalancers ;;
+  "elb describe-load-balancers") parte3 ELB_CLASICO DescribeLoadBalancers ;;
+  "ec2 describe-addresses") parte3 EIP DescribeAddresses ;;
+  "ec2 describe-instances") parte3 INSTANCIAS DescribeInstances ;;
+  "ec2 describe-volumes") parte3 VOLUMENES DescribeVolumes ;;
+  "ec2 describe-vpcs") parte3 VPC DescribeVpcs ;;
+  "ec2 describe-nat-gateways")
+    id=$(valor --nat-gateway-ids "$@")
+    if [ -n "$id" ]; then recurso "$id" NatGatewayNotFound DescribeNatGateways; fi
+    parte3 NAT DescribeNatGateways
+    ;;
+  "ec2 describe-subnets") recurso "$(valor --subnet-ids "$@")" InvalidSubnetID.NotFound DescribeSubnets ;;
+  "ec2 describe-security-group-rules")
+    recurso "$(valor --security-group-rule-ids "$@")" InvalidSecurityGroupRuleId.NotFound DescribeSecurityGroupRules ;;
+  "ssm get-parameter") recurso "$(valor --name "$@")" ParameterNotFound GetParameter ;;
+  *) echo "doble de aws: llamada no prevista: $*" >&2; exit 252 ;;
+esac

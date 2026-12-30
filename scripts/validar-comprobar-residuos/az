@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Doble de az para scripts/validar-comprobar-residuos.sh: lo que consulta scripts/inventario-recursos.sh.
+# FALSO_AZ elige la situación de Azure:
+#   vacio       con sesión y sin nada del proyecto (si falta);
+#   sin_sesion  todas las consultas fallan, como sin az login: la situación del workflow;
+#   prod        el origen en pie: grupos y recursos con entorno produccion, y AKS y PostgreSQL en la
+#               parte 3.
+# Cada llamada queda en $LLAMADAS: hora, herramienta y argumentos.
+printf '%s\taz\t%s\n' "$(date +%s%6N)" "$*" >>"$LLAMADAS"
+situacion=${FALSO_AZ:-vacio}
+if [ "$situacion" = sin_sesion ]; then
+  echo "ERROR: Please run 'az login' to setup account." >&2
+  exit 1
+fi
+etiquetas='{"proyecto": "tfm-unir", "entorno": "produccion", "ejecucion": "31-12-2026-arnes"}'
+case "$*" in
+  "resource list --tag "*)
+    if [ "$situacion" = prod ]; then
+      printf '[{"type": "Microsoft.ContainerService/managedClusters", "name": "aks-tfm-unir-prod", "resourceGroup": "rg-tfm-unir-prod", "tags": %s},
+               {"type": "Microsoft.DBforPostgreSQL/flexibleServers", "name": "psql-tfm-unir-prod", "resourceGroup": "rg-tfm-unir-prod", "tags": %s}]\n' \
+        "$etiquetas" "$etiquetas"
+    else
+      echo '[]'
+    fi
+    ;;
+  "group list --tag "*)
+    if [ "$situacion" = prod ]; then printf '[{"name": "rg-tfm-unir-prod", "tags": %s}]\n' "$etiquetas"; else echo '[]'; fi
+    ;;
+  "aks list "*) [ "$situacion" != prod ] || echo aks-tfm-unir-prod ;;
+  "postgres flexible-server list "*) [ "$situacion" != prod ] || echo psql-tfm-unir-prod ;;
+  # El resto de la parte 3 de Azure, sin nada
+  *) ;;
+esac
+exit 0
