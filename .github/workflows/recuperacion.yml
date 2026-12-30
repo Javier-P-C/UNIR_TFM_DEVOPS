@@ -6,9 +6,14 @@ name: Recuperación
 #     que el paso 1 (el desastre, desde la terminal) confirmó la caída del origen, que llega como
 #     entrada. Termina en t4: la aplicación disponible en AWS, con la verificación funcional superada
 #     por el nombre de prod contra el balanceador de AWS. La conmutación del tráfico (t5) queda fuera.
+#   - destruir: paso D, fuera de la medición. Destruye la aplicación y la infraestructura de AWS, y
+#     termina cuando scripts/recuperacion/comprobar-residuos.sh confirma que no queda nada. El código
+#     del inventario no basta: la API de etiquetado conserva durante horas entradas de recursos ya
+#     borrados.
 #
 # No usa Azure: ni inicia sesión ni lee nada de él. Las imágenes salen de ECR, el respaldo de S3 y
-# los secretos de Secrets Manager. Una recuperación que dependiera de la nube caída no lo sería.
+# los secretos de Secrets Manager. Una recuperación que dependiera de la nube caída no lo sería. El
+# inventario del paso D consulta también Azure, sin sesión, y esas consultas no cuentan.
 #
 # Cada ejecución sube el artefacto recuperacion-<ejecucion>, con la carpeta <ejecucion>/: marcas.tsv,
 # la salida de cada plan y cada apply, la restauración y la verificación. No se llama
@@ -21,12 +26,13 @@ on:
   workflow_dispatch:
     inputs:
       accion:
-        description: Recuperar el entorno en AWS
+        description: Recuperar el entorno en AWS o destruirlo
         type: choice
         options:
           - recuperar
+          - destruir
       ejecucion:
-        description: Identificador de la ejecución, DD-MM-AAAA-x, el del respaldo y el de la sesión
+        description: Identificador de la ejecución, DD-MM-AAAA-x, el del respaldo y el de la sesión. Al destruir, el mismo que al recuperar
         type: string
         required: true
       t1:
@@ -44,10 +50,15 @@ on:
           - letsencrypt-prod
           - letsencrypt-staging
         default: letsencrypt-prod
+      sin_refresco:
+        description: "Destruir: destruir la aplicación sin refrescar (clúster que no responde)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   id-token: write   # token OIDC para AWS
+  actions: read     # la destrucción recupera el artefacto de la recuperación
 
 env:
   TF_VERSION: 1.17.1   # la misma versión que las ejecuciones desde la terminal y que infraestructura.yml
@@ -62,6 +73,11 @@ env:
   T1_ANTIGUEDAD_MAXIMA_S: "1800"
   # Espera máxima a que alguna IPv4 del balanceador responda 200 por el nombre de prod
   ESPERA_BALANCEADOR_S: "600"
+  # Paso D: la comprobación de residuos se repite mientras algo se está borrando. 20 intentos cada
+  # 30 s son unos 10 min, más lo que tarda cada intento: varias veces el estado transitorio más lento
+  # que se ha visto, el NAT, que Terraform tardó 1 min 1 s y 1 min 34 s en borrar en los dos ajustes
+  RESIDUOS_INTENTOS: "20"
+  RESIDUOS_ESPERA_S: "30"
 
 defaults:
   run:
@@ -471,6 +487,285 @@ jobs:
         with:
           name: recuperacion-${{ inputs.ejecucion }}
           # La raíz del artefacto es recuperacion/: dentro queda la carpeta <ejecucion>/
+          path: ${{ runner.temp }}/recuperacion/
+          if-no-files-found: warn
+          overwrite: true
+
+  # ======================================================================
+  # Destruir: paso D de terraform/docs/runbook-recuperacion.md, fuera de la medición
+  # ======================================================================
+  destruir:
+    name: Destruir en AWS
+    if: inputs.accion == 'destruir'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    environment: prod   # la misma credencial OIDC de AWS que recuperar
+    concurrency:
+      group: recuperacion
+      cancel-in-progress: false
+    env:
+      ENTORNO: recuperacion
+      EJECUCION: ${{ inputs.ejecucion }}
+      SIN_REFRESCO: ${{ inputs.sin_refresco }}
+      INFRA: terraform/recuperacion/aws/infraestructura
+      APLICACION: terraform/recuperacion/aws/aplicacion
+    steps:
+      # Hora de «requisitos inicio»: el tramo empieza aquí, antes del checkout
+      - name: Hora de inicio
+        run: date -u +%Y-%m-%dT%H:%M:%SZ > "$RUNNER_TEMP/requisitos-inicio"
+
+      # ---- Congelación: antes de registrar nada (apartado 8 de terraform/docs/runbook-workflows.md) ----
+      - name: Obtener el repositorio
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # historia y etiquetas recuperacion-<n>
+          persist-credentials: false
+
+      - name: Congelación del instrumento
+        run: bash scripts/comprobar-congelacion.sh --serie recuperacion "$GITHUB_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # ---- Requisitos ----
+      - name: Registro de la ejecución
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! [[ "$EJECUCION" =~ ^[0-9]{2}-[0-9]{2}-[0-9]{4}-[a-z0-9-]+$ ]]; then
+            echo "::error::ejecucion debe tener la forma DD-MM-AAAA-x, por ejemplo 18-12-2026-a: '$EJECUCION'"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/recuperacion"
+          # Registro de la recuperación: el artefacto recuperacion-<ejecucion> más reciente. La
+          # destrucción añade sus marcas y archivos, y su artefacto tiene la carpeta completa
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=recuperacion-$EJECUCION&per_page=20" \
+                 --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .id // empty')
+          if [ -n "$id" ]; then
+            curl -sSfL -H "Authorization: Bearer $GH_TOKEN" -o "$RUNNER_TEMP/recuperacion.zip" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip"
+            unzip -q -o "$RUNNER_TEMP/recuperacion.zip" -d "$RUNNER_TEMP/recuperacion"
+            echo "Registro anterior recuperado (artefacto $id):"
+            ls -l "$RUNNER_TEMP/recuperacion/$EJECUCION"
+          else
+            echo "::warning::No hay artefacto recuperacion-$EJECUCION: el registro tendrá solo la destrucción."
+          fi
+          trabajo="$RUNNER_TEMP/recuperacion/$EJECUCION"
+          mkdir -p "$trabajo"
+          cat > "$RUNNER_TEMP/funciones.sh" <<'EOF'
+          marca() { printf '%s\t%s\t%s\t%s\n' "${MARCA_HORA:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" "$EJECUCION" "$ENTORNO" "$*" | tee -a "$TRABAJO/marcas.tsv"; }
+          fallos=0
+          comprobar() { local d=$1; shift; if "$@"; then echo "OK    $d"; else echo "FALLO $d"; fallos=$((fallos + 1)); fi; }
+          EOF
+          {
+            echo "TRABAJO=$trabajo"
+            echo "BASH_ENV=$RUNNER_TEMP/funciones.sh"
+            echo "RAIZ=$GITHUB_WORKSPACE"
+            echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig"
+          } >> "$GITHUB_ENV"
+          # La usa marca, que viene de funciones.sh: shellcheck no sigue el source (SC2034)
+          # shellcheck disable=SC2034
+          TRABAJO=$trabajo
+          source "$RUNNER_TEMP/funciones.sh"
+          MARCA_HORA=$(cat "$RUNNER_TEMP/requisitos-inicio") marca "requisitos inicio"
+
+      - name: Instalar Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Iniciar sesión en AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: tfm-unir-destruir-${{ github.run_id }}
+          role-duration-seconds: 7200   # el máximo del rol en la capa base
+
+      - name: Instalar kubectl
+        run: |
+          dir="$RUNNER_TEMP/kubectl"
+          mkdir -p "$dir"
+          curl -fsSLo "$dir/kubectl" "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/amd64/kubectl"
+          echo "$KUBECTL_SHA256  $dir/kubectl" | sha256sum -c -
+          chmod +x "$dir/kubectl"
+          echo "$dir" >> "$GITHUB_PATH"
+          "$dir/kubectl" version --client
+
+      - name: Herramientas
+        run: |
+          # az, sin sesión: scripts/inventario-recursos.sh la exige, y sus consultas de Azure no cuentan
+          for h in aws kubectl jq az; do
+            command -v "$h" >/dev/null || { echo "::error::Falta la herramienta: $h"; exit 1; }
+          done
+          terraform version
+          aws --version
+
+      # Los valores de sesión, el prefijo de parámetros para los residuos y el kubeconfig, antes de
+      # destruir nada
+      - name: Preparar la destrucción
+        run: |
+          bucket_estado=$(sed -n 's/^bucket *= *"\([^"]*\)".*/\1/p' "$INFRA/backend.hcl")
+          export TF_VAR_bucket_estado_aws=$bucket_estado TF_VAR_ejecucion=$EJECUCION
+          {
+            echo "TF_VAR_bucket_estado_aws=$bucket_estado"
+            echo "TF_VAR_ejecucion=$EJECUCION"
+          } >> "$GITHUB_ENV"
+
+          # Infraestructura. Hay un solo entorno de recuperación: si está en pie, tiene que ser el de esta
+          # ejecución, o el registro quedaría con otra
+          cd "$RAIZ/$INFRA"
+          terraform init -reconfigure -backend-config=backend.hcl -no-color
+          git diff --exit-code .terraform.lock.hcl
+          if [ -n "$(terraform state list)" ]; then
+            en_pie=$(terraform show -json | jq -r '.values.root_module.resources[]? | select(.address == "aws_vpc.entorno") | .values.tags_all.ejecucion // empty')
+            if [ "$en_pie" != "$EJECUCION" ]; then
+              echo "::error::La recuperación en pie es de la ejecución «${en_pie:-sin etiqueta}», no de $EJECUCION: no se destruye nada"
+              exit 1
+            fi
+            prefijo=$(terraform output -raw prefijo_parametros)
+            aws eks update-kubeconfig --region "$AWS_REGION" --name "$(terraform output -raw cluster_nombre)" \
+              --kubeconfig "$KUBECONFIG" >/dev/null
+            echo "INFRA_APLICADA=true" >> "$GITHUB_ENV"
+          else
+            # Sin infraestructura, el prefijo sale de un plan sin refresco: solo depende de la capa base
+            # y de las variables
+            terraform plan -refresh=false -no-color -out=residuos.tfplan >/dev/null
+            prefijo=$(terraform show -json residuos.tfplan | jq -r '.planned_values.outputs.prefijo_parametros.value // empty')
+            echo "INFRA_APLICADA=false" >> "$GITHUB_ENV"
+            echo "::notice::La infraestructura de la recuperación no está aplicada."
+          fi
+          if [ -z "$prefijo" ]; then
+            echo "::error::No se pudo obtener el prefijo de Parameter Store para la comprobación de residuos"
+            exit 1
+          fi
+          echo "PREFIJO_PARAMETROS=$prefijo" >> "$GITHUB_ENV"
+
+          # Aplicación: los valores de sesión con que se aplicó (salida valores_sesion)
+          cd "$RAIZ/$APLICACION"
+          terraform init -reconfigure -backend-config=backend.hcl -no-color
+          git diff --exit-code .terraform.lock.hcl
+          if [ -n "$(terraform state list)" ]; then
+            valores=$(terraform output -json valores_sesion)
+            {
+              echo "APLICACION_APLICADA=true"
+              echo "TF_VAR_tag_imagenes=$(jq -r .tag_imagenes <<<"$valores")"
+              echo "TF_VAR_emisor_certificado=$(jq -r .emisor_certificado <<<"$valores")"
+              echo "TF_VAR_conteos_clave=$(jq -r .conteos_clave <<<"$valores")"
+              echo "TF_VAR_conteos_version=$(jq -r .conteos_version <<<"$valores")"
+            } >> "$GITHUB_ENV"
+            # Los proveedores de la aplicación necesitan el clúster
+            if [ "$(grep -c '^INFRA_APLICADA=true$' "$GITHUB_ENV")" -eq 0 ]; then
+              echo "::error::La aplicación tiene estado y la infraestructura no: sin clúster no se puede destruir con Terraform"
+              exit 1
+            fi
+          else
+            echo "APLICACION_APLICADA=false" >> "$GITHUB_ENV"
+            echo "::notice::La aplicación de la recuperación no está aplicada: se empieza en D2."
+          fi
+          comprobar "ninguna variable vacía" [ -z "$(grep -E '^[A-Za-z_]+=$' "$GITHUB_ENV")" ]
+          [ "$fallos" -eq 0 ]
+          marca "requisitos fin"
+
+      # ---- D1. Destrucción de la aplicación ----
+      - name: D1. Destrucción de la aplicación
+        if: env.APLICACION_APLICADA == 'true'
+        working-directory: ${{ env.APLICACION }}
+        run: |
+          marca "D1 inicio"
+          opciones=(-auto-approve -no-color)
+          # Con un clúster que no responde, destruir sin leer las fuentes de datos
+          if [ "$SIN_REFRESCO" = true ]; then opciones+=(-refresh=false); fi
+          grep -q 'recuperacion-aplicacion.tfstate' backend.tf || { echo "::error::backend.tf no es el de la aplicación de la recuperación"; exit 1; }
+          terraform destroy "${opciones[@]}" 2>&1 | tee -a "$TRABAJO/recuperacion-aplicacion-destroy.log"
+          marca "D1 fin"
+
+      - name: D1. Verificación
+        id: verificacionD1
+        if: env.APLICACION_APLICADA == 'true'
+        continue-on-error: true   # la infraestructura se destruye igualmente; el job falla al final
+        working-directory: ${{ env.APLICACION }}
+        run: |
+          comprobar "estado de la aplicación vacío" [ -z "$(terraform state list)" ]
+          # Si quedara el Service del proxy, el NLB bloquearía el borrado de la VPC
+          comprobar "ningún Service LoadBalancer en el clúster" [ -z "$(kubectl get svc -A --field-selector spec.type=LoadBalancer -o name)" ]
+          [ "$fallos" -eq 0 ]
+
+      # ---- D2. Destrucción de la infraestructura ----
+      - name: D2. Destrucción de la infraestructura
+        if: env.INFRA_APLICADA == 'true'
+        working-directory: ${{ env.INFRA }}
+        run: |
+          marca "D2 inicio"
+          grep -q 'recuperacion-infraestructura.tfstate' backend.tf || { echo "::error::backend.tf no es el de la infraestructura de la recuperación"; exit 1; }
+          terraform destroy -auto-approve -no-color 2>&1 | tee -a "$TRABAJO/recuperacion-infraestructura-destroy.log"
+          marca "D2 fin"
+
+      # ---- D3. Residuos: el criterio de «no queda nada» ----
+      - name: D3. Residuos
+        run: |
+          marca "D3 inicio"
+          # Se repite mientras algo se está borrando (1) o no se pudo comprobar (3). Cada intento deja
+          # su inventario y sus comprobaciones en residuos-<ejecución de GitHub>-<intento>: con el número
+          # de la ejecución, una destrucción repetida no choca con los archivos de la anterior, que
+          # vienen en el artefacto y comprobar-residuos.sh no sobrescribe
+          for intento in $(seq 1 "$RESIDUOS_INTENTOS"); do
+            codigo=0
+            SALIDA="$TRABAJO/residuos-$GITHUB_RUN_ID-$intento" bash "$RAIZ/scripts/recuperacion/comprobar-residuos.sh" || codigo=$?
+            if [ "$codigo" -eq 0 ]; then break; fi
+            if [ "$codigo" -eq 2 ]; then
+              echo "::error::comprobar-residuos.sh no pudo empezar (código 2)"
+              exit 1
+            fi
+            echo "Intento $intento de $RESIDUOS_INTENTOS: código $codigo"
+            if [ "$intento" -lt "$RESIDUOS_INTENTOS" ]; then sleep "$RESIDUOS_ESPERA_S"; fi
+          done
+          if [ "$codigo" -ne 0 ]; then
+            echo "::error::No se confirma que no quede nada de la recuperación (código $codigo tras $RESIDUOS_INTENTOS intentos): ver residuos-$GITHUB_RUN_ID-$intento.txt en el artefacto"
+            exit 1
+          fi
+          marca "D3 fin"
+
+      - name: D. Verificación
+        id: verificacionD
+        continue-on-error: true
+        run: |
+          comprobar "estado de la infraestructura vacío" [ -z "$(terraform -chdir="$INFRA" state list)" ]
+          comprobar "estado de la aplicación vacío" [ -z "$(terraform -chdir="$APLICACION" state list)" ]
+          [ "$fallos" -eq 0 ]
+
+      # ---- Cierre ----
+      - name: Resultado de las verificaciones
+        if: steps.verificacionD1.outcome == 'failure' || steps.verificacionD.outcome == 'failure'
+        run: |
+          echo "::error::La destrucción terminó, pero alguna verificación falló: ver los pasos de verificación."
+          exit 1
+
+      - name: Marca de ejecución abortada
+        if: failure()
+        run: |
+          [ -f "$TRABAJO/marcas.tsv" ] || exit 0
+          ultima=$(tail -n 1 "$TRABAJO/marcas.tsv" | cut -f4)
+          case "$ultima" in
+            *" inicio") marca "abortada ${ultima% inicio}" ;;
+          esac
+
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "### Destruir en AWS ($EJECUCION)"
+            echo "- Commit: ${GITHUB_SHA::7}"
+            echo "- Artefacto: recuperacion-$EJECUCION (recuperación y destrucción)"
+            echo
+            echo '```'
+            cat "$TRABAJO/marcas.tsv" 2>/dev/null || echo "Sin marcas"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Subir el registro de la ejecución
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recuperacion-${{ inputs.ejecucion }}
           path: ${{ runner.temp }}/recuperacion/
           if-no-files-found: warn
           overwrite: true
