@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Doble de az para scripts/validar-desastre.sh. Solo atiende aks get-credentials: crea el archivo de
+# --file, como el de verdad. Con FALSO_AZ=1 falla sin crearlo.
+# Cada llamada queda en $LLAMADAS: hora en microsegundos, herramienta, KUBECONFIG y argumentos.
+printf '%s\taz\t%s\t%s\n' "$(date +%s%6N)" "${KUBECONFIG:-}" "$*" >>"$LLAMADAS"
+[ "${FALSO_AZ:-0}" = 0 ] || { echo "ERROR: (falso) no se pudo obtener el kubeconfig" >&2; exit 1; }
+if [ "${1:-} ${2:-}" = "aks get-credentials" ]; then
+  while [ $# -gt 0 ]; do
+    if [ "$1" = --file ]; then : >"$2"; fi
+    shift
+  done
+fi
+exit 0

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Doble de kubectl para scripts/validar-desastre.sh: los Deployments backend y frontend del origen.
+#   get deployment <d> ... readyReplicas   imprime FALSO_LISTAS (2 si falta)
+#   get deployment <d> ... image           imprime la imagen con la etiqueta FALSO_TAG_<D> o FALSO_TAG
+#                                          (abc1234 si faltan)
+#   scale ...                              sale con FALSO_ESCALAR (0 si falta)
+# Con FALSO_KUBECTL_GET=1, los get fallan. Cada llamada queda en $LLAMADAS: hora en microsegundos,
+# herramienta, KUBECONFIG y argumentos.
+printf '%s\tkubectl\t%s\t%s\n' "$(date +%s%6N)" "${KUBECONFIG:-}" "$*" >>"$LLAMADAS"
+case "$*" in
+  "get deployment "*)
+    [ "${FALSO_KUBECTL_GET:-0}" = 0 ] || { echo "Error from server (falso): deployments no encontrado" >&2; exit 1; }
+    d=$3
+    case "$*" in
+      *readyReplicas*) printf '%s' "${FALSO_LISTAS-2}" ;;
+      *image*)
+        variable="FALSO_TAG_${d^^}"
+        printf 'registro.example/gymscreen-%s:%s' "$d" "${!variable:-${FALSO_TAG:-abc1234}}"
+        ;;
+    esac
+    ;;
+  "scale "*) exit "${FALSO_ESCALAR:-0}" ;;
+esac
+exit 0

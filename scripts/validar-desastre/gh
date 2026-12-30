@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Doble de gh para scripts/validar-desastre.sh.
+#   auth status       sale con FALSO_GH_SESION (0 si falta)
+#   workflow view     sale con FALSO_GH_VIEW (0 si falta)
+#   workflow run      sale con FALSO_GH_RUN (0 si falta). Antes anota en $LLAMADAS si $TRABAJO/marcas.tsv
+#                     ya tiene la marca «1 fin» de $EJECUCION con la hora del -f t1 que recibe
+#   run list          las ejecuciones de recuperacion.yml según FALSO_GH_LISTA: nueva (la de ahora,
+#                     4242; si falta), anterior (una de hace 60 s, 4241), las_dos o ninguna
+# Cada llamada queda en $LLAMADAS: hora en microsegundos, herramienta, KUBECONFIG y argumentos.
+printf '%s\tgh\t%s\t%s\n' "$(date +%s%6N)" "${KUBECONFIG:-}" "$*" >>"$LLAMADAS"
+case "${1:-} ${2:-}" in
+  "auth status") exit "${FALSO_GH_SESION:-0}" ;;
+  "workflow view") exit "${FALSO_GH_VIEW:-0}" ;;
+  "workflow run")
+    t1=""
+    while [ $# -gt 0 ]; do
+      case "$1" in -f) case "${2:-}" in t1=*) t1=${2#t1=} ;; esac ;; esac
+      shift
+    done
+    presente=no
+    if [ -n "$t1" ] && [ -f "$TRABAJO/marcas.tsv" ] \
+       && awk -F'\t' -v h="$t1" -v ej="$EJECUCION" '$1 == h && $2 == ej && $3 == "recuperacion" && $4 == "1 fin" { hay = 1 } END { exit !hay }' "$TRABAJO/marcas.tsv"; then
+      presente=si
+    fi
+    printf '%s\tgh-marca\t\tmarca_1_fin_presente=%s t1=%s\n' "$(date +%s%6N)" "$presente" "$t1" >>"$LLAMADAS"
+    exit "${FALSO_GH_RUN:-0}"
+    ;;
+  "run list")
+    ahora=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    antes=$(date -u -d '-60 seconds' +%Y-%m-%dT%H:%M:%SZ)
+    nueva="{\"databaseId\": 4242, \"createdAt\": \"$ahora\", \"url\": \"https://github.com/o/r/actions/runs/4242\"}"
+    anterior="{\"databaseId\": 4241, \"createdAt\": \"$antes\", \"url\": \"https://github.com/o/r/actions/runs/4241\"}"
+    case "${FALSO_GH_LISTA:-nueva}" in
+      nueva) echo "[$nueva]" ;;
+      anterior) echo "[$anterior]" ;;
+      las_dos) echo "[$nueva, $anterior]" ;;
+      ninguna) echo "[]" ;;
+    esac
+    ;;
+esac
+exit 0

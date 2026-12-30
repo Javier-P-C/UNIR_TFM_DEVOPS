@@ -1,0 +1,56 @@
+# script	scripts/recuperacion/desastre.sh
+# blob desastre.sh	095662efc833
+# blob del arnes	f67a0d2d01c9
+# blobs de los dobles	az 8c98b3e685e2, curl 3c236d8b2abb, gh 378dbb6cb784, kubectl 34de09dc12e9, sondeo.sh c0145271d7d8
+# commit del repositorio	6dc1bb4
+# cambios locales en lo verificado	3
+# herramientas	bash 5.1.16, jq 1.6, date (GNU coreutils) 8.32
+# modo	normal
+# fecha	2026-12-30T02:19:08Z
+# casos	43
+# fallos inyectados	32
+# controles negativos	11
+caso	grupo	tipo	descripcion	esperado	obtenido	resultado	detalle
+1	A	fallo	Falta una variable (EJECUCION)	2, nada tocado	2, nada tocado	OK	ERROR: falta la variable EJECUCION 
+2	A	fallo	Falta una herramienta: gh no está en el PATH	2, nada tocado	2, nada tocado	OK	ERROR: falta la herramienta gh 
+3	A	fallo	EMISOR_CERTIFICADO no válido	2, nada tocado	2, nada tocado	OK	ERROR: EMISOR_CERTIFICADO debe ser letsencrypt-staging o letsencrypt-prod: 'otro' 
+4	A	fallo	EMISOR_RECUPERACION no válido	2, nada tocado	2, nada tocado	OK	ERROR: EMISOR_RECUPERACION debe ser letsencrypt-staging o letsencrypt-prod: 'otro' 
+5	A	fallo	TAG_IMAGENES que no es un commit corto (8 caracteres)	2, nada tocado	2, nada tocado	OK	ERROR: TAG_IMAGENES debe ser un commit corto de 7 caracteres: 'abc12345' 
+6	A	fallo	ESPERA_CAIDA = 0	2, nada tocado	2, nada tocado	OK	ERROR: ESPERA_CAIDA debe ser un número de segundos mayor que 0: '0' 
+7	A	fallo	Ya existe desastre.json	2, nada tocado	2, nada tocado	OK	ERROR: ya existe /tmp/tmp.yWQC0gDUA8/caso-7/trabajo/desastre.json: el desastre de esta ejecución ya se lanzó 
+8	A	fallo	marcas.tsv ya tiene «1 fin» de la ejecución: sigue habiendo una sola	2, nada tocado	2, nada tocado	OK	ERROR: /tmp/tmp.yWQC0gDUA8/caso-8/trabajo/marcas.tsv ya tiene la marca «1 fin» de 31-12-2026-arnes: no se escribe otra 
+9	A	control	marcas.tsv tiene «1 fin» de otra ejecución: la guarda mira la ejecución	0, una «1 fin» de la ejecución y la otra intacta	0, 1 de la ejecución y 1 de la otra	OK	
+10	A	fallo	Sin sondeo-inicio.json: el sondeo no se inició	2, nada tocado	2, nada tocado	OK	ERROR: falta /tmp/tmp.yWQC0gDUA8/caso-10/trabajo/sondeo-inicio.json: el sondeo de esta ejecución no se inició 
+11	A	fallo	Sin respaldo/manifiesto.json	2, nada tocado	2, nada tocado	OK	ERROR: falta /tmp/tmp.yWQC0gDUA8/caso-11/trabajo/respaldo/manifiesto.json: sin el respaldo de esta ejecución no hay nada que recuperar 
+12	A	fallo	El manifiesto es de otra ejecución	2, nada tocado	2, nada tocado	OK	ERROR: /tmp/tmp.yWQC0gDUA8/caso-12/trabajo/respaldo/manifiesto.json no es de la ejecución 31-12-2026-arnes 
+13	A	fallo	gh sin sesión	2, nada tocado	2, nada tocado	OK	ERROR: gh no tiene sesión iniciada (gh auth login) 
+14	A	fallo	recuperacion.yml no está en GitHub	2, nada tocado	2, nada tocado	OK	ERROR: recuperacion.yml no está en GitHub: lanzarlo a demanda exige el workflow en la rama por defecto 
+15	A	fallo	Con RAMA, el workflow no está en esa rama: la comprobación lleva --ref RAMA	2, nada tocado	2, nada tocado	OK	ERROR: recuperacion.yml no está en GitHub en la rama rama-sin-workflow: lanzarlo a demanda exige el workflow en la rama por defecto 
+16	A	fallo	az no da el kubeconfig	2, nada tocado	2, nada tocado	OK	ERROR: (falso) no se pudo obtener el kubeconfig ERROR: no se pudo obtener el kubeconfig de aks-arnes 
+17	A	fallo	No se puede leer un Deployment	2, nada tocado	2, nada tocado	OK	ERROR: no se pudo leer el Deployment backend de gymscreen 
+18	A	fallo	El backend corre otra etiqueta	2, nada tocado	2, nada tocado	OK	ERROR: backend corre registro.example/gymscreen-backend:0000000, no la etiqueta abc1234 
+19	A	fallo	Solo el frontend corre otra etiqueta	2, nada tocado	2, nada tocado	OK	ERROR: frontend corre registro.example/gymscreen-frontend:1111111, no la etiqueta abc1234 
+20	A	fallo	Sin réplicas listas	2, nada tocado	2, nada tocado	OK	ERROR: backend no tiene réplicas listas: el origen ya estaba caído 
+21	A	fallo	El origen responde 503 antes de empezar	2, nada tocado	2, nada tocado	OK	ERROR: el origen no responde 200 por https://origen.arnes.invalid/api/v1/muscle-groups/ (código 503): ya estaba caído 
+22	A	fallo	El origen no responde (000) antes de empezar	2, nada tocado	2, nada tocado	OK	ERROR: el origen no responde 200 por https://origen.arnes.invalid/api/v1/muscle-groups/ (código 000): ya estaba caído 
+23	B	fallo	parar sale con 1: no escala ni lanza, y dice que la ejecución no vale y que la aplicación sigue en pie	1, sin escalado ni lanzamiento ni «1 fin»	1, parar 1, escalado 0, lanzamiento 0, «1 fin» 0	OK	FALLO: sondeo.sh parar terminó con 1: t0 puede haber quedado marcada (ver marcas.tsv y sondeo-parada.json). La pérdida no se podría contrastar, así que la ejecución no vale; la aplicación del origen sigue en pie. Se repite con otra ejecución 
+24	B	fallo	parar sale con 2 (no hizo nada): sale con 2 sin escalar	2, sin escalado	2, parar 1, escalado 0, lanzamiento 0, «1 fin» 0	OK	ERROR: sondeo.sh parar no hizo nada (código 2): el origen sigue en pie 
+25	B	fallo	El escalado falla: no lanza, y desastre.json tiene t0 y ninguna consulta	1, sin lanzamiento ni «1 fin»; registro con t0 y 0 consultas	1, parar 1, escalado 1, lanzamiento 0, «1 fin» 0; consultas 0	OK	FALLO: no se pudo escalar a 0 backend frontend: t0 está marcada y el sondeo parado, pero la aplicación del origen sigue en pie 
+26	B	fallo	El origen sigue respondiendo 200 durante ESPERA_CAIDA (4 s): sin t1 ni lanzamiento	1, sin «1 fin» ni lanzamiento; registro con las consultas, todas 200, y t1 nulo	1, parar 1, escalado 1, lanzamiento 0, «1 fin» 0; consultas 200 200 200 200, t1 null	OK	FALLO: el origen no dejó de responder 200 en 4 s: no hay t1 ni se lanza la recuperación. t0 está marcada y la aplicación escalada a 0 (ver /tmp/tmp.yWQC0gDUA8/caso-26/trabajo/desastre.json) 
+27	B	fallo	El lanzamiento falla: t1 queda marcada y el mensaje trae la orden manual con el mismo t1	1, una «1 fin», registro sin lanzado_us, orden manual con t1	1, parar 1, escalado 1, lanzamiento 1, «1 fin» 1; t1 2026-12-30T02:17:57Z	OK	FALLO: no se pudo lanzar recuperacion.yml. t1 está marcada: se lanza a mano, desde la raíz del repositorio y antes de 30 min desde t1 (la guarda del workflow), con: gh workflow run recuperacion.yml -f accion=recuperar -f ejecucion=31-12-2026-arnes -f t1=2026-12-30T02:17:57Z -f tag_imagenes=abc1234
+28	C	control	Camino normal (503 tras escalar): parar, escalado y consultas en orden; t1 en la 3.ª; una «1 fin» con la línea del workflow; -k con staging	0; 1 consulta antes de parar y 3 después del escalado; t1 = la 3.ª; caída = la 1.ª; la línea exacta; -k en todas	0; 1 antes y 3 después; consultas 3; «1 fin» 1; -k en 4 de 4	OK	2026-12-30T02:18:00Z	31-12-2026-arnes	recuperacion	1 fin
+29	C	control	Sin respuesta (000) cuenta como caída	0; t1 en la 3.ª de tres 000	0; consultas 000 000 000	OK	2026-12-30T02:18:03Z
+30	C	fallo	Un 200 entre respuestas distintas de 200 (503 503 200 503 503 503): la racha se reinicia	0; t1 en la 6.ª consulta; caída observada en la 4.ª	0; consultas 503 503 200 503 503 503; t1 en la 6.ª; caída en la 4.ª	OK	2026-12-30T02:18:08Z
+31	C	control	Ritmo: una consulta por segundo (intervalos entre 0,9 y 1,2 s)	0; todos los intervalos entre 900000 y 1200000 µs	0; intervalos [1011011,1001752,1007415,1013839]	OK	5 consultas
+32	C	fallo	Origen con letsencrypt-prod: ninguna consulta lleva -k, tampoco la previa	0; -k en ninguna	0; -k en 0 de 4	OK	
+33	C	control	kubeconfig temporal: az --file y el KUBECONFIG de kubectl son el mismo, fuera de HOME, y no queda al salir	0; el mismo archivo, fuera de HOME, borrado con su directorio	0; /tmp/tmp.9zlqzCpzSk/kubeconfig; kubectl con «/tmp/tmp.9zlqzCpzSk/kubeconfig »	OK	existe al terminar: no
+34	C	control	Registro coherente: t0 < escalado < 1.ª consulta ≤ caída ≤ t1, horas crecientes y marca_t1 = floor(t1_us)	0 y todo coherente	0; t0 1798597098208187, escalado 1798597098265444, t1 1798597100309064	OK	2026-12-30T02:18:20Z
+35	D	control	Entradas del workflow, con el origen en staging y la recuperación en prod: se pasa el emisor de AWS	0; accion, ejecución, t1 = la marca, etiqueta y emisor letsencrypt-prod; -k en las consultas al origen	0; entradas completas: si; -k en 4 de 4	OK	workflow run recuperacion.yml -f accion=recuperar -f ejecucion=31-12-2026-arnes -f t1=2026-12-30T02:18:22Z -f tag_imagenes=abc1234 -f emisor_certificado=letsencrypt-prod
+36	D	control	Con RAMA, --ref RAMA en la comprobación y en el lanzamiento; sin RAMA, en ninguno	0 y 0; --ref dev en 2 llamadas; --ref en 0 sin RAMA	0 y 0; con RAMA 2; sin RAMA 0	OK	
+37	D	control	Ejecución de GitHub encontrada: databaseId y url en desastre.json	0; 4242 y su url	0; {"databaseId":4242,"createdAt":"2026-12-30T02:18:29Z","url":"https://github.com/o/r/actions/runs/4242"}	OK	DESASTRE: 4. recuperacion.yml lanzado: ejecución 4242, https://github.com/o/r/actions/runs/4242
+38	D	fallo	Solo hay una ejecución de 1 min antes del lanzamiento: no se toma, avisa y termina con 0	0, AVISO, ejecucion_github nulo	0; ejecucion_github null	OK	AVISO: recuperacion.yml se lanzó, pero no se encontró su ejecución en 30 s: buscarla con «gh run list --workflow recuperacion.yml» 
+39	D	control	Una ejecución anterior y la nueva: se toma la nueva	0; 4242, no 4241	0; 4242	OK	
+40	D	control	«1 fin» ya está en marcas.tsv cuando se llama a gh workflow run, con el mismo t1 que el -f	0; marca presente con el t1 del lanzamiento	0; marca_1_fin_presente=si t1=2026-12-30T02:19:07Z	OK	
+41	B	fallo	parar sale con 0 sin escribir la marca t0: se comprueba la marca, no solo el código, y no se escala	1, sin escalado ni lanzamiento ni «1 fin»	1, parar 1, escalado 0, lanzamiento 0, «1 fin» 0	OK	FALLO: sondeo.sh parar terminó con 0, pero la marca t0 de 31-12-2026-arnes no está escrita como la registró (en marcas.tsv: «ninguna»; en sondeo-parada.json: «2026-12-30T02:17:58Z»). La ejecución no vale; la aplicación del origen sigue en pie 
+42	B	fallo	parar sale con 0 y la marca t0 es 1 s posterior a la hora que registró: no se escala	1, sin escalado ni lanzamiento ni «1 fin»	1, parar 1, escalado 0, lanzamiento 0, «1 fin» 0; marcas t0: 2026-12-30T02:17:59Z 	OK	FALLO: sondeo.sh parar terminó con 0, pero la marca t0 de 31-12-2026-arnes no está escrita como la registró (en marcas.tsv: «2026-12-30T02:17:59Z»; en sondeo-parada.json: «2026-12-30T02:17:58Z»). La ejecución no vale; la aplicación del origen sigue en pie 
+43	B	fallo	parar sale con 0 y hay dos marcas t0 de la ejecución: no se escala	1, sin escalado ni lanzamiento ni «1 fin»	1, parar 1, escalado 0, lanzamiento 0, «1 fin» 0; marcas t0: 2026-12-30T02:17:58Z 2026-12-30T02:17:58Z 	OK	FALLO: sondeo.sh parar terminó con 0, pero la marca t0 de 31-12-2026-arnes no está escrita como la registró (en marcas.tsv: «2026-12-30T02:17:58Z 

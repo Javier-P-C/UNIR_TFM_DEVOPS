@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Doble de curl para scripts/validar-desastre.sh: imprime un código HTTP, como curl -w '%{http_code}'.
+# FALSO_CURL es la lista de códigos, separados por espacios, de las consultas sucesivas: la primera
+# es la consulta previa de desastre.sh. Al acabarse la lista se repite el último. Con 000 sale con 7,
+# como curl sin respuesta. $CONTADOR guarda cuántas consultas van.
+# Cada llamada queda en $LLAMADAS: hora en microsegundos, herramienta, KUBECONFIG y argumentos.
+printf '%s\tcurl\t%s\t%s\n' "$(date +%s%6N)" "${KUBECONFIG:-}" "$*" >>"$LLAMADAS"
+n=$(cat "$CONTADOR" 2>/dev/null || echo 0)
+echo $((n + 1)) >"$CONTADOR"
+read -r -a codigos <<<"${FALSO_CURL:-200}"
+i=$n
+[ "$i" -lt "${#codigos[@]}" ] || i=$((${#codigos[@]} - 1))
+printf '%s' "${codigos[$i]}"
+[ "${codigos[$i]}" != 000 ] || exit 7
+exit 0
