@@ -309,8 +309,15 @@ Scripts auxiliares del proyecto, en `scripts/`:
 - `validar-verificar-equivalencia.sh`: valida `verificar-equivalencia.sh` con sustitutos de las herramientas de la nube y datos de ejemplo de un entorno correcto.
 - `comprobar-congelacion.sh`: comprueba que lo que participa en una serie medida es idéntico a lo de su última etiqueta de congelación: el ciclo de Azure (`ciclo-automatizado-<n>`) o la recuperación en AWS (`recuperacion-<n>`, con `--serie recuperacion`). Es el primer paso de los workflows de la serie.
 - `validar-comprobar-congelacion.sh`: valida `comprobar-congelacion.sh` en repositorios git temporales, con etiquetas y cambios controlados.
-- `recuperacion/`: los datos de la recuperación en AWS. Son el sondeo de pérdida de datos en el origen (`sondeo.sh`), el respaldo a S3 con instantánea exportada y manifiesto (`respaldo.sh`), la restauración en RDS comparada con el manifiesto (`restaurar.sh`) y el contraste del sondeo entre las dos bases (`contrastar-sondeo.sh`). Ver «Recuperación en AWS: datos» en [terraform/README.md](terraform/README.md).
-- `validar-recuperacion-datos.sh`: valida los scripts de `recuperacion/` sin ninguna nube, contra dos PostgreSQL 18 en Docker y con dobles de las herramientas de la nube en `validar-recuperacion-datos/`. Tiene una pasada previa, `--permisiva`, contra una copia de los scripts que lo acepta todo: todos los casos de fallo tienen que fallar.
+- `recuperacion/`: la recuperación en AWS fuera de Terraform.
+  - Datos: el sondeo de pérdida de datos en el origen (`sondeo.sh`), el respaldo a S3 con instantánea exportada y manifiesto (`respaldo.sh`), la restauración en RDS comparada con el manifiesto (`restaurar.sh`) y el contraste del sondeo entre las dos bases (`contrastar-sondeo.sh`).
+  - El desastre, que marca t0 y t1 y lanza el workflow de recuperación (`desastre.sh`).
+  - El criterio de «no queda nada» después de destruirla (`comprobar-residuos.sh`).
+
+  Ver «Recuperación en AWS» en [terraform/README.md](terraform/README.md) y el procedimiento en [terraform/docs/runbook-recuperacion.md](terraform/docs/runbook-recuperacion.md).
+- `validar-recuperacion-datos.sh`: valida los scripts de datos de `recuperacion/` sin ninguna nube, contra dos PostgreSQL 18 en Docker y con dobles de las herramientas de la nube en `validar-recuperacion-datos/`. Tiene una pasada previa, `--permisiva`, contra una copia de los scripts que lo acepta todo: todos los casos de fallo tienen que fallar.
+- `validar-desastre.sh`: valida `recuperacion/desastre.sh` con dobles de `az`, `kubectl`, `curl` y `gh` y un `sondeo.sh` falso, en `validar-desastre/`. Con la misma pasada previa.
+- `validar-comprobar-residuos.sh`: valida `recuperacion/comprobar-residuos.sh` contra el `inventario-recursos.sh` de verdad, sin cambios, con dobles de `aws` y `az` en `validar-comprobar-residuos/`. Con la misma pasada previa.
 
 ## Conexión nube - github
 ### Entornos y variables en GitHub

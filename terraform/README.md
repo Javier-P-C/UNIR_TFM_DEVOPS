@@ -22,6 +22,7 @@ La capa de entorno lee las salidas de la capa base con `terraform_remote_state` 
 - `docs/`:
   - `runbook-arranque-capa-base.md`: arranque y aplicación de la capa base, paso a paso;
   - `runbook-capa-entorno.md`: crear, verificar y destruir un entorno, con sus dos configuraciones (infraestructura y aplicación);
+  - `runbook-recuperacion.md`: la recuperación de prod en AWS con código, del desastre a la destrucción, con sus marcas;
   - `convencion-etiquetas.md`: etiquetas de todos los recursos.
 
 ## Capa base
@@ -518,6 +519,7 @@ Se destruye antes que la infraestructura (ver «Orden de destrucción»). Al bor
 - **Salidas:**
   - `region`, `cluster_nombre`, `cluster_endpoint` y `cluster_certificado_ca`: la conexión al clúster;
   - `base_datos`, con host, puerto, base y usuario, y `db_host_parametro`;
+  - `bucket_respaldos`, `prefijo_parametros` y `prefijo_secretos`: lo que necesita la restauración, que va antes que la aplicación. Solo dependen de la capa base y de las variables, así que ya se conocen en el plan: el workflow de recuperación los lee del plan guardado para comprobar el respaldo antes de crear nada;
   - `roles_pod_identity`;
   - `versiones`: los valores efectivos que la declaración no fija y que se registran como dato. Son la versión de Kubernetes y la de la plataforma de EKS, la imagen de los nodos, el agente de Pod Identity y la versión menor de PostgreSQL.
 - **Diferencia declarada con el entorno de Azure:** en AWS, la aplicación usa el usuario maestro de RDS. En Azure tiene su propio usuario, `tfm_app`, que crea el Job de preparación de la base con los permisos que le da (`arranque-base-datos.sql`), distinto del administrador del servidor.
@@ -529,7 +531,7 @@ Se destruye antes que la infraestructura (ver «Orden de destrucción»). Al bor
   - el backend solo puede leer los dos secretos de la recuperación y los parámetros de su prefijo;
   - cert-manager solo puede crear y borrar registros TXT `_acme-challenge` en la zona (`politicas/cert-manager-route53.json`), no el registro del nombre de prod;
   - las asociaciones no necesitan que existan todavía el namespace ni el ServiceAccount.
-- **Residuos:** la parte 3 de `scripts/inventario-recursos.sh` detecta en AWS un clúster EKS, una instancia RDS, un NAT, una IP elástica, un balanceador o una VPC que queden en pie.
+- **Residuos:** la parte 3 de `scripts/inventario-recursos.sh` detecta en AWS un clúster EKS, una instancia RDS, un NAT, una IP elástica, un balanceador o una VPC que queden en pie. El criterio de «no queda nada» después de destruir es el de `scripts/recuperacion/comprobar-residuos.sh` («Recuperación en AWS: desastre y residuos»): el código del inventario no basta, porque la API de etiquetado conserva durante horas entradas de recursos ya borrados.
 
 ## Recuperación en AWS: aplicación
 `recuperacion/aws/aplicacion/` despliega la aplicación en el clúster de la recuperación. Lee las salidas de su infraestructura y las de la capa base de AWS con `terraform_remote_state`, y su estado tiene la clave `recuperacion-aplicacion.tfstate`. Se aplica después de crear la infraestructura y de restaurar los datos, y se destruye antes que la infraestructura.
@@ -638,3 +640,65 @@ bash scripts/validar-recuperacion-datos.sh mediciones/evidencias/validacion-recu
 
   Después viene una línea por caso, con lo esperado, lo obtenido y el resultado. Con `CONSERVAR_TEMPORAL=1` se conservan los registros de cada caso en el directorio temporal.
 - **Código de salida:** `0` si todos los casos dan lo esperado (con `--permisiva`, si fallan todos los de fallo); `1` si alguno no; `3` si ninguno falla pero alguno no es concluyente; `2` si falta algo para empezar.
+
+## Recuperación en AWS: desastre y residuos
+Dos scripts de `scripts/recuperacion/` abren y cierran una recuperación. `desastre.sh` es el paso del desastre: marca t0 y t1 y lanza el workflow. `comprobar-residuos.sh` es el criterio de «no queda nada» después de destruirla. El procedimiento completo está en `terraform/docs/runbook-recuperacion.md`.
+
+**Desastre (`desastre.sh`).**
+- **Orden:**
+  1. comprobaciones previas, sin tocar nada: el sondeo iniciado y el respaldo de la ejecución; la sesión de `gh` y `recuperacion.yml` en GitHub; los Deployments `backend` y `frontend` del origen con réplicas listas y la etiqueta `TAG_IMAGENES`; y el origen respondiendo `200` por su nombre público;
+  2. t0: `sondeo.sh parar`. El código de salida no basta: después se comprueba que la marca t0 está escrita, una sola de la ejecución y con la hora que registró `parar`. Si `parar` falla o la marca no está, no se sigue y la aplicación del origen queda en pie;
+  3. la aplicación del origen a 0 réplicas. El clúster y la base siguen en pie, porque el contraste lee después la base de origen desde un pod del clúster;
+  4. t1: una consulta por segundo a `https://<HOST_PUBLICO>/api/v1/muscle-groups/` hasta tres respuestas seguidas distintas de `200`, como mucho `ESPERA_CAIDA` segundos. La hora de la tercera es la marca «1 fin»;
+  5. `gh workflow run recuperacion.yml`, con la ejecución, t1, la etiqueta y el emisor de AWS.
+- **Consecuencia del paso 3:** la destrucción del origen se lanza siempre con `sin_refresco`. No es una opción: el destroy de la aplicación de Azure refresca su criterio de respuesta contra el nombre de prod, que con el origen a 0 réplicas falla sin motivo aparente después de agotar sus reintentos.
+- **Entradas:** las del origen de `sondeo.sh`, `HOST_PUBLICO` y `EMISOR_CERTIFICADO` (el del origen, como en `respaldo.sh`); `TAG_IMAGENES` y `EMISOR_RECUPERACION` (el del certificado en AWS); `EJECUCION` y `TRABAJO`; y, opcionales, `RAMA` (la del workflow; sin ella, la rama por defecto) y `ESPERA_CAIDA` (120 s).
+- **Registro:** `$TRABAJO/desastre.json`, con cada consulta del paso 4 (hora y código), t0, el escalado, la caída observada, t1 y la ejecución de GitHub. También se escribe cuando algo falla después de t0.
+- **Requisitos:** bash, `az` y `gh` con sesión, kubectl, jq, curl y `date` de GNU.
+- **Código de salida:** `0` si t1 queda marcado y el workflow lanzado; `1` si algo falla después de empezar, y entonces dice qué quedó hecho y qué falta; `2` si la entrada no es válida, y entonces no toca nada.
+
+**Validación del desastre.** `scripts/validar-desastre.sh` ejecuta una copia del script junto a un `sondeo.sh` falso, con dobles de `az`, `kubectl`, `curl` y `gh` en `scripts/validar-desastre/` que registran cada llamada con su hora. No usa ninguna nube ni Docker, y tarda unos dos minutos. Primero la pasada previa y después la buena:
+```bash
+bash scripts/validar-desastre.sh --permisiva mediciones/evidencias/validacion-desastre-<épica>-previa.tsv
+bash scripts/validar-desastre.sh mediciones/evidencias/validacion-desastre-<épica>.tsv
+```
+- **Requisitos:** bash, jq, git y las coreutils de GNU.
+- **Casos:** 43, todos en el propio script: 32 fallos inyectados y 11 controles negativos, en cuatro grupos:
+  - A, las comprobaciones previas, que salen con 2 sin parar el sondeo ni tocar el origen (casos 1 a 22);
+  - B, los fallos a mitad, también una marca t0 ausente, desplazada o repetida con `parar` en 0 (23 a 27 y 41 a 43);
+  - C, la caída y t1: el orden de t0, el escalado y las consultas; la racha que se reinicia con un `200`; el ritmo de una consulta por segundo; el certificado verificado con `letsencrypt-prod`; y el kubeconfig temporal (28 a 34);
+  - D, el lanzamiento y el registro: las entradas del workflow, `--ref` con `RAMA` y la ejecución de GitHub, que no puede ser una anterior al lanzamiento (35 a 40).
+- **Pasada previa:** con `--permisiva`, sobre una copia en la que `uso()` y `fallo()` no salen, basta una respuesta distinta de `200` para t1, las consultas al origen no verifican el certificado y la ejecución de GitHub se toma sin mirar su hora. Tienen que fallar todos los casos de fallo inyectado.
+- **Registro:** el archivo del argumento; sin él, solo el resumen. Si ya existe, no se sobrescribe y el arnés termina con `2`. La cabecera lleva los blobs del script, del arnés y de sus dobles, el commit y los cambios locales, las herramientas, el modo, la fecha y los recuentos.
+- **Código de salida:** `0` si todos los casos dan lo esperado (con `--permisiva`, si fallan todos los de fallo); `1` si alguno no; `2` si falta algo para empezar o el registro ya existe.
+
+**Residuos (`comprobar-residuos.sh`).** Es el criterio de la sesión, «la parte 3 vacía, y cualquier fila de la parte 2 confirmada como inexistente en la API de su propia nube», limitado a AWS: lo de Azure es de la destrucción del origen. El código del inventario no basta: la API de etiquetado conserva durante horas entradas de recursos ya borrados y de llamadas `CreateSubnet` rechazadas (`mediciones/evidencias/hallazgo-subredes-rechazadas.tsv`), y sin sesión de Azure, como en el workflow, el inventario termina con `3` aunque AWS esté limpio.
+- **Orden:**
+  1. ejecuta `scripts/inventario-recursos.sh`, congelado, con `SALIDA`. Su código no decide nada;
+  2. guardas sobre lo que devolvió: el TSV con su cabecera, ningún aviso de la consulta de AWS de la parte 1 y alguna fila de AWS, aunque sea de la capa base, que siempre tiene recursos de AWS etiquetados. Sin filas de AWS, sea cual sea la causa, no se puede confirmar nada;
+  3. la parte 3: cada línea de AWS es un servicio activo, y cada aviso de AWS, una consulta que no se pudo hacer. Sin la parte 3 no se puede confirmar nada;
+  4. la parte 2: cada fila de AWS fuera de la capa base, de cualquier ejecución, se consulta en su API: subredes, NAT, reglas de grupo de seguridad y parámetros de Parameter Store. Solo un error `NotFound` cuenta como inexistente, y un NAT en `deleted` también. Otro tipo sale como `OTRO TIPO`;
+  5. DB_HOST, directamente en Parameter Store.
+- **Entradas:** `SALIDA` (prefijo de los tres archivos, que no pueden existir), `PREFIJO_PARAMETROS` y `AWS_REGION` (`us-east-1` si falta).
+- **Registro:** `<SALIDA>.tsv` es el inventario; `<SALIDA>.txt`, su salida, sus avisos, su código y cada comprobación, con el resultado en la última línea; y `<SALIDA>-residuos.tsv`, una línea por comprobación, con origen, tipo, nombre, resultado y detalle.
+- **Una sola pasada:** los reintentos, mientras algo se está borrando, los pone quien lo llama.
+- **Requisitos:** bash, la CLI de AWS v2 con sesión, `az` (el inventario lo exige, aunque sea sin sesión) y jq.
+- **Código de salida:** `0` si se cumple el criterio; `1` si queda algo, aunque haya además cosas sin confirmar; `3` si no queda nada confirmado pero algo no se pudo comprobar; `2` si la entrada no es válida, y entonces no se consulta nada.
+
+**Validación de los residuos.** `scripts/validar-comprobar-residuos.sh` ejecuta el script contra el `scripts/inventario-recursos.sh` de verdad, sin cambios, con dobles de `aws` y `az` en `scripts/validar-comprobar-residuos/`: el inventario y las comprobaciones consultan los mismos dobles. El de `aws` imita los errores de la CLI v2 («An error occurred (<código>) when calling the <operación> operation»), contrastados con los errores reales de los cuatro tipos. No usa ninguna nube ni Docker, y tarda menos de un minuto:
+```bash
+bash scripts/validar-comprobar-residuos.sh --permisiva mediciones/evidencias/validacion-comprobar-residuos-<épica>-previa.tsv
+bash scripts/validar-comprobar-residuos.sh mediciones/evidencias/validacion-comprobar-residuos-<épica>.tsv
+```
+- **Requisitos:** bash, jq, git y las coreutils de GNU.
+- **Casos:** 31, todos en el propio script: 23 fallos inyectados y 8 controles negativos, en cinco grupos:
+  - A, la entrada, que sale con 2 sin consultar ni escribir nada (casos 1 a 5);
+  - B, el criterio cumplido: las seis filas reales del 29-12-2026, Azure sin sesión, Azure con prod en pie y filas de otras ejecuciones (6 a 11);
+  - C, lo que queda: filas que existen, DB_HOST vivo y servicios de la parte 3 (12 a 21);
+  - D, lo que no se pudo comprobar: la consulta de AWS de la parte 1, una de la parte 3, un tipo sin comprobación, otros errores de la API, la parte 3 ausente y un inventario sin ninguna fila de AWS (22 a 28 y 31);
+  - E, el registro (29 y 30).
+
+  Solo dos casos cambian el inventario: el 28 usa una copia con la cabecera de la parte 3 renombrada, y el 31, uno falso con solo filas de Azure y un código que el de verdad no usa.
+- **Pasada previa:** con `--permisiva`, sobre una copia en la que `uso()` no sale, toda fila sale como «no existe», no se lee la parte 3, no se miran ni el aviso de AWS de la parte 1 ni la falta de filas de AWS, y no se comprueba DB_HOST directamente. Las dos guardas de la parte 1 se desactivan juntas: con solo una, el caso 22 seguiría pasando por la otra. Tienen que fallar todos los casos de fallo inyectado.
+- **Registro:** como el del desastre, con el blob del inventario además. Si ya existe, no se sobrescribe.
+- **Código de salida:** `0` si todos los casos dan lo esperado (con `--permisiva`, si fallan todos los de fallo); `1` si alguno no; `2` si falta algo para empezar o el registro ya existe.

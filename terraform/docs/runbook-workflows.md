@@ -9,6 +9,7 @@ Este documento explica cómo se lanzan los workflows de `.github/workflows/`, qu
 | Infraestructura | `infraestructura.yml` | Pull request que toca `terraform/`, `k8s/` o `db/`; a demanda | En pull request: formato, validación y plan. A demanda: crear o destruir un entorno |
 | Despliegues | `despliegues.yml` | Push a la rama `dev` o a `master` que toca el contenido desplegable | Comprobaciones, construcción, publicación, despliegue y verificación: la rama `dev` llega al entorno `dev` y `master` a `prod` |
 | Réplica de imágenes | `replicar-imagenes.yml` | Al terminar bien Despliegues en la rama `dev`; a demanda, con una etiqueta | Copia a ECR las imágenes de esa etiqueta, con el mismo digest que en el ACR |
+| Recuperación | `recuperacion.yml` | A demanda: lo lanza `scripts/recuperacion/desastre.sh` o, para destruir, quien opera | Recuperar en AWS, del paso 2 al 10 de `terraform/docs/runbook-recuperacion.md`, o destruir la recuperación (apartado 9) |
 
 En este documento, una ejecución **automatizada** es un ciclo completo hecho con el workflow. El mismo ciclo ejecutado con Terraform desde la terminal (`terraform/docs/runbook-capa-entorno.md`) se llama ejecución **desde la terminal**.
 
@@ -169,7 +170,7 @@ La recuperación en AWS despliega desde ECR, porque sin Azure tampoco está el A
   - si una etiqueta no está en el ACR, o en ECR tiene otro digest, el workflow falla.
 
 ## 5. Registro de la ejecución
-Cada ejecución sube el artefacto `mediciones-<ejecucion>`, también cuando falla.
+Cada ejecución sube el artefacto `mediciones-<ejecucion>`, también cuando falla. La excepción es `recuperacion.yml`, que sube `recuperacion-<ejecucion>` (apartado 9): la destrucción de `infraestructura.yml` recupera el artefacto `mediciones-<ejecucion>` más reciente, de cualquier workflow, y una sesión de recuperación comparte la ejecución con el origen en Azure.
 
 Las de `infraestructura.yml` (crear y destruir) contienen una carpeta `<ejecucion>/` con los archivos de la sección «Hoja de registro» del runbook de la capa de entorno:
 
@@ -354,3 +355,58 @@ Son ejecuciones con el instrumento ya congelado que no miden: validan el instrum
   - no se anotan en `serie.tsv` ni entran en los indicadores, terminen bien o mal, y `scripts/comprobar-entornos.sh` no las lee;
   - su resultado se anota en la misma fila de la declaración.
 - **Cambios que obligan a hacer:** si una ejecución de validación obliga a cambiar algo de lo que participa en el ciclo medido, se crea la etiqueta siguiente, como en «Cambios en el procedimiento», y el motivo del descarte se anota en la tabla «Etiquetas del instrumento» de `mediciones/README.md`.
+
+## 9. Recuperación en AWS
+`recuperacion.yml` hace con código los pasos 2 a 10 de `terraform/docs/runbook-recuperacion.md` y la destrucción, el paso D. Este apartado dice cómo se lanza y qué deja; el procedimiento entero, con lo que va en la terminal, está en ese runbook.
+- **Sin Azure:** no inicia sesión en Azure ni lee nada de él. Las imágenes salen de ECR, el respaldo de S3 y los secretos de Secrets Manager. El inventario del paso D consulta también Azure, sin sesión, y esas consultas no cuentan.
+- **Entorno de GitHub `prod`:** la confianza del rol de AWS de la capa base solo acepta los entornos `dev` y `prod`, y `prod` no tiene reglas de protección, así que no añade ninguna aprobación entre t1 y t4.
+- **Requisitos:** el workflow en la rama por defecto, porque solo así se puede lanzar a demanda; las variables `AWS_ROLE_ARN`, `AWS_REGION`, `ECR_URL_BACKEND` y `ECR_URL_FRONTEND`; y, para recuperar, las imágenes de la etiqueta en ECR (réplica del apartado 4) y el respaldo de la ejecución en S3.
+- **Congelación:** su primer paso es `scripts/comprobar-congelacion.sh --serie recuperacion`, contra las etiquetas `recuperacion-<n>` (apartado 8).
+- **Concurrencia:** recuperar y destruir comparten el grupo `recuperacion`: una operación a la vez sobre el entorno de recuperación.
+
+| Entrada | Recuperar | Destruir |
+|---|---|---|
+| `accion` | `recuperar` | `destruir` |
+| `ejecucion` | La de la sesión, la misma del respaldo: `DD-MM-AAAA-x` | La misma que al recuperar |
+| `t1` | La hora UTC con que `desastre.sh` marcó «1 fin», `AAAA-MM-DDTHH:MM:SSZ`. No puede ser posterior al comienzo del job ni de más de 30 min antes | — |
+| `tag_imagenes` | La etiqueta que corría en el origen, replicada en ECR | — |
+| `emisor_certificado` | `letsencrypt-prod` (por defecto) o `letsencrypt-staging` | — |
+| `sin_refresco` | — | `true` solo con un clúster que no responde: destruye la aplicación con `-refresh=false` |
+
+En una medición, recuperar lo lanza `desastre.sh` con `gh workflow run`, sin que nadie teclee nada entre t1 y t4. A mano, para destruir:
+```bash
+gh workflow run recuperacion.yml -f accion=destruir -f ejecucion=<la-de-la-recuperacion>
+gh run watch
+```
+
+El job «Recuperar en AWS» ejecuta, en este orden:
+
+| Parte del job | Paso del runbook | Marcas |
+|---|---|---|
+| t1 de la entrada, hora de inicio, repositorio, congelación, registro, Terraform, sesión de AWS, kubectl, herramientas e imágenes en ECR | Entre t1 y el paso 2 | `1 fin`, con la hora de `t1`; `requisitos inicio`, con la hora del primer paso del job; `requisitos fin` |
+| Infraestructura: `init`, estado vacío, plan que solo crea, el manifiesto del respaldo y `apply` | 2 a 5 | `2 inicio`, `5 fin` |
+| Verificación de la infraestructura: nodos `Ready`, RDS disponible, `DB_HOST`, agente y asociaciones de Pod Identity | 6 | `6 inicio`, `6 fin` (t2) |
+| Restauración con `scripts/recuperacion/restaurar.sh` | 7 | `7 inicio`, `7 fin` (t3) |
+| Aplicación: `init`, estado vacío, plan que solo crea y `apply` | 8 y 9 | `8 inicio`, `9 fin` |
+| Verificación funcional con `--resolver` contra una IPv4 del NLB que responde `200` por el nombre de prod | 10 | `10 inicio`, `10 fin` (t4) |
+| Planes limpios, Deployments, certificado, listener del Gateway y salidas | Después de t4 | Ninguna |
+
+- **El manifiesto:** el job lo busca en `prod/recuperacion/<ejecucion>/manifiesto.json`, en el bucket de respaldos, que da el plan guardado. Exige una sola versión y ninguna marca de borrado, porque `respaldo.sh` nunca sobrescribe el prefijo, y que sea de la ejecución. De él salen los conteos de la aplicación.
+- **El balanceador:** el nombre del NLB tarda en resolver y sus destinos en estar sanos. El paso 10 espera hasta 10 min a que alguna de sus IPv4 responda `200`, y esa espera queda dentro de t4 − t3.
+- **Fallos:** si falla un paso medido, se añade la marca `abortada <paso>` y el artefacto se sube igualmente. Las comprobaciones de después de t4 no tocan t4: si fallan, la ejecución termina en fallo con t4 ya escrito.
+
+El job «Destruir en AWS» ejecuta, en este orden, todo fuera de la medición:
+
+| Parte del job | Marcas |
+|---|---|
+| Hora de inicio, repositorio, congelación, registro (recupera el artefacto `recuperacion-<ejecucion>` más reciente), Terraform, sesión de AWS, kubectl, herramientas y preparación | `requisitos inicio`, `requisitos fin` |
+| Destrucción de la aplicación, y su verificación: estado vacío y ningún Service LoadBalancer | `D1 inicio`, `D1 fin` |
+| Destrucción de la infraestructura | `D2 inicio`, `D2 fin` |
+| `scripts/recuperacion/comprobar-residuos.sh`, hasta que confirma que no queda nada | `D3 inicio`, `D3 fin` |
+| Estados de las dos configuraciones vacíos | Ninguna |
+
+- **Preparación:** si la infraestructura está en pie, la etiqueta `ejecucion` de su VPC tiene que ser la de la entrada. Hay un solo entorno de recuperación, y sin esa guarda el registro podría quedar con otra ejecución. Si no está en pie, el job no destruye nada y solo comprueba los residuos, con el prefijo de Parameter Store que da un plan sin refresco.
+- **Residuos:** el criterio se repite hasta 20 veces, cada 30 s, mientras queda algo (`1`) o algo no se pudo comprobar (`3`). Cada intento deja `residuos-<ejecución de GitHub>-<intento>.tsv`, `.txt` y `-residuos.tsv`; con el número de la ejecución, una destrucción repetida no choca con los archivos de la anterior.
+- **Fallos:** un fallo de la verificación de D1 no detiene la destrucción de la infraestructura: el job falla al final.
+
+**Artefacto `recuperacion-<ejecucion>`:** la carpeta `<ejecucion>/` con `marcas.tsv`; `recuperacion-infraestructura-` y `recuperacion-aplicacion-` `plan.log`, `apply.log`, `plan-limpio.log`, `salidas.txt` y `destroy.log`; `restaurar.txt` y `restauracion/`; `ips-nlb.txt`; `verificacion-funcional.txt`; y los archivos de los residuos. El de la destrucción contiene también los de la recuperación, porque parte de su artefacto.
