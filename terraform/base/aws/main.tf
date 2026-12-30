@@ -103,7 +103,8 @@ resource "aws_iam_role_policy_attachment" "poweruser" {
   role       = aws_iam_role.github.name
   policy_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
 }
-# PowerUserAccess excluye IAM. Los entornos necesitan crear roles (EKS, nodos) solo con el prefijo del proyecto.
+# PowerUserAccess excluye IAM. Los entornos necesitan crear roles (EKS, nodos) solo con el prefijo del proyecto,
+# y leer el rol vinculado de los grupos de nodos de EKS.
 data "aws_iam_policy_document" "iam_acotado" {
   statement {
     actions = [
@@ -122,6 +123,12 @@ data "aws_iam_policy_document" "iam_acotado" {
       "arn:aws:iam::${data.aws_caller_identity.actual.account_id}:instance-profile/${var.proyecto}-*",
       "arn:aws:iam::${data.aws_caller_identity.actual.account_id}:oidc-provider/oidc.eks.*"
     ]
+  }
+  # EKS comprueba, con la identidad que llama, si existe el rol vinculado de los grupos de nodos
+  # antes de crear uno. Si no existiera, lo crea con iam:CreateServiceLinkedRole (abajo).
+  statement {
+    actions   = ["iam:GetRole"]
+    resources = ["arn:aws:iam::${data.aws_caller_identity.actual.account_id}:role/aws-service-role/eks-nodegroup.amazonaws.com/AWSServiceRoleForAmazonEKSNodegroup"]
   }
   statement {
     actions   = ["iam:CreateServiceLinkedRole"]

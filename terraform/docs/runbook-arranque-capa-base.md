@@ -45,11 +45,11 @@ En el trabajo se simula la caída de la nube de Azure, por lo que el DNS se aloj
 4. La delegación de los servidores de nombres se hace después del apply del paso 5.
 
 ## 5. Aplicar la capa base de AWS
-1. En `base/aws/`: copiar `backend.hcl.example` a `backend.hcl` y `terraform.tfvars.example` a `terraform.tfvars`, y completar los valores. `host_prod` es el nombre de host de producción (por ejemplo `app.midominio.com`) y debe ser el mismo que `host_por_entorno["prod"]` de Azure.
+1. En `base/aws/`: copiar `backend.hcl.example` a `backend.hcl` y `terraform.tfvars.example` a `terraform.tfvars`, y completar los valores. `host_prod` es el nombre de host de producción (por ejemplo `app.midominio.com`) y debe ser el mismo que `host_por_entorno["prod"]` de Azure. `administrador_cluster_arn` es el ARN del usuario de IAM con el que se trabaja desde la terminal (`aws sts get-caller-identity --query Arn`). Es administrador del clúster de la recuperación junto con el rol de GitHub, así que tiene que ser un usuario o un rol, nunca una sesión, y distinto del rol de GitHub.
 2. `terraform init -backend-config=backend.hcl`
 3. `terraform plan -out=plan.tfplan` y revisar que solo cree: repositorios ECR, bucket de respaldos, proveedor OIDC, rol de GitHub, la zona de Route 53, dos secretos de Secrets Manager (`DJANGO_SECRET_KEY` y `DB_PASSWORD`) y cinco parámetros de Parameter Store.
 4. `terraform apply plan.tfplan`
-5. Anotar las salidas: `rol_github_arn`, `ecr_repositorios`, `bucket_respaldos`, `zona_dns_id`, `zona_dns_servidores_nombres`, `secretos_arn` y `prefijo_parametros`.
+5. Anotar las salidas: `rol_github_arn`, `administrador_cluster_arn`, `ecr_repositorios`, `bucket_respaldos`, `zona_dns_id`, `zona_dns_servidores_nombres`, `secretos_arn` y `prefijo_parametros`.
 6. Verificación: `terraform plan` no muestra cambios; `aws ecr describe-repositories` lista los repositorios; `aws route53 list-hosted-zones` muestra la zona; `aws secretsmanager list-secrets` lista los dos secretos y `aws ssm get-parameters-by-path --path /tfm-unir/recuperacion` lista los cinco parámetros (sin `DB_HOST`, que escribe la capa de entorno).
 7. Tomar los cuatro valores de `zona_dns_servidores_nombres` y pegarlos como servidores de nombres personalizados del dominio, en el panel del registrador. Con DNSSEC desactivado en el registrador.
 8. Verificación de la delegación: `dig NS midominio.com` devuelve los cuatro servidores de nombres de Route 53. La propagación puede tardar desde minutos hasta unas horas; no continuar con pasos que dependan del DNS hasta que coincida.

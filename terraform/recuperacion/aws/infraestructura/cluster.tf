@@ -2,8 +2,9 @@
 #
 # - Versión con soporte estándar (upgrade_policy STANDARD): la tarifa normal del plano de control.
 #   Al acabar el soporte estándar, EKS actualiza el clúster en lugar de pasarlo a soporte extendido.
-# - Acceso por entradas de acceso (authentication_mode API), sin el ConfigMap aws-auth: quien
-#   aplica y la identidad de GitHub Actions son administradores del clúster.
+# - Acceso por entradas de acceso (authentication_mode API), sin el ConfigMap aws-auth: el usuario
+#   de la terminal y la identidad de GitHub Actions, los dos de la capa base, son administradores
+#   del clúster, aplique quien aplique.
 # - API server público y privado, como en Azure.
 # - Los complementos vpc-cni, kube-proxy y coredns los instala EKS con la versión de cada versión
 #   de Kubernetes. Solo el agente de Pod Identity es un complemento administrado aquí.

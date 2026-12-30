@@ -24,12 +24,6 @@ data "terraform_remote_state" "base_aws" {
   }
 }
 
-# Quien aplica, como ARN de usuario o de rol (no de sesión): administrador del clúster
-data "aws_caller_identity" "actual" {}
-data "aws_iam_session_context" "actual" {
-  arn = data.aws_caller_identity.actual.arn
-}
-
 data "aws_availability_zones" "disponibles" {
   state            = "available"
   exclude_zone_ids = var.zonas_excluidas
@@ -47,7 +41,10 @@ locals {
   # Las dos primeras zonas por orden alfabético, sin las excluidas
   zonas = slice(sort(data.aws_availability_zones.disponibles.names), 0, 2)
 
-  # Administradores del clúster: quien aplica y la identidad de GitHub Actions de la capa base, para
-  # que el workflow y la terminal puedan seguir con la aplicación aunque el otro haya creado el clúster
-  administradores = toset([data.aws_iam_session_context.actual.issuer_arn, local.base.rol_github_arn])
+  # Administradores del clúster, fijos y no según quién aplique: el usuario de la terminal y el rol
+  # de GitHub Actions, los dos de la capa base. Cualquiera puede seguir con lo que creó el otro
+  administradores = {
+    terminal = local.base.administrador_cluster_arn
+    github   = local.base.rol_github_arn
+  }
 }

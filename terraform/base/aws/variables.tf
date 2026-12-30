@@ -58,3 +58,12 @@ variable "github_repo_sujeto" {
   default     = null
   description = "Repositorio tal como aparece en el subject del token OIDC. Con subject inmutable: propietario@ID/repositorio@ID. Si es null se usa github_repo."
 }
+
+variable "administrador_cluster_arn" {
+  type        = string
+  description = "Usuario de IAM de la terminal: administrador del clúster de la recuperación junto con el rol de GitHub, aplique quien aplique"
+  validation {
+    condition     = can(regex("^arn:aws:iam::[0-9]{12}:(user|role)/", var.administrador_cluster_arn))
+    error_message = "Debe ser el ARN de un usuario o de un rol de IAM, no el de una sesión (arn:aws:sts::...)."
+  }
+}

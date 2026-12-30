@@ -515,7 +515,11 @@ Se destruye antes que la infraestructura (ver «Orden de destrucción»). Al bor
   terraform apply recuperacion.tfplan
   aws eks update-kubeconfig --region us-east-1 --name "$(terraform output -raw cluster_nombre)"
   ```
-- **Quién puede aplicarla:** cualquier identidad con los permisos de la identidad de GitHub de la capa base: `PowerUserAccess`, más IAM limitado a roles y políticas con el prefijo `tfm-unir-`. Quien aplica y esa identidad de GitHub quedan como administradores del clúster, así que la terminal y el workflow pueden seguir el uno con lo que creó el otro.
+- **Quién puede aplicarla:** cualquier identidad con los permisos de la identidad de GitHub de la capa base. Son `PowerUserAccess`, más IAM limitado a roles y políticas con el prefijo `tfm-unir-` y a la lectura del rol vinculado de los grupos de nodos de EKS, que EKS comprueba con la identidad que llama.
+- **Administradores del clúster:** son fijos, los dos de la capa base: el usuario de la terminal (`administrador_cluster_arn`) y esa identidad de GitHub.
+  - El plan es el mismo lo lance quien lo lance, y la terminal y el workflow pueden seguir el uno con lo que creó el otro.
+  - Para seguir con la aplicación, quien aplica tiene que ser uno de los dos.
+  - La capa base se niega a publicar el usuario si coincide con la identidad de GitHub: el clúster tendría un solo administrador.
 - **Salidas:**
   - `region`, `cluster_nombre`, `cluster_endpoint` y `cluster_certificado_ca`: la conexión al clúster;
   - `base_datos`, con host, puerto, base y usuario, y `db_host_parametro`;
