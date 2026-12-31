@@ -1,27 +1,27 @@
 # script	scripts/recuperacion/comprobar-residuos.sh
 # blob comprobar-residuos.sh	26abf028161d
 # blob inventario-recursos.sh (sin cambios)	8070c2cb34f0
-# blob del arnes	9bed66f4d85c
+# blob del arnes	2ef8f3f54f04
 # blobs de los dobles	aws 4b6e7d4a2bf2, az 28b7225768f0
-# commit del repositorio	f5c3575
-# cambios locales en lo verificado	3
+# commit del repositorio	70147c2
+# cambios locales en lo verificado	1
 # herramientas	bash 5.1.16, jq 1.6, date (GNU coreutils) 8.32
 # modo	permisiva (pasada previa)
-# fecha	2026-12-30T02:49:55Z
+# fecha	2026-12-31T09:56:40Z
 # casos	31
-# fallos inyectados	23
-# controles negativos	8
+# fallos inyectados	26
+# controles negativos	5
 caso	grupo	tipo	descripcion	esperado	obtenido	resultado	detalle
 1	A	fallo	Falta PREFIJO_PARAMETROS	2, sin consultar nada ni escribir	0; 21 consultas; archivos cambiados	FALLO	ERROR: falta la variable PREFIJO_PARAMETROS
 2	A	fallo	Falta SALIDA	2, sin consultar nada ni escribir	1; 0 consultas; archivos como estaban	FALLO	ERROR: falta la variable SALIDA
 3	A	fallo	Falta una herramienta: aws no está en el PATH	2, sin consultar nada ni escribir	3; 0 consultas; archivos cambiados	FALLO	ERROR: falta la herramienta aws
-4	A	fallo	Ya existe <SALIDA>.tsv: no se sobrescribe	2, sin consultar nada ni escribir	0; 21 consultas; archivos cambiados	FALLO	ERROR: ya existe /tmp/tmp.u9rIoRDba3/caso-4/residuos.tsv: no se sobrescribe
-5	A	fallo	No está scripts/inventario-recursos.sh junto al script	2, sin consultar nada ni escribir	3; 0 consultas; archivos cambiados	FALLO	ERROR: no está /tmp/tmp.u9rIoRDba3/arbol-sin-inventario/scripts/inventario-recursos.sh
-6	B	control	Nada fuera de la capa base, ninguna línea de AWS en la parte 3 y DB_HOST borrado	0; DB_HOST no existe y ninguna fila de la parte 2	0; 	FALLO	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 0)
-7	B	control	Las seis filas del 29-12 (NAT en deleted; regla y cuatro subredes NotFound)	0; 6 filas de la parte 2 y DB_HOST, todas no existe	0; no existe 6; 	FALLO	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 6)
+4	A	fallo	Ya existe <SALIDA>.tsv: no se sobrescribe	2, sin consultar nada ni escribir	0; 21 consultas; archivos cambiados	FALLO	ERROR: ya existe /tmp/tmp.Tiz44hsHon/caso-4/residuos.tsv: no se sobrescribe
+5	A	fallo	No está scripts/inventario-recursos.sh junto al script	2, sin consultar nada ni escribir	3; 0 consultas; archivos cambiados	FALLO	ERROR: no está /tmp/tmp.Tiz44hsHon/arbol-sin-inventario/scripts/inventario-recursos.sh
+6	B	fallo	Nada fuera de la capa base, ninguna línea de AWS en la parte 3 y DB_HOST borrado	0; DB_HOST no existe y ninguna fila de la parte 2	0; 	FALLO	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 0)
+7	B	fallo	Las seis filas del 29-12 (NAT en deleted; regla y cuatro subredes NotFound)	0; 6 filas de la parte 2 y DB_HOST, todas no existe	0; no existe 6; 	FALLO	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 6)
 8	B	control	Sin sesión de Azure, como en el workflow: el inventario termina con 3 y Azure no cuenta	0; el inventario terminó con 3	0; 	OK	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 0)
 9	B	control	Azure con prod en pie (filas produccion, AKS y PostgreSQL en la parte 3): no cuentan	0; filas de prod en el inventario y ninguna comprobación de Azure	0; 	OK	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 0)
-10	B	control	La fila de DB_HOST sigue en la API de etiquetado con el parámetro ya borrado	0; la fila y la comprobación directa, no existe	0; no existe 1; 	FALLO	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 1)
+10	B	fallo	La fila de DB_HOST sigue en la API de etiquetado con el parámetro ya borrado	0; la fila y la comprobación directa, no existe	0; no existe 1; 	FALLO	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 1)
 11	B	control	Una fila de otra ejecución de recuperación, ya inexistente: se comprueba igual	0; la fila de 28-12-2026-a, no existe	0; no existe 1; 	OK	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 1)
 12	C	fallo	Una subred available	1; la fila, EXISTE	0; no existe 1; 	FALLO	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 1)
 13	C	fallo	Un NAT en deleting	1; la fila, EXISTE	0; no existe 1; 	FALLO	RESULTADO: no queda nada de la recuperación en AWS (comprobaciones: 1)

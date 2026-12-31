@@ -731,7 +731,7 @@ bash scripts/validar-comprobar-residuos.sh --permisiva mediciones/evidencias/val
 bash scripts/validar-comprobar-residuos.sh mediciones/evidencias/validacion-comprobar-residuos-<épica>.tsv
 ```
 - **Requisitos:** bash, jq, git y las coreutils de GNU.
-- **Casos:** 31, todos en el propio script: 23 fallos inyectados y 8 controles negativos, en cinco grupos:
+- **Casos:** 31, todos en el propio script: 26 fallos inyectados y 5 controles negativos, en cinco grupos:
   - A, la entrada, que sale con 2 sin consultar ni escribir nada (casos 1 a 5);
   - B, el criterio cumplido: las seis filas reales del 29-12-2026, Azure sin sesión, Azure con prod en pie y filas de otras ejecuciones (6 a 11);
   - C, lo que queda: filas que existen, DB_HOST vivo y servicios de la parte 3 (12 a 21);
@@ -739,7 +739,12 @@ bash scripts/validar-comprobar-residuos.sh mediciones/evidencias/validacion-comp
   - E, el registro (29 y 30).
 
   Solo dos casos cambian el inventario: el 28 usa una copia con la cabecera de la parte 3 renombrada, y el 31, uno falso con solo filas de Azure y un código que el de verdad no usa.
-- **Pasada previa:** con `--permisiva`, sobre una copia en la que `uso()` no sale, toda fila sale como «no existe», no se lee la parte 3, no se miran ni el aviso de AWS de la parte 1 ni la falta de filas de AWS, y no se comprueba DB_HOST directamente. Las dos guardas de la parte 1 se desactivan juntas: con solo una, el caso 22 seguiría pasando por la otra. Tienen que fallar todos los casos de fallo inyectado.
+- **Criterio de los casos:**
+  - **Fallo:** el caso es de fallo solo si la versión permisiva lo tumba porque una desactivación le quita la guarda que prueba. Por eso su caída es evidencia. El 6, el 7 y el 10, del grupo B, son de fallo: además de salir con 0, comprueban DB_HOST directamente, y la copia no lo hace.
+  - **Control:** si la pasa, es un control.
+  - **Control que también cae:** cuando la desactivación rompe la premisa del caso y no la propiedad que mide. Entonces no prueba nada en ninguna dirección. Es uno:
+    - 29: el registro sigue teniendo cinco campos por línea, pero sus cuatro líneas exactas salen de las comprobaciones de las filas, de la parte 3 y de DB_HOST, que la copia cambia o no hace. Cae con cualquiera de esas tres desactivaciones, y con ninguna por el formato.
+- **Pasada previa:** con `--permisiva`, sobre una copia en la que `uso()` no sale, toda fila sale como «no existe», no se lee la parte 3, no se miran ni el aviso de AWS de la parte 1 ni la falta de filas de AWS, y no se comprueba DB_HOST directamente. Las dos guardas de la parte 1 se desactivan juntas: con solo una, el caso 22 seguiría pasando por la otra. Tienen que fallar todos los casos de fallo inyectado. De los controles cae solo el 29, por su premisa.
 - **Registro:** como el del desastre, con el blob del inventario además. Si ya existe, no se sobrescribe.
 - **Código de salida:** `0` si todos los casos dan lo esperado (con `--permisiva`, si fallan todos los de fallo); `1` si alguno no; `2` si falta algo para empezar o el registro ya existe.
 

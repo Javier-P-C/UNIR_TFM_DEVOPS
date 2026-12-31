@@ -7,6 +7,14 @@
 #   C  queda algo: sale con 1 (12 a 21);
 #   D  no se pudo comprobar: sale con 3, nunca con 0 (22 a 28 y 31);
 #   E  registro (29 y 30).
+# Un caso es de fallo solo si la versión permisiva (--permisiva) lo tumba porque una desactivación le
+# quita la guarda que prueba: por eso su caída es evidencia. Si la pasa, es un control. Los casos 6, 7
+# y 10 del grupo B son de fallo: además de salir con 0, comprueban DB_HOST directamente, y la copia no
+# lo hace. Un control también puede caer, cuando la desactivación rompe la premisa del caso y no la
+# propiedad que mide: entonces no prueba nada en ninguna dirección. Es uno:
+#   29  el registro sigue teniendo cinco campos por línea, pero sus cuatro líneas exactas salen de las
+#       comprobaciones de las filas, de la parte 3 y de DB_HOST, que la copia cambia o no hace: cae
+#       con cualquiera de esas tres desactivaciones, y con ninguna por el formato.
 # El script se copia en un árbol temporal junto al scripts/inventario-recursos.sh de verdad, sin
 # cambios, y aws y az son los dobles de scripts/validar-comprobar-residuos/: el inventario y las
 # comprobaciones consultan los mismos dobles. Solo dos casos cambian el inventario: el 28 usa una copia
@@ -230,7 +238,7 @@ caso_entrada 5 "No está scripts/inventario-recursos.sh junto al script" ARBOL="
 # ================= B. Se cumple el criterio =================
 nuevo_caso 6
 EXTRA='[ "$(resultado_de "$DB_HOST")" = "no existe" ] && [ "$(filas_parte2)" -eq 0 ]' \
-  caso 6 B control "Nada fuera de la capa base, ninguna línea de AWS en la parte 3 y DB_HOST borrado" 0 "DB_HOST no existe y ninguna fila de la parte 2"
+  caso 6 B fallo "Nada fuera de la capa base, ninguna línea de AWS en la parte 3 y DB_HOST borrado" 0 "DB_HOST no existe y ninguna fila de la parte 2"
 
 nuevo_caso 7
 # Las seis filas del inventario de después de la destrucción del 29-12-2026 (hallazgo-subredes-rechazadas.tsv)
@@ -241,7 +249,7 @@ for s in subnet-060fb0b289be874a1 subnet-0a7dea9946a1868de subnet-0799504a34af9c
 done
 respuesta nat-03c814b27e8341392 deleted
 EXTRA='[ "$(filas_parte2)" -eq 6 ] && [ "$(cuenta "no existe")" -eq 7 ] && [ "$(resultado_de natgateway/nat-03c814b27e8341392)" = "no existe" ]' \
-  caso 7 B control "Las seis filas del 29-12 (NAT en deleted; regla y cuatro subredes NotFound)" 0 "6 filas de la parte 2 y DB_HOST, todas no existe"
+  caso 7 B fallo "Las seis filas del 29-12 (NAT en deleted; regla y cuatro subredes NotFound)" 0 "6 filas de la parte 2 y DB_HOST, todas no existe"
 
 nuevo_caso 8
 EXTRA='head -n 1 "$C/residuos.txt" | grep -q "(código 3)$"' \
@@ -254,7 +262,7 @@ EXTRA='grep -q "produccion" "$C/residuos.tsv" && ! grep -qi azure "$(RESIDUOS)"'
 nuevo_caso 10
 etiquetada "arn:aws:ssm:us-east-1:$CUENTA:parameter/tfm-unir/recuperacion/DB_HOST" recuperacion 29-12-2026-a
 EXTRA='[ "$(resultado_de parameter/tfm-unir/recuperacion/DB_HOST)" = "no existe" ] && [ "$(resultado_de "$DB_HOST")" = "no existe" ]' \
-  caso 10 B control "La fila de DB_HOST sigue en la API de etiquetado con el parámetro ya borrado" 0 "la fila y la comprobación directa, no existe"
+  caso 10 B fallo "La fila de DB_HOST sigue en la API de etiquetado con el parámetro ya borrado" 0 "la fila y la comprobación directa, no existe"
 
 nuevo_caso 11
 etiquetada "$(ec2 subnet/subnet-0189761ee610e8998)" recuperacion 28-12-2026-a
