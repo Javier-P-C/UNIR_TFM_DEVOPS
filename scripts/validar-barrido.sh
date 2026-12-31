@@ -5,8 +5,10 @@
 #   A  entrada: sale con 2 sin llamar a aws (casos 14 y 18);
 #   B  interfaces del CNI (1 a 7, 15 y 16);
 #   C  grupo de seguridad del clúster (8 a 13 y 17).
-# Un caso es de fallo solo si la versión permisiva (--permisiva) lo tumba. Si la pasa, es un control,
-# aunque compruebe el trabajo normal del barrido: 8 casos de fallo y 10 controles.
+# Un caso es de fallo solo si la versión permisiva (--permisiva) lo tumba porque una desactivación le
+# quita la guarda que prueba: por eso su caída es evidencia. Si la pasa, es un control, aunque
+# compruebe el trabajo normal del barrido. Un control también podría caer, si la desactivación rompiera
+# su premisa y no la propiedad que mide; aquí no cae ninguno. 9 casos de fallo y 9 controles.
 # El script se copia en un directorio temporal, y aws es el doble de scripts/validar-barrido/, que
 # responde con los archivos de cada caso. Tres vueltas y sin espera (BARRIDO_VUELTAS=3,
 # BARRIDO_ESPERA_S=0): la tercera solo comprueba. Los identificadores de la VPC y del caso 11 son los
@@ -258,7 +260,7 @@ interfaces 1 "$(interfaz "$A1" available "$I1")" "$(interfaz "$A2" available "$I
 interfaces 2
 EXTRA='[ "$(borrados_total)" -eq 3 ] && [ "$(borrados "$A1")" -eq 1 ] && [ "$(borrados "$A2")" -eq 1 ] \
          && [ "$(borrados "$A3")" -eq 1 ] && [ "$(borrados "$B1")" -eq 0 ] && [ "$(borrados_antes_de_la_consulta 2)" -eq 3 ]' \
-  caso 15 B control "Varias interfaces a la vez, de dos nodos: tres available y una in-use" 0 \
+  caso 15 B fallo "Varias interfaces a la vez, de dos nodos: tres available y una in-use" 0 \
   "las tres available en la primera vuelta, una vez cada una, y la in-use no" interfaces
 
 nuevo_caso 16

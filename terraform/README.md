@@ -751,7 +751,7 @@ bash scripts/validar-comprobar-residuos.sh mediciones/evidencias/validacion-comp
   bash scripts/validar-barrido.sh mediciones/evidencias/validacion-barrido-<épica>.tsv
   ```
 - **Requisitos:** bash, jq, git y las coreutils de GNU.
-- **Casos:** 18, todos en el propio script: 8 de fallo y 10 controles, en tres grupos:
+- **Casos:** 18, todos en el propio script: 9 de fallo y 9 controles, en tres grupos:
   - A, la entrada: un modo desconocido y una variable vacía, que salen con 2 sin llamar a `aws` (casos 14 y 18);
   - B, las interfaces del CNI (1 a 7, 15 y 16):
     - ninguna, una, o varias de dos nodos a la vez;
@@ -764,7 +764,11 @@ bash scripts/validar-comprobar-residuos.sh mediciones/evidencias/validacion-comp
     - `DependencyViolation` pasajera o permanente. En la permanente, con lo que lo retiene: los identificadores de la destrucción de la sesión `30-12-2026-c`;
     - `NotFound` porque EKS lo borró a la vez, y el filtro de la consulta;
     - el grupo de la base de datos, en la misma VPC y con las etiquetas del proyecto, devuelto de más.
-- **Criterio de los casos:** un caso es de fallo solo si la versión permisiva lo tumba. Si la pasa, es un control, aunque compruebe el trabajo normal del barrido, como borrar una interfaz huérfana.
+- **Criterio de los casos:**
+  - **Fallo:** el caso es de fallo solo si la versión permisiva lo tumba porque una desactivación le quita la guarda que prueba. Por eso su caída es evidencia.
+  - **Control:** si la pasa, es un control, aunque compruebe el trabajo normal del barrido, como borrar una interfaz huérfana.
+  - **Control que también cae:** cuando la desactivación rompe la premisa del caso y no la propiedad que mide. Aquí no cae ninguno.
+  - **El caso 15:** es de fallo. La copia borra también la interfaz `in-use`, que es justo lo que el caso comprueba que no se borra.
 - **Pasada previa:** con `--permisiva`, sobre una copia en la que:
   - `uso()` no sale;
   - todo lo que devuelve la consulta lleva las marcas;
@@ -772,6 +776,6 @@ bash scripts/validar-comprobar-residuos.sh mediciones/evidencias/validacion-comp
   - una consulta fallida no para nada;
   - que quede algo al final no es un fallo.
 
-  Tienen que fallar los 8 casos de fallo. El control 15 también falla, porque la copia borra además la interfaz `in-use`.
+  Tienen que fallar los 9 casos de fallo, y ningún control cae.
 - **Registro:** como el del desastre. No se sobrescribe si ya existe al empezar, ni si aparece mientras corren los casos.
 - **Código de salida:** `0` si todos los casos dan lo esperado (con `--permisiva`, si fallan todos los de fallo); `1` si alguno no; `2` si falta algo para empezar o el registro ya existe.
