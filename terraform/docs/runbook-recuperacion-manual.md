@@ -92,11 +92,7 @@ Son las definiciones de la línea base de Azure, para que las dos líneas base s
 
 ### Congelación
 - **La etiqueta:** `recuperacion-<n>` congela este runbook junto con el workflow y los instrumentos (apartado 8 de `terraform/docs/runbook-workflows.md`). Sin etiqueta, la ejecución es de ajuste.
-- **El bucle del balanceador:** antes de poner la etiqueta, tiene que ser idéntico al del workflow. Esta orden lo compara:
-  ```bash
-  diff <(sed -n '/^          ip=""$/,/^          cat "\$TRABAJO\/ips-nlb.txt"$/p' $RAIZ/.github/workflows/recuperacion.yml | sed 's/^          //') \
-       <(sed -n '/^ip=""$/,/^cat "\$TRABAJO\/ips-nlb.txt"$/p' $RAIZ/terraform/docs/runbook-recuperacion-manual.md) && echo "bucle idéntico"
-  ```
+- **El bucle del balanceador:** tiene que ser idéntico al del workflow, porque es lo único que acredita que t4 se espera igual en los dos procedimientos. Lo compara una de las comprobaciones de 0.3, en cada ejecución; no hay otra copia de esa orden.
 
 ### Certificado
 El emisor de AWS es `EMISOR_RECUPERACION`: `letsencrypt-staging` en los ensayos. El de las ejecuciones medidas se fija al planificar la serie, por el límite de cinco certificados duplicados por semana de `letsencrypt-prod`.
@@ -118,6 +114,8 @@ export PREFIJO_SECRETOS=tfm-unir/recuperacion
 export CLUSTER_AWS=eks-tfm-unir-recuperacion NAMESPACE_AWS=default NOMBRE=tfm-unir-recuperacion
 export IMAGEN=$(sed -n 's/^imagen_cliente_postgresql *= *"\([^"]*\)".*/\1/p' $RAIZ/terraform/entorno/azure/aplicacion/prod/terraform.tfvars)
 export ESPERA_BALANCEADOR_S=600                   # la del workflow
+# Los nodos del grupo, de terraform.tfvars: los usa la comprobación del paso 6, que así no lee nada en t2
+export NODOS=$(sed -n 's/^nodos.*cantidad *= *\([0-9]*\).*/\1/p' $RAIZ/terraform/recuperacion/aws/infraestructura/terraform.tfvars)
 ```
 
 **0.2 Funciones de la sesión.** Son herramientas, no pasos: el workflow tiene las suyas en `funciones.sh`.
@@ -155,7 +153,12 @@ aplicar_resto() { jq -c '{apiVersion: "v1", kind: "List", items: [.items[] | sel
 **0.3 Comprobaciones:**
 ```bash
 comprobar_variables RAIZ EJECUCION TRABAJO AWS_REGION TAG_IMAGENES EMISOR_CERTIFICADO EMISOR_RECUPERACION BUCKET \
-  PREFIJO_PARAMETROS PREFIJO_SECRETOS CLUSTER_AWS NAMESPACE_AWS NOMBRE IMAGEN ESPERA_BALANCEADOR_S ETIQUETAS_LISTA ETIQUETAS_MAPA
+  PREFIJO_PARAMETROS PREFIJO_SECRETOS CLUSTER_AWS NAMESPACE_AWS NOMBRE IMAGEN ESPERA_BALANCEADOR_S NODOS ETIQUETAS_LISTA ETIQUETAS_MAPA
+# EJECUCION tiene que estar sustituida: con el marcador, la sesión quemaría el prefijo del respaldo, que no se reutiliza
+[[ $EJECUCION =~ ^[0-9]{2}-[0-9]{2}-[0-9]{4}-[a-z]$ ]] && echo "EJECUCION con formato"
+# El bucle del balanceador del paso 10, idéntico al del workflow: es lo que acredita que t4 se espera igual
+diff <(sed -n '/^          ip=""$/,/^          cat "\$TRABAJO\/ips-nlb.txt"$/p' $RAIZ/.github/workflows/recuperacion.yml | sed 's/^          //') \
+     <(sed -n '/^ip=""$/,/^cat "\$TRABAJO\/ips-nlb.txt"$/p' $RAIZ/terraform/docs/runbook-recuperacion-manual.md) && echo "bucle idéntico"
 for r in backend frontend; do aws ecr describe-images --repository-name tfm-unir/$r --image-ids imageTag=$TAG_IMAGENES --query 'imageDetails[0].imageDigest' --output text; done
 git -C $RAIZ fetch -q && [ "$(git -C $RAIZ rev-parse HEAD)" = "$(git -C $RAIZ rev-parse origin/master)" ] && echo "HEAD = origin/master"
 git -C $RAIZ status --short                                                          # vacío
@@ -165,7 +168,9 @@ az account show --query name -o tsv; aws sts get-caller-identity --query Arn --o
 [ ! -e $TRABAJO/ids.env ] && echo "ids.env nuevo"
 ```
 - **Comprobar:**
-  - `VARIABLES: las 17 tienen valor`;
+  - `VARIABLES: las 18 tienen valor`, con `NODOS` igual a `2`;
+  - `EJECUCION con formato`. Si no sale, `EJECUCION` sigue con el marcador o está mal escrita: no se sigue;
+  - `bucle idéntico`. Si sale una diferencia, el bucle de t4 no es el del workflow y la medición no sería comparable: no se sigue;
   - dos digests;
   - `HEAD = origin/master` y nada en `git status`;
   - la congelación termina con `0`: con etiqueta, «idéntico»; sin ella, ajuste;
@@ -407,9 +412,8 @@ marca "6 inicio"
 fallos=0
 export KUBECONFIG=$TRABAJO/kubeconfig                  # sin credenciales: pide el token con aws eks get-token
 aws eks update-kubeconfig --region $AWS_REGION --name $CLUSTER_AWS --kubeconfig $KUBECONFIG >/dev/null
-nodos=$(sed -n 's/^nodos.*cantidad *= *\([0-9]*\).*/\1/p' $RAIZ/terraform/recuperacion/aws/infraestructura/terraform.tfvars)
 listos=$(kubectl get nodes -o json | jq '[.items[] | select(any(.status.conditions[]; .type == "Ready" and .status == "True"))] | length')
-comprobar "$nodos nodos Ready" [ "$listos" = "$nodos" ]
+comprobar "$NODOS nodos Ready" [ "$listos" = "$NODOS" ]
 comprobar "RDS psql-$NOMBRE disponible" [ "$(aws rds describe-db-instances --db-instance-identifier psql-$NOMBRE \
   --query 'DBInstances[0].DBInstanceStatus' --output text)" = available ]
 comprobar "DB_HOST = $RDS_HOST" [ "$(aws ssm get-parameter --name $PREFIJO_PARAMETROS/DB_HOST --query Parameter.Value --output text)" = "$RDS_HOST" ]
