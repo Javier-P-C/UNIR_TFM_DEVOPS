@@ -500,7 +500,7 @@ Se destruye antes que la infraestructura (ver «Orden de destrucción»). Al bor
 | Archivo | Qué crea |
 |---|---|
 | `red.tf` | VPC `10.20.0.0/16` en dos zonas (sin `use1-az3`), con subredes públicas (balanceador y un NAT), del clúster (salida por el NAT) y de la base (sin salida fuera de la VPC) |
-| `cluster.tf` | Clúster EKS 1.36 con soporte estándar, acceso por entradas de acceso, grupo de nodos administrado (2 × `c7a.large`, Amazon Linux 2023) y el complemento del agente de EKS Pod Identity |
+| `cluster.tf` | Clúster EKS 1.36 con soporte estándar, acceso por entradas de acceso, grupo de nodos administrado (2 × `c7a.large`, Amazon Linux 2023), el complemento del agente de EKS Pod Identity y los dos barridos de la destrucción (`barrido.sh`) |
 | `base-datos.tf` | PostgreSQL 18 en RDS (`db.t4g.medium`, 32 GiB), privado, con acceso al puerto solo desde el grupo de seguridad del clúster, y el parámetro `DB_HOST` en Parameter Store |
 | `identidades.tf` | Un rol y una asociación de Pod Identity para el backend (`gymscreen/backend`) y para cert-manager (`cert-manager/cert-manager`) |
 
@@ -515,11 +515,21 @@ Se destruye antes que la infraestructura (ver «Orden de destrucción»). Al bor
   terraform apply recuperacion.tfplan
   aws eks update-kubeconfig --region us-east-1 --name "$(terraform output -raw cluster_nombre)"
   ```
+- **Recursos que crea el plan:** 45; el workflow escribe la cifra en su registro. Hasta el ajuste `30-12-2026-c` incluido eran 43: los dos `terraform_data` de los barridos llegaron después, y los registros de antes dicen 43.
+- **Barridos de la destrucción** (`barrido.sh`): lo que EKS y el CNI de los nodos crean en la VPC sin Terraform, y que a veces dejan. Lo llaman dos `terraform_data` de `cluster.tf` al destruirse:
+  - el de las **interfaces huérfanas del CNI**, después de los nodos y antes del clúster. Una que quede `available` impide borrar su subred y retiene el grupo de seguridad del clúster;
+  - el del **grupo de seguridad que EKS crea con el clúster**, después del clúster y antes de la VPC, por si EKS no pudo borrarlo.
+  - Solo tocan lo que lleva las marcas del CNI o de EKS, comprobadas en cada respuesta. Si queda algo al acabar, unos 5 minutos, fallan con lo que queda y con lo que lo retiene.
+  - Al crear no hacen nada. Quien destruye necesita `bash`, la CLI de AWS v2 y `jq`, desde la terminal o desde el workflow.
+  - Si un barrido falla: «Si la destrucción de AWS se atasca», en `docs/runbook-recuperacion.md`.
 - **Quién puede aplicarla:** cualquier identidad con los permisos de la identidad de GitHub de la capa base. Son `PowerUserAccess`, más IAM limitado a roles y políticas con el prefijo `tfm-unir-` y a la lectura del rol vinculado de los grupos de nodos de EKS, que EKS comprueba con la identidad que llama.
 - **Administradores del clúster:** son fijos, los dos de la capa base: el usuario de la terminal (`administrador_cluster_arn`) y esa identidad de GitHub.
   - El plan es el mismo lo lance quien lo lance, y la terminal y el workflow pueden seguir el uno con lo que creó el otro.
   - Para seguir con la aplicación, quien aplica tiene que ser uno de los dos.
   - La capa base se niega a publicar el usuario si coincide con la identidad de GitHub: el clúster tendría un solo administrador.
+  - **`aws eks list-access-entries` da cuatro entradas, no dos.** Las dos de Terraform, que son las de estos administradores, con `AmazonEKSClusterAdminPolicy`. Y dos que añade EKS por su cuenta, que no están en el estado ni cuentan en el plan, y se borran con el clúster:
+    - la del rol de los nodos, que EKS crea con el grupo de nodos para que se unan al clúster;
+    - la de su propio rol vinculado, `AWSServiceRoleForAmazonEKS`, al que el servicio de eventos de EKS asocia `AmazonEKSEventPolicy`. Así consta en CloudTrail, a los 4 minutos de empezar a crear el clúster, en la recuperación del ajuste `30-12-2026-c`.
 - **Salidas:**
   - `region`, `cluster_nombre`, `cluster_endpoint` y `cluster_certificado_ca`: la conexión al clúster;
   - `base_datos`, con host, puerto, base y usuario, y `db_host_parametro`;
@@ -705,4 +715,38 @@ bash scripts/validar-comprobar-residuos.sh mediciones/evidencias/validacion-comp
   Solo dos casos cambian el inventario: el 28 usa una copia con la cabecera de la parte 3 renombrada, y el 31, uno falso con solo filas de Azure y un código que el de verdad no usa.
 - **Pasada previa:** con `--permisiva`, sobre una copia en la que `uso()` no sale, toda fila sale como «no existe», no se lee la parte 3, no se miran ni el aviso de AWS de la parte 1 ni la falta de filas de AWS, y no se comprueba DB_HOST directamente. Las dos guardas de la parte 1 se desactivan juntas: con solo una, el caso 22 seguiría pasando por la otra. Tienen que fallar todos los casos de fallo inyectado.
 - **Registro:** como el del desastre, con el blob del inventario además. Si ya existe, no se sobrescribe.
+- **Código de salida:** `0` si todos los casos dan lo esperado (con `--permisiva`, si fallan todos los de fallo); `1` si alguno no; `2` si falta algo para empezar o el registro ya existe.
+
+## Recuperación en AWS: validación de los barridos
+`terraform/recuperacion/aws/infraestructura/barrido.sh` hace los dos barridos de la destrucción (apartado «Recuperación en AWS: infraestructura»). `scripts/validar-barrido.sh` ejecuta una copia del script con un doble de `aws`, en `scripts/validar-barrido/`, que responde con los archivos de cada caso y registra cada llamada con su hora.
+- **El doble:** imita los errores de la CLI 2.44.9, contrastados con la real, y los mensajes de CloudTrail de la destrucción de la sesión `30-12-2026-c`.
+- **La ejecución:** con tres vueltas y sin espera. No usa ninguna nube ni Docker, y tarda unos segundos:
+  ```bash
+  bash scripts/validar-barrido.sh --permisiva mediciones/evidencias/validacion-barrido-<épica>-previa.tsv
+  bash scripts/validar-barrido.sh mediciones/evidencias/validacion-barrido-<épica>.tsv
+  ```
+- **Requisitos:** bash, jq, git y las coreutils de GNU.
+- **Casos:** 18, todos en el propio script: 8 de fallo y 10 controles, en tres grupos:
+  - A, la entrada: un modo desconocido y una variable vacía, que salen con 2 sin llamar a `aws` (casos 14 y 18);
+  - B, las interfaces del CNI (1 a 7, 15 y 16):
+    - ninguna, una, o varias de dos nodos a la vez;
+    - un borrado que falla una vez;
+    - una `in-use` que desaparece y otra que no;
+    - la consulta que falla y el filtro de la consulta;
+    - una `available` de la VPC sin las etiquetas del CNI, que la consulta devuelve de más;
+  - C, el grupo de seguridad del clúster (8 a 13 y 17):
+    - ninguno o uno;
+    - `DependencyViolation` pasajera o permanente. En la permanente, con lo que lo retiene: los identificadores de la destrucción de la sesión `30-12-2026-c`;
+    - `NotFound` porque EKS lo borró a la vez, y el filtro de la consulta;
+    - el grupo de la base de datos, en la misma VPC y con las etiquetas del proyecto, devuelto de más.
+- **Criterio de los casos:** un caso es de fallo solo si la versión permisiva lo tumba. Si la pasa, es un control, aunque compruebe el trabajo normal del barrido, como borrar una interfaz huérfana.
+- **Pasada previa:** con `--permisiva`, sobre una copia en la que:
+  - `uso()` no sale;
+  - todo lo que devuelve la consulta lleva las marcas;
+  - toda interfaz se puede borrar, esté como esté;
+  - una consulta fallida no para nada;
+  - que quede algo al final no es un fallo.
+
+  Tienen que fallar los 8 casos de fallo. El control 15 también falla, porque la copia borra además la interfaz `in-use`.
+- **Registro:** como el del desastre. No se sobrescribe si ya existe al empezar, ni si aparece mientras corren los casos.
 - **Código de salida:** `0` si todos los casos dan lo esperado (con `--permisiva`, si fallan todos los de fallo); `1` si alguno no; `2` si falta algo para empezar o el registro ya existe.

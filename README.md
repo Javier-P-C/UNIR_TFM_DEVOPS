@@ -196,6 +196,10 @@ Pendiente:
 - Pipeline de CI/CD: construir y subir las imágenes, y crear y destruir los entornos desde GitHub Actions.
 - Respaldo de producción a S3 antes de destruir el entorno, como paso del workflow de destrucción. Mientras no exista, destruir `prod` pierde los datos escritos desde la última restauración.
 - Recuperación en AWS. El entorno de recuperación (EKS y RDS, en `terraform/recuperacion/aws/`) y la capa de datos (sondeo, respaldo, restauración y contraste, en `scripts/recuperacion/`) están construidos y validados. Queda pendiente el procedimiento de recuperación: el workflow, el runbook manual y la conmutación del tráfico.
+- Arnés del paso «Preparar la destrucción» de `.github/workflows/recuperacion.yml`.
+  - **No lo tiene a propósito.** El paso está fuera de la medición, porque se mide de t1 a t4 y la preparación de la destrucción ocurre después. `scripts/recuperacion/desastre.sh` lleva arnés porque marca t1, y `scripts/recuperacion/comprobar-residuos.sh` porque acredita que no queda nada. Este paso no mide ni acredita nada, así que la asimetría es deliberada y no un olvido.
+  - **El final limpio:** sacar su bloque `run` a un script bajo `scripts/recuperacion/` y ponerle arnés, para que la prueba corra contra el artefacto real y no contra una copia que puede divergir.
+  - **Cuándo se decide:** al cerrar el sprint de la recuperación en AWS.
 
 ## Puesta en marcha local
 
@@ -318,6 +322,7 @@ Scripts auxiliares del proyecto, en `scripts/`:
 - `validar-recuperacion-datos.sh`: valida los scripts de datos de `recuperacion/` sin ninguna nube, contra dos PostgreSQL 18 en Docker y con dobles de las herramientas de la nube en `validar-recuperacion-datos/`. Tiene una pasada previa, `--permisiva`, contra una copia de los scripts que lo acepta todo: todos los casos de fallo tienen que fallar.
 - `validar-desastre.sh`: valida `recuperacion/desastre.sh` con dobles de `az`, `kubectl`, `curl` y `gh` y un `sondeo.sh` falso, en `validar-desastre/`. Con la misma pasada previa.
 - `validar-comprobar-residuos.sh`: valida `recuperacion/comprobar-residuos.sh` contra el `inventario-recursos.sh` de verdad, sin cambios, con dobles de `aws` y `az` en `validar-comprobar-residuos/`. Con la misma pasada previa.
+- `validar-barrido.sh`: valida `terraform/recuperacion/aws/infraestructura/barrido.sh`, los barridos de la destrucción de la recuperación, con un doble de `aws` en `validar-barrido/`. Con la misma pasada previa.
 
 ## Conexión nube - github
 ### Entornos y variables en GitHub

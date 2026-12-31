@@ -600,7 +600,8 @@ jobs:
           aws --version
 
       # Los valores de sesión, el prefijo de parámetros para los residuos y el kubeconfig, antes de
-      # destruir nada
+      # destruir nada. Sirve también para relanzar después de una destrucción a medias, cuando ya no
+      # están el clúster o la VPC (terraform/docs/runbook-recuperacion.md, «Si la destrucción de AWS se atasca»)
       - name: Preparar la destrucción
         run: |
           bucket_estado=$(sed -n 's/^bucket *= *"\([^"]*\)".*/\1/p' "$INFRA/backend.hcl")
@@ -610,34 +611,52 @@ jobs:
             echo "TF_VAR_ejecucion=$EJECUCION"
           } >> "$GITHUB_ENV"
 
-          # Infraestructura. Hay un solo entorno de recuperación: si está en pie, tiene que ser el de esta
-          # ejecución, o el registro quedaría con otra
+          # Infraestructura
           cd "$RAIZ/$INFRA"
           terraform init -reconfigure -backend-config=backend.hcl -no-color
           git diff --exit-code .terraform.lock.hcl
-          if [ -n "$(terraform state list)" ]; then
-            en_pie=$(terraform show -json | jq -r '.values.root_module.resources[]? | select(.address == "aws_vpc.entorno") | .values.tags_all.ejecucion // empty')
-            if [ "$en_pie" != "$EJECUCION" ]; then
-              echo "::error::La recuperación en pie es de la ejecución «${en_pie:-sin etiqueta}», no de $EJECUCION: no se destruye nada"
-              exit 1
-            fi
-            prefijo=$(terraform output -raw prefijo_parametros)
-            aws eks update-kubeconfig --region "$AWS_REGION" --name "$(terraform output -raw cluster_nombre)" \
-              --kubeconfig "$KUBECONFIG" >/dev/null
-            echo "INFRA_APLICADA=true" >> "$GITHUB_ENV"
-          else
-            # Sin infraestructura, el prefijo sale de un plan sin refresco: solo depende de la capa base
-            # y de las variables
-            terraform plan -refresh=false -no-color -out=residuos.tfplan >/dev/null
-            prefijo=$(terraform show -json residuos.tfplan | jq -r '.planned_values.outputs.prefijo_parametros.value // empty')
-            echo "INFRA_APLICADA=false" >> "$GITHUB_ENV"
-            echo "::notice::La infraestructura de la recuperación no está aplicada."
-          fi
-          if [ -z "$prefijo" ]; then
-            echo "::error::No se pudo obtener el prefijo de Parameter Store para la comprobación de residuos"
+          # El prefijo y el nombre del clúster, de un plan sin refresco: solo dependen de la capa base y
+          # de las variables, así que no dependen de lo que quede en el estado ni de sus salidas
+          terraform plan -refresh=false -no-color -out=residuos.tfplan >/dev/null
+          salidas=$(terraform show -json residuos.tfplan | jq -c '.planned_values.outputs // {}')
+          prefijo=$(jq -r '.prefijo_parametros.value // empty' <<<"$salidas")
+          cluster=$(jq -r '.cluster_nombre.value // empty' <<<"$salidas")
+          if [ -z "$prefijo" ] || [ -z "$cluster" ]; then
+            echo "::error::No se pudieron obtener del plan el prefijo de Parameter Store y el nombre del clúster"
             exit 1
           fi
           echo "PREFIJO_PARAMETROS=$prefijo" >> "$GITHUB_ENV"
+          recursos=$(terraform state list)
+          if [ -n "$recursos" ]; then
+            # Hay un solo entorno de recuperación: lo que quede tiene que ser de esta ejecución, o el
+            # registro quedaría con otra. Se mira la etiqueta ejecucion de todos los recursos que la
+            # llevan: después de una destrucción a medias puede no quedar la VPC
+            en_pie=$(terraform show -json | jq -r '[.values.root_module.resources[]? | select(.mode == "managed")
+                       | .values.tags_all.ejecucion? // empty] | unique | join(", ")')
+            if [ -z "$en_pie" ]; then
+              echo "::error::Quedan recursos en el estado y ninguno lleva la etiqueta ejecucion: no se sabe de qué ejecución son y no se destruye nada. Terminar desde la terminal (terraform/docs/runbook-recuperacion.md, «Si la destrucción de AWS se atasca»)"
+              exit 1
+            fi
+            if [ "$en_pie" != "$EJECUCION" ]; then
+              echo "::error::La recuperación en pie es de la ejecución «$en_pie», no de $EJECUCION: no se destruye nada"
+              exit 1
+            fi
+            echo "INFRA_APLICADA=true" >> "$GITHUB_ENV"
+            # El kubeconfig, solo si el clúster sigue en el estado
+            if grep -qx 'aws_eks_cluster.entorno' <<<"$recursos"; then
+              aws eks update-kubeconfig --region "$AWS_REGION" --name "$cluster" --kubeconfig "$KUBECONFIG" >/dev/null
+              echo "CLUSTER_EN_PIE=true" >> "$GITHUB_ENV"
+            else
+              echo "CLUSTER_EN_PIE=false" >> "$GITHUB_ENV"
+              echo "::notice::El clúster ya no está en el estado (destrucción a medias): se sigue en D2."
+            fi
+          else
+            {
+              echo "INFRA_APLICADA=false"
+              echo "CLUSTER_EN_PIE=false"
+            } >> "$GITHUB_ENV"
+            echo "::notice::La infraestructura de la recuperación no está aplicada."
+          fi
 
           # Aplicación: los valores de sesión con que se aplicó (salida valores_sesion)
           cd "$RAIZ/$APLICACION"
@@ -653,8 +672,8 @@ jobs:
               echo "TF_VAR_conteos_version=$(jq -r .conteos_version <<<"$valores")"
             } >> "$GITHUB_ENV"
             # Los proveedores de la aplicación necesitan el clúster
-            if [ "$(grep -c '^INFRA_APLICADA=true$' "$GITHUB_ENV")" -eq 0 ]; then
-              echo "::error::La aplicación tiene estado y la infraestructura no: sin clúster no se puede destruir con Terraform"
+            if [ "$(grep -c '^CLUSTER_EN_PIE=true$' "$GITHUB_ENV")" -eq 0 ]; then
+              echo "::error::La aplicación tiene estado y el clúster ya no está: sin clúster no se puede destruir con Terraform. Terminar desde la terminal (terraform/docs/runbook-recuperacion.md, «Si la destrucción de AWS se atasca»)"
               exit 1
             fi
           else

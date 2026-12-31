@@ -165,6 +165,68 @@ gh run watch $RUN_DESTRUIR --exit-status
 ```
 - **Comprobar:** termina en `success`, con `D3 fin`. Es el criterio de «no queda nada» de `scripts/recuperacion/comprobar-residuos.sh`: ningún servicio de AWS en la parte 3 del inventario, cada fila de AWS de la parte 2 confirmada como inexistente en su API y DB_HOST borrado.
 - **Si D3 no lo confirma** tras sus 20 intentos, el último `residuos-<ejecución>-<intento>-residuos.tsv` del artefacto dice qué queda o qué no se pudo comprobar.
+- **Si falla antes, en D2 o en «Preparar la destrucción»,** ver el apartado siguiente.
+
+### Si la destrucción de AWS se atasca
+Tres causas, en este orden. Las dos primeras las resuelven solos los dos barridos de `cluster.tf` (`barrido.sh`). Este apartado es para cuando un barrido falla, o para una destrucción sin ellos. El log de D2 dice en cuál se paró: el último recurso con `Still destroying…`, o la línea `BARRIDO (…): ERROR` del barrido.
+```bash
+export VPC=$(aws ec2 describe-vpcs --filters Name=tag:entorno,Values=recuperacion Name=tag:ejecucion,Values=$EJECUCION \
+  --query 'Vpcs[0].VpcId' --output text)
+```
+
+**1. Interfaces de red huérfanas.**
+- **Síntoma:** la subred no se borra. D2 sigue en `aws_subnet.cluster[…]: Still destroying…` hasta que, a los 20 min, `DeleteSubnet` da `DependencyViolation`. O el barrido de interfaces falla con «quedan interfaces del CNI».
+- **Qué mirar:** las interfaces de la VPC, con su estado, su descripción y su instancia.
+  ```bash
+  aws ec2 describe-network-interfaces --filters Name=vpc-id,Values=$VPC \
+    --query 'NetworkInterfaces[].[NetworkInterfaceId,Status,Description,Attachment.InstanceId]' --output text
+  ```
+- **Qué hacer:**
+  - `available` con la descripción `aws-K8S-<instancia>`: la dejó el CNI de los nodos y no tiene dueño. Se borra con `aws ec2 delete-network-interface --network-interface-id <id>`. El CNI crea varias por nodo, así que puede haber más de una.
+  - `in-use`: tiene dueño y no se borra. Hay que buscarlo por la descripción:
+    - `aws-K8S-…`: es de un nodo que está terminando, y EC2 la borra con él;
+    - `ELB net/…`: es el NLB del proxy, que se quedó porque el clúster se borró con el Service todavía en pie. Se borra el balanceador; sus interfaces se van con él:
+      ```bash
+      aws elbv2 describe-load-balancers --query "LoadBalancers[?VpcId=='$VPC'].LoadBalancerArn" --output text
+      aws elbv2 delete-load-balancer --load-balancer-arn <arn>
+      ```
+    - `Amazon EKS …`: son las del plano de control, y las borra EKS con el clúster.
+
+**2. Grupos de seguridad.**
+- **Síntoma:** la VPC no se borra aunque ya no queden subredes ni interfaces. D2 sigue en `aws_vpc.entorno: Still destroying…` y `DeleteVpc` da `DependencyViolation`. O el barrido del grupo falla con «quedan grupos de seguridad de EKS», y debajo lo que lo retiene.
+- **Qué mirar:** los grupos de la VPC distintos del predeterminado y, para cada uno, quién lo usa y quién lo nombra en sus reglas.
+  ```bash
+  aws ec2 describe-security-groups --filters Name=vpc-id,Values=$VPC \
+    --query "SecurityGroups[?GroupName!='default'].[GroupId,GroupName]" --output text
+  aws ec2 describe-network-interfaces --filters Name=group-id,Values=<grupo> --query 'NetworkInterfaces[].NetworkInterfaceId' --output text
+  aws ec2 describe-security-groups --filters Name=ip-permission.group-id,Values=<grupo> --query 'SecurityGroups[].GroupId' --output text
+  ```
+- **Qué hacer:**
+  - **`eks-cluster-sg-eks-tfm-unir-recuperacion-<número>`** lo crea EKS con el clúster y lo borra al borrarlo, pero solo lo intenta unos minutos. Si en ese rato lo retenía una interfaz huérfana, lo deja.
+  - **Un grupo sin nada que lo use ni lo nombre** puede haberlo retenido una interfaz que ya no existe, porque EKS no vuelve a intentarlo. Se borra con `aws ec2 delete-security-group --group-id <grupo>`.
+  - **Si lo usa una interfaz,** primero la causa 1. **Si lo nombra otro grupo,** primero ese.
+
+**3. Relanzar después de una destrucción a medias.**
+- **Lo normal:** con lo anterior resuelto, se relanza D.1 con la misma orden.
+  - «Preparar la destrucción» acepta un estado a medias. Comprueba la etiqueta `ejecucion` de cualquier recurso que quede, no solo la de la VPC. Si el clúster ya no está, no monta el kubeconfig y avisa: «El clúster ya no está en el estado (destrucción a medias): se sigue en D2».
+  - Las marcas `D2` y `D3` del relanzamiento quedan en el mismo artefacto, junto a las de la destrucción anterior.
+- **Se termina desde la terminal** si «Preparar» se para con «ninguno lleva la etiqueta ejecucion», o con «La aplicación tiene estado y el clúster ya no está»:
+  - **Con la aplicación sin clúster:** sus objetos desaparecieron con el clúster. Si no queda el NLB (causa 1), se quita su estado:
+    ```bash
+    cd $RAIZ/terraform/recuperacion/aws/aplicacion && terraform init -reconfigure -backend-config=backend.hcl
+    terraform state list | xargs -r terraform state rm
+    ```
+  - **La infraestructura,** con las variables de la sesión de la ejecución:
+    ```bash
+    cd $RAIZ/terraform/recuperacion/aws/infraestructura && terraform init -reconfigure -backend-config=backend.hcl
+    export TF_VAR_bucket_estado_aws=$(sed -n 's/^bucket *= *"\([^"]*\)".*/\1/p' backend.hcl) TF_VAR_ejecucion=$EJECUCION
+    terraform destroy
+    ```
+- **Al final, siempre:** la comprobación de residuos, que es el criterio de D3.
+  ```bash
+  SALIDA=$TRABAJO/residuos-final bash $RAIZ/scripts/recuperacion/comprobar-residuos.sh
+  ```
+  Termina con `0`.
 
 **D.2 Origen,** siempre con `sin_refresco`, por la consecuencia del paso 1:
 ```bash

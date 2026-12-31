@@ -401,11 +401,20 @@ El job «Destruir en AWS» ejecuta, en este orden, todo fuera de la medición:
 |---|---|
 | Hora de inicio, repositorio, congelación, registro (recupera el artefacto `recuperacion-<ejecucion>` más reciente), Terraform, sesión de AWS, kubectl, herramientas y preparación | `requisitos inicio`, `requisitos fin` |
 | Destrucción de la aplicación, y su verificación: estado vacío y ningún Service LoadBalancer | `D1 inicio`, `D1 fin` |
-| Destrucción de la infraestructura | `D2 inicio`, `D2 fin` |
+| Destrucción de la infraestructura, con los dos barridos de `cluster.tf` | `D2 inicio`, `D2 fin` |
 | `scripts/recuperacion/comprobar-residuos.sh`, hasta que confirma que no queda nada | `D3 inicio`, `D3 fin` |
 | Estados de las dos configuraciones vacíos | Ninguna |
 
-- **Preparación:** si la infraestructura está en pie, la etiqueta `ejecucion` de su VPC tiene que ser la de la entrada. Hay un solo entorno de recuperación, y sin esa guarda el registro podría quedar con otra ejecución. Si no está en pie, el job no destruye nada y solo comprueba los residuos, con el prefijo de Parameter Store que da un plan sin refresco.
+- **Preparación:**
+  - **De dónde salen el prefijo y el nombre del clúster:** el prefijo de Parameter Store para los residuos y el nombre del clúster salen siempre de un plan sin refresco. Solo dependen de la capa base y de las variables, no de lo que quede en el estado.
+  - **La guarda de la ejecución:** si queda algo de la infraestructura, la etiqueta `ejecucion` de todos los recursos que la llevan tiene que ser la de la entrada. Hay un solo entorno de recuperación, y sin esa guarda el registro podría quedar con otra ejecución. Se miran todos porque, después de una destrucción a medias, puede no quedar la VPC.
+  - **El kubeconfig:** se monta solo si el clúster sigue en el estado. Si ya no está, el job sigue en D2, y si la aplicación tiene estado sin clúster se para.
+  - **Sin infraestructura:** el job no destruye nada y solo comprueba los residuos.
+  - **Las causas y lo que se hace en cada una:** en «Si la destrucción de AWS se atasca», en `runbook-recuperacion.md`.
+- **Barridos:** lo que EKS y el CNI crean en la VPC sin Terraform, y que a veces dejan.
+  - **Las interfaces huérfanas del CNI** se barren después de los nodos y antes del clúster.
+  - **El grupo de seguridad del clúster** se barre después del clúster y antes de la VPC.
+  - **Si queda algo al acabar,** el barrido falla con lo que queda y con lo que lo retiene, y D2 se para ahí.
 - **Residuos:** el criterio se repite hasta 20 veces, cada 30 s, mientras queda algo (`1`) o algo no se pudo comprobar (`3`). Cada intento deja `residuos-<ejecución de GitHub>-<intento>.tsv`, `.txt` y `-residuos.tsv`; con el número de la ejecución, una destrucción repetida no choca con los archivos de la anterior.
 - **Fallos:** un fallo de la verificación de D1 no detiene la destrucción de la infraestructura: el job falla al final.
 
