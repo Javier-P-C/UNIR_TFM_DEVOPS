@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Paso 1 de la recuperación, el desastre: para el sondeo y la aplicación del origen (prod en Azure),
-# confirma que el origen ya no responde y lanza el workflow de recuperación.
+# confirma que el origen ya no responde y lanza el workflow de recuperación, salvo en la recuperación
+# manual (RECUPERACION=manual), que sigue a mano.
 #
 # Orden:
 #   0. Comprobaciones previas, sin tocar nada: variables y herramientas; el sondeo iniciado y el
-#      respaldo de la ejecución en $TRABAJO; ninguna marca «1 fin» de la ejecución; la sesión de gh y
-#      recuperacion.yml en GitHub; los Deployments backend y frontend del origen con réplicas listas y
-#      la etiqueta TAG_IMAGENES; y el origen respondiendo 200 por su nombre público.
+#      respaldo de la ejecución en $TRABAJO; ninguna marca «1 fin» de la ejecución; en el modo
+#      workflow, la sesión de gh y recuperacion.yml en GitHub; los Deployments backend y frontend del
+#      origen con réplicas listas y la etiqueta TAG_IMAGENES; y el origen respondiendo 200 por su
+#      nombre público.
 #   1. t0: scripts/recuperacion/sondeo.sh parar marca t0 y para el sondeo. Después se comprueba que
 #      la marca t0 está escrita de verdad: una sola de la ejecución, con la hora que registró parar.
 #      Si parar falla o la marca no está, no se sigue: la pérdida de datos no se podría contrastar,
@@ -20,10 +22,15 @@
 #      observada. t1 lo confirma este bucle segundos después de t0: el RTO medido es el del
 #      procedimiento con una detección inmediata, no el de una caída real, en la que detectar lleva
 #      minutos.
-#   4. Lanza recuperacion.yml (gh workflow run) con la ejecución, t1, la etiqueta y el emisor, y busca
-#      la ejecución de GitHub que se creó.
-# Deja $TRABAJO/desastre.json, con cada consulta del paso 3 (hora y código), t1 y la ejecución del
-# workflow, y la marca «1 fin» en $TRABAJO/marcas.tsv, con la misma línea que escribe el workflow.
+#   4. Con RECUPERACION=workflow, el modo por defecto, lanza recuperacion.yml (gh workflow run) con la
+#      ejecución, t1, la etiqueta y el emisor, y busca la ejecución de GitHub que se creó. Con
+#      RECUPERACION=manual no lanza nada: la recuperación sigue a mano, con
+#      terraform/docs/runbook-recuperacion-manual.md.
+#   Los pasos 1 a 3 son los mismos en los dos modos, línea a línea: t0 y t1 se marcan con el mismo
+#   código.
+# Deja $TRABAJO/desastre.json, con el modo, cada consulta del paso 3 (hora y código), t1 y, en el modo
+# workflow, la ejecución del workflow; y la marca «1 fin» en $TRABAJO/marcas.tsv, con la misma línea
+# que escribe el workflow.
 #
 # Consecuencia del paso 2: la destrucción del origen se lanza siempre con sin_refresco (destruir de
 # infraestructura.yml; paso 10.2 de terraform/docs/runbook-capa-entorno.md). No es una opción. El
@@ -39,15 +46,18 @@
 #   recuperación  TAG_IMAGENES (la etiqueta que corre en el origen, replicada en ECR) y
 #                 EMISOR_RECUPERACION (el emisor del certificado en AWS);
 #   ejecución     EJECUCION y TRABAJO (carpeta de la ejecución, con marcas.tsv);
-#   opcionales    RAMA (la rama del workflow; sin ella, la rama por defecto) y ESPERA_CAIDA (120 s).
+#   opcionales    RECUPERACION (workflow, por defecto, o manual), RAMA (la rama del workflow; sin ella,
+#                 la rama por defecto; solo en el modo workflow) y ESPERA_CAIDA (120 s).
 #
-# Requisitos: bash, az con sesión iniciada, kubectl, jq, curl, gh con sesión iniciada y date de GNU.
-# Código de salida: 0 si t1 queda marcado y el workflow lanzado; 1 si algo falla después de empezar,
-# y entonces dice qué quedó hecho y qué falta; 2 si el entorno no es válido o falta algo, y entonces
-# no se toca nada.
+# Requisitos: bash, az con sesión iniciada, kubectl, jq, curl y date de GNU; en el modo workflow,
+# también gh con sesión iniciada.
+# Código de salida: 0 si t1 queda marcado y, en el modo workflow, el workflow lanzado; 1 si algo falla
+# después de empezar, y entonces dice qué quedó hecho y qué falta; 2 si el entorno no es válido o falta
+# algo, y entonces no se toca nada.
 set -uo pipefail
 
 ESPERA_CAIDA=${ESPERA_CAIDA:-120}
+RECUPERACION=${RECUPERACION:-workflow}
 CONFIRMACIONES=3
 # Los de k8s/base: namespace de la aplicación y sus dos Deployments, cada uno con un contenedor del
 # mismo nombre
@@ -66,7 +76,15 @@ for v in SUSCRIPCION GRUPO_RECURSOS CLUSTER NAMESPACE IMAGEN SECRETO_NOMBRE SECR
          EMISOR_RECUPERACION EJECUCION TRABAJO; do
   [ -n "${!v:-}" ] || uso "falta la variable $v"
 done
-for h in az kubectl jq curl gh date; do
+case "$RECUPERACION" in
+  workflow | manual) ;;
+  *) uso "RECUPERACION debe ser workflow o manual: '$RECUPERACION'" ;;
+esac
+[ "$RECUPERACION" = workflow ] || [ -z "${RAMA:-}" ] || uso "RAMA es la rama del workflow: no vale con RECUPERACION=manual"
+# gh solo hace falta para lanzar el workflow
+herramientas=(az kubectl jq curl date)
+[ "$RECUPERACION" = manual ] || herramientas+=(gh)
+for h in "${herramientas[@]}"; do
   command -v "$h" >/dev/null 2>&1 || uso "falta la herramienta $h"
 done
 case "$EMISOR_CERTIFICADO" in
@@ -100,9 +118,11 @@ manifiesto="$TRABAJO/respaldo/manifiesto.json"
 gh_repo() { (cd "$raiz" && gh "$@"); }
 ref=()
 if [ -n "${RAMA:-}" ]; then ref=(--ref "$RAMA"); fi
-gh_repo auth status >/dev/null 2>&1 || uso "gh no tiene sesión iniciada (gh auth login)"
-gh_repo workflow view recuperacion.yml "${ref[@]}" >/dev/null 2>&1 \
-  || uso "recuperacion.yml no está en GitHub${RAMA:+ en la rama $RAMA}: lanzarlo a demanda exige el workflow en la rama por defecto"
+if [ "$RECUPERACION" = workflow ]; then
+  gh_repo auth status >/dev/null 2>&1 || uso "gh no tiene sesión iniciada (gh auth login)"
+  gh_repo workflow view recuperacion.yml "${ref[@]}" >/dev/null 2>&1 \
+    || uso "recuperacion.yml no está en GitHub${RAMA:+ en la rama $RAMA}: lanzarlo a demanda exige el workflow en la rama por defecto"
+fi
 
 umask 077
 tmp=$(mktemp -d)
@@ -136,7 +156,7 @@ segundos() { printf '%d,%03d' $(($1 / 1000000)) $(($1 % 1000000 / 1000)); }
 t0_us="" escalado_us="" primera_us="" t1_us="" lanzado_us="" ejecucion_github=""
 : >"$tmp/consultas"
 escribir_registro() {
-  jq -n --arg ejecucion "$EJECUCION" --arg url "$url" --arg tag "$TAG_IMAGENES" \
+  jq -n --arg ejecucion "$EJECUCION" --arg url "$url" --arg tag "$TAG_IMAGENES" --arg recuperacion "$RECUPERACION" \
     --arg emisor "$EMISOR_RECUPERACION" --arg rama "${RAMA:-}" --argjson confirmaciones "$CONFIRMACIONES" \
     --argjson espera "$ESPERA_CAIDA" --arg t0 "$t0_us" --arg escalado "$escalado_us" \
     --arg primera "$primera_us" --arg t1 "$t1_us" --arg lanzado "$lanzado_us" \
@@ -145,6 +165,7 @@ escribir_registro() {
     def numero: if . == "" then null else tonumber end;
     {
       ejecucion: $ejecucion,
+      recuperacion: $recuperacion,
       url: $url,
       t0_ejecutor_us: ($t0 | numero),
       escalado_a_cero_us: ($escalado | numero),
@@ -235,6 +256,13 @@ if [ -n "$t0_us" ]; then
   echo "DESASTRE:    de t0 a la caída observada, $(segundos $((primera_us - t0_us))) s; de t0 a t1, $(segundos $((t1_us - t0_us))) s"
 fi
 escribir_registro
+
+# ---- 4. Recuperación manual: no se lanza nada ----
+if [ "$RECUPERACION" = manual ]; then
+  echo "DESASTRE: 4. recuperación manual: no se lanza ningún workflow; se sigue a mano desde el paso 2 (terraform/docs/runbook-recuperacion-manual.md)"
+  echo "DESASTRE: registro en $registro_desastre"
+  exit 0
+fi
 
 # ---- 4. Lanzamiento del workflow ----
 lanzar=(workflow run recuperacion.yml "${ref[@]}" -f accion=recuperar -f "ejecucion=$EJECUCION" -f "t1=$t1"

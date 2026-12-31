@@ -1,11 +1,19 @@
 #!/usr/bin/env bash
 # Validación de scripts/recuperacion/desastre.sh, el paso 1 de la recuperación: t0, la parada del
-# origen, t1 y el lanzamiento del workflow. Una tabla de casos con fallos inyectados y controles
-# negativos, en cuatro grupos:
-#   A  comprobaciones previas: salen con 2 sin tocar nada (casos 1 a 22);
+# origen, t1 y el lanzamiento del workflow, también en la recuperación manual (RECUPERACION=manual).
+# Una tabla de casos con fallos inyectados y controles negativos, en cuatro grupos:
+#   A  comprobaciones previas: salen con 2 sin tocar nada (casos 1 a 22, 44 y 45; los controles 9 y
+#      46 terminan con 0);
 #   B  fallos a mitad: salen con 1 y dicen qué quedó hecho (23 a 27 y 41 a 43);
-#   C  la caída y t1 (28 a 34);
-#   D  lanzamiento y registro (35 a 40).
+#   C  la caída y t1 (28 a 34 y 48);
+#   D  lanzamiento y registro (35 a 40, 47 y 49).
+# Un caso es de fallo solo si la versión permisiva (--permisiva) lo tumba porque una desactivación le
+# quita la guarda que prueba: por eso su caída es evidencia. Si la pasa, es un control. Un control
+# también puede caer, cuando la desactivación rompe la premisa del caso y no la propiedad que mide:
+# entonces no prueba nada en ninguna dirección. Son tres, todos por la desactivación 2:
+#   29  la respuesta 000 sigue contando como caída, pero el caso necesita tres consultas y hay una;
+#   31  los intervalos siguen entre 0,9 y 1,2 s, pero el caso necesita cuatro y hay dos;
+#   48  los dos modos siguen dando la misma forma, pero ya no es la del caso 30.
 # desastre.sh se copia en un directorio temporal junto al sondeo.sh falso de
 # scripts/validar-desastre/, y az, kubectl, curl y gh son los dobles de esa carpeta: registran cada
 # llamada con su hora y se comportan según variables FALSO_*. Nada tocado quiere decir: ni parar, ni
@@ -14,10 +22,15 @@
 # Uso: scripts/validar-desastre.sh [--permisiva] [<registro.tsv>]
 #   <registro.tsv>  dónde escribir el registro; si ya existe, no se sobrescribe y sale con 2. Sin él,
 #                   solo el resumen en la salida.
-#   --permisiva     pasada previa contra una copia de desastre.sh que lo acepta todo: uso() y fallo()
-#                   no salen; basta una respuesta distinta de 200 para t1; las consultas al origen no
-#                   verifican el certificado; y la ejecución de GitHub se toma sin mirar su hora. Tienen
-#                   que fallar todos los casos de fallo: el que pase no prueba nada.
+#   --permisiva     pasada previa contra una copia de desastre.sh que lo acepta todo, con cinco
+#                   desactivaciones:
+#                     1. uso() y fallo() no salen;
+#                     2. basta una respuesta distinta de 200 para t1 (CONFIRMACIONES=1);
+#                     3. las consultas al origen no verifican el certificado, tampoco con
+#                        letsencrypt-prod;
+#                     4. la ejecución de GitHub se toma sin mirar su hora;
+#                     5. la recuperación manual lanza el workflow igual: su bloque no salta.
+#                   Tienen que fallar todos los casos de fallo: el que pase no prueba nada.
 #
 # Requisitos: bash, jq, git y las coreutils de GNU. No usa ninguna nube ni Docker.
 # Código de salida: 0 si todos los casos dan lo esperado (con --permisiva, si fallan todos los casos de
@@ -78,9 +91,11 @@ if [ "$permisiva" = si ]; then
   sed -i 's/^CONFIRMACIONES=3$/CONFIRMACIONES=1/' "$S/desastre.sh"
   sed -i 's/letsencrypt-prod) inseguro=() ;;/letsencrypt-prod) inseguro=(-k) ;;/' "$S/desastre.sh"
   sed -i 's/select((.createdAt | fromdateiso8601) >= \$desde)/select(true)/' "$S/desastre.sh"
+  sed -i 's/^if \[ "\$RECUPERACION" = manual \]; then$/if false; then/' "$S/desastre.sh"
   # La pasada no prueba nada si alguna sustitución no se aplicó
   if grep -q 'exit [12]; }$' "$S/desastre.sh" || ! grep -q '^CONFIRMACIONES=1$' "$S/desastre.sh" \
-     || ! grep -q 'letsencrypt-prod) inseguro=(-k) ;;' "$S/desastre.sh" || ! grep -q 'select(true)' "$S/desastre.sh"; then
+     || ! grep -q 'letsencrypt-prod) inseguro=(-k) ;;' "$S/desastre.sh" || ! grep -q 'select(true)' "$S/desastre.sh" \
+     || ! grep -q '^if false; then$' "$S/desastre.sh" || grep -q '^if \[ "\$RECUPERACION" = manual \]; then$' "$S/desastre.sh"; then
     echo "No se pudo preparar la versión permisiva" >&2
     exit 2
   fi
@@ -88,6 +103,18 @@ fi
 # PATH del caso 2: los dobles y lo que desastre.sh usa antes de comprobar las herramientas, sin gh
 for d in az kubectl curl; do ln -s "$TMP/bin/$d" "$TMP/bin-sin-gh/$d"; done
 for h in jq date dirname; do ln -s "$(command -v "$h")" "$TMP/bin-sin-gh/$h"; done
+# PATH del caso 46, que llega hasta t1: todo lo del sistema menos gh, con los dobles delante. Solo los
+# directorios de Linux: los de Windows que añade WSL no hacen falta
+mkdir -p "$TMP/bin-todo-sin-gh"
+for d in az kubectl curl; do ln -s "$TMP/bin/$d" "$TMP/bin-todo-sin-gh/$d"; done
+IFS=: read -ra dirs_path <<<"$PATH"
+for dp in "${dirs_path[@]}"; do
+  case "$dp" in /mnt/* | "") continue ;; esac
+  for f in "$dp"/*; do
+    n=${f##*/}
+    [ "$n" = gh ] || [ -e "$TMP/bin-todo-sin-gh/$n" ] || [ -d "$f" ] || [ ! -x "$f" ] || ln -s "$f" "$TMP/bin-todo-sin-gh/$n"
+  done
+done
 
 # ---------- Entorno común de los casos ----------
 export SUSCRIPCION=suscripcion-arnes GRUPO_RECURSOS=rg-arnes CLUSTER=aks-arnes NAMESPACE=default \
@@ -204,6 +231,16 @@ if [ "$codigo" = 0 ] && [ "$(marcas_1fin)" -eq 1 ] && [ "$otra" -eq 1 ]; then ok
 anotar 9 A control "marcas.tsv tiene «1 fin» de otra ejecución: la guarda mira la ejecución" \
   "0, una «1 fin» de la ejecución y la otra intacta" "$codigo, $(marcas_1fin) de la ejecución y $otra de la otra" "$ok" "$(mensaje)"
 
+# Recuperación manual: el modo se valida antes de tocar nada, y no exige gh
+caso_previo 44 "RECUPERACION con un valor desconocido (automatica)" RECUPERACION=automatica
+caso_previo 45 "RECUPERACION=manual con RAMA, que solo vale para lanzar el workflow" RECUPERACION=manual RAMA=dev
+nuevo_caso 46
+ejecutar RECUPERACION=manual PATH="$TMP/bin-todo-sin-gh" FALSO_CURL="200 503"
+ok=no
+if [ "$codigo" = 0 ] && [ "$(marcas_1fin)" -eq 1 ]; then ok=si; fi
+anotar 46 A control "RECUPERACION=manual sin gh en el PATH: no lo exige, y llega a t1" "0 y una «1 fin»" \
+  "$codigo, $(efectos)" "$ok" "$(mensaje)"
+
 # ================= B. Fallos a mitad =================
 nuevo_caso 23
 ejecutar FALSO_PARAR=1 FALSO_CURL="200 503"
@@ -281,7 +318,7 @@ if [ "$codigo" = 0 ] && [ -n "$t_parar" ] && [ -n "$t_escalado" ] && [ "$t_parar
    && [ "$antes_parar" -eq 1 ] && [ "$tras_escalado" -eq 3 ] \
    && [ "$(jr '(.consultas | length) == 3 and .t1_us == .consultas[2].hora_us and .caida_observada_us == .consultas[0].hora_us')" = true ] \
    && [ "$(marcas_1fin)" -eq 1 ] && [ "$linea" = "$esperada" ] && [ "$(curl_con_k)" -eq "$(curl_total)" ]; then ok=si; fi
-anotar 28 C control "Camino normal (503 tras escalar): parar, escalado y consultas en orden; t1 en la 3.ª; una «1 fin» con la línea del workflow; -k con staging" \
+anotar 28 C fallo "Camino normal (503 tras escalar): parar, escalado y consultas en orden; t1 en la 3.ª; una «1 fin» con la línea del workflow; -k con staging" \
   "0; 1 consulta antes de parar y 3 después del escalado; t1 = la 3.ª; caída = la 1.ª; la línea exacta; -k en todas" \
   "$codigo; $antes_parar antes y $tras_escalado después; consultas $(jr '.consultas | length'); «1 fin» $(marcas_1fin); -k en $(curl_con_k) de $(curl_total)" "$ok" "$linea"
 
@@ -337,6 +374,23 @@ if [ "$codigo" = 0 ] && [ "$(jr '.t0_ejecutor_us < .escalado_a_cero_us and .esca
 anotar 34 C control "Registro coherente: t0 < escalado < 1.ª consulta ≤ caída ≤ t1, horas crecientes y marca_t1 = floor(t1_us)" \
   "0 y todo coherente" "$codigo; t0 $(jr .t0_ejecutor_us), escalado $(jr .escalado_a_cero_us), t1 $(jr .t1_us)" "$ok" "$(jr .marca_t1)"
 
+# 48: el bucle de t1 es el mismo en los dos modos. La misma secuencia que el caso 30, con la racha que
+# se reinicia, da en los dos los mismos códigos, t1 en la misma consulta y la misma caída observada
+forma() { jr '. as $r | [.consultas[].hora_us] as $h
+  | {codigos: [.consultas[].codigo], t1: ($h | index($r.t1_us)), caida: ($h | index($r.caida_observada_us))} | tostring'; }
+nuevo_caso 48
+ejecutar RECUPERACION=manual FALSO_CURL="200 503 503 200 503 503 503"
+codigo_manual=$codigo forma_manual=$(forma)
+nuevo_caso 48b
+ejecutar FALSO_CURL="200 503 503 200 503 503 503"
+forma_workflow=$(forma)
+ok=no
+if [ "$codigo_manual" = 0 ] && [ "$codigo" = 0 ] && [ -n "$forma_manual" ] && [ "$forma_manual" = "$forma_workflow" ] \
+   && [ "$forma_manual" = '{"codigos":["503","503","200","503","503","503"],"t1":5,"caida":3}' ]; then ok=si; fi
+anotar 48 C control "El mismo bucle de t1 en los dos modos: la secuencia del caso 30 da la misma forma en manual y en workflow" \
+  "0 y 0; la misma forma, la del caso 30: t1 en la 6.ª y caída en la 4.ª" \
+  "$codigo_manual y $codigo; manual $forma_manual; workflow $forma_workflow" "$ok" ""
+
 # ================= D. Lanzamiento y registro =================
 nuevo_caso 35
 ejecutar EMISOR_RECUPERACION=letsencrypt-prod FALSO_CURL="200 503"
@@ -382,7 +436,7 @@ nuevo_caso 39
 ejecutar FALSO_GH_LISTA=las_dos FALSO_CURL="200 503"
 ok=no
 if [ "$codigo" = 0 ] && [ "$(jr '.workflow.ejecucion_github.databaseId')" = 4242 ]; then ok=si; fi
-anotar 39 D control "Una ejecución anterior y la nueva: se toma la nueva" "0; 4242, no 4241" \
+anotar 39 D fallo "Una ejecución anterior y la nueva: se toma la nueva" "0; 4242, no 4241" \
   "$codigo; $(jr '.workflow.ejecucion_github.databaseId')" "$ok" ""
 
 nuevo_caso 40
@@ -392,6 +446,25 @@ comprobacion=$(awk -F'\t' '$2 == "gh-marca" { print $4 }' "$LLAMADAS")
 if [ "$codigo" = 0 ] && [ "$comprobacion" = "marca_1_fin_presente=si t1=$(jr .marca_t1)" ]; then ok=si; fi
 anotar 40 D control "«1 fin» ya está en marcas.tsv cuando se llama a gh workflow run, con el mismo t1 que el -f" \
   "0; marca presente con el t1 del lanzamiento" "$codigo; $comprobacion" "$ok" ""
+
+nuevo_caso 47
+ejecutar RECUPERACION=manual FALSO_CURL="200 503"
+ok=no
+llamadas_gh=$(awk -F'\t' '$2 == "gh" || $2 == "gh-marca"' "$LLAMADAS" | wc -l)
+if [ "$codigo" = 0 ] && [ "$llamadas_gh" -eq 0 ] && [ "$(marcas_1fin)" -eq 1 ] && en_salida "recuperación manual" \
+   && [ "$(jr '.recuperacion == "manual" and .workflow.lanzado_us == null and .workflow.ejecucion_github == null
+              and (.t1_us | type) == "number"')" = true ]; then ok=si; fi
+anotar 47 D fallo "RECUPERACION=manual: t1 marcada, ninguna llamada a gh y el registro sin lanzamiento" \
+  "0; 0 llamadas a gh; una «1 fin»; recuperacion manual, lanzado_us y ejecucion_github nulos" \
+  "$codigo; gh $llamadas_gh; «1 fin» $(marcas_1fin); $(jr '{recuperacion, lanzado_us: .workflow.lanzado_us} | tostring')" "$ok" \
+  "$(grep -m1 '^DESASTRE: 4' "$C/salida")"
+
+nuevo_caso 49
+ejecutar -u RECUPERACION FALSO_CURL="200 503"
+ok=no
+if [ "$codigo" = 0 ] && [ "$(jr .recuperacion)" = workflow ] && [ "$(n_llamadas gh 'workflow run')" -eq 1 ]; then ok=si; fi
+anotar 49 D control "Sin RECUPERACION: el modo es workflow, el registro lo dice y el workflow se lanza" \
+  "0; recuperacion workflow; un lanzamiento" "$codigo; $(jr .recuperacion); lanzamientos $(n_llamadas gh 'workflow run')" "$ok" ""
 
 # ================= Resumen y registro =================
 total=$(wc -l <"$CASOS")

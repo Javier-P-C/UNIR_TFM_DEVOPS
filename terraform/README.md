@@ -664,12 +664,13 @@ Dos scripts de `scripts/recuperacion/` abren y cierran una recuperación. `desas
   2. t0: `sondeo.sh parar`. El código de salida no basta: después se comprueba que la marca t0 está escrita, una sola de la ejecución y con la hora que registró `parar`. Si `parar` falla o la marca no está, no se sigue y la aplicación del origen queda en pie;
   3. la aplicación del origen a 0 réplicas. El clúster y la base siguen en pie, porque el contraste lee después la base de origen desde un pod del clúster;
   4. t1: una consulta por segundo a `https://<HOST_PUBLICO>/api/v1/muscle-groups/` hasta tres respuestas seguidas distintas de `200`, como mucho `ESPERA_CAIDA` segundos. La hora de la tercera es la marca «1 fin»;
-  5. `gh workflow run recuperacion.yml`, con la ejecución, t1, la etiqueta y el emisor de AWS.
+  5. `gh workflow run recuperacion.yml`, con la ejecución, t1, la etiqueta y el emisor de AWS. Con `RECUPERACION=manual` no lanza nada: la recuperación sigue a mano.
+- **Los dos modos:** `RECUPERACION=workflow`, por defecto, o `manual`. Los pasos 2 a 4 son las mismas líneas en los dos, así que t0 y t1 se marcan con el mismo código. El modo manual solo se salta lo de GitHub: la comprobación de `gh` y de `recuperacion.yml` en el paso 1, y el lanzamiento.
 - **Consecuencia del paso 3:** la destrucción del origen se lanza siempre con `sin_refresco`. No es una opción: el destroy de la aplicación de Azure refresca su criterio de respuesta contra el nombre de prod, que con el origen a 0 réplicas falla sin motivo aparente después de agotar sus reintentos.
-- **Entradas:** las del origen de `sondeo.sh`, `HOST_PUBLICO` y `EMISOR_CERTIFICADO` (el del origen, como en `respaldo.sh`); `TAG_IMAGENES` y `EMISOR_RECUPERACION` (el del certificado en AWS); `EJECUCION` y `TRABAJO`; y, opcionales, `RAMA` (la del workflow; sin ella, la rama por defecto) y `ESPERA_CAIDA` (120 s).
-- **Registro:** `$TRABAJO/desastre.json`, con cada consulta del paso 4 (hora y código), t0, el escalado, la caída observada, t1 y la ejecución de GitHub. También se escribe cuando algo falla después de t0.
-- **Requisitos:** bash, `az` y `gh` con sesión, kubectl, jq, curl y `date` de GNU.
-- **Código de salida:** `0` si t1 queda marcado y el workflow lanzado; `1` si algo falla después de empezar, y entonces dice qué quedó hecho y qué falta; `2` si la entrada no es válida, y entonces no toca nada.
+- **Entradas:** las del origen de `sondeo.sh`, `HOST_PUBLICO` y `EMISOR_CERTIFICADO` (el del origen, como en `respaldo.sh`); `TAG_IMAGENES` y `EMISOR_RECUPERACION` (el del certificado en AWS); `EJECUCION` y `TRABAJO`; y, opcionales, `RECUPERACION` (`workflow` o `manual`), `RAMA` (la del workflow; sin ella, la rama por defecto; con `manual` no vale) y `ESPERA_CAIDA` (120 s).
+- **Registro:** `$TRABAJO/desastre.json`, con el modo, cada consulta del paso 4 (hora y código), t0, el escalado, la caída observada, t1 y, en el modo workflow, la ejecución de GitHub. También se escribe cuando algo falla después de t0.
+- **Requisitos:** bash, `az` con sesión, kubectl, jq, curl y `date` de GNU; en el modo workflow, también `gh` con sesión.
+- **Código de salida:** `0` si t1 queda marcado y, en el modo workflow, el workflow lanzado; `1` si algo falla después de empezar, y entonces dice qué quedó hecho y qué falta; `2` si la entrada no es válida, y entonces no toca nada.
 
 **Validación del desastre.** `scripts/validar-desastre.sh` ejecuta una copia del script junto a un `sondeo.sh` falso, con dobles de `az`, `kubectl`, `curl` y `gh` en `scripts/validar-desastre/` que registran cada llamada con su hora. No usa ninguna nube ni Docker, y tarda unos dos minutos. Primero la pasada previa y después la buena:
 ```bash
@@ -677,12 +678,36 @@ bash scripts/validar-desastre.sh --permisiva mediciones/evidencias/validacion-de
 bash scripts/validar-desastre.sh mediciones/evidencias/validacion-desastre-<épica>.tsv
 ```
 - **Requisitos:** bash, jq, git y las coreutils de GNU.
-- **Casos:** 43, todos en el propio script: 32 fallos inyectados y 11 controles negativos, en cuatro grupos:
-  - A, las comprobaciones previas, que salen con 2 sin parar el sondeo ni tocar el origen (casos 1 a 22);
+- **Casos:** 49, todos en el propio script: 37 fallos inyectados y 12 controles negativos, en cuatro grupos:
+  - A, las comprobaciones previas, que salen con 2 sin parar el sondeo ni tocar el origen. Incluyen un modo desconocido y `RAMA` con `RECUPERACION=manual`. Son los casos 1 a 22, 44 y 45, más los controles 9 y 46; el 46 es el modo manual sin `gh` en el PATH, que no lo exige;
   - B, los fallos a mitad, también una marca t0 ausente, desplazada o repetida con `parar` en 0 (23 a 27 y 41 a 43);
-  - C, la caída y t1: el orden de t0, el escalado y las consultas; la racha que se reinicia con un `200`; el ritmo de una consulta por segundo; el certificado verificado con `letsencrypt-prod`; y el kubeconfig temporal (28 a 34);
-  - D, el lanzamiento y el registro: las entradas del workflow, `--ref` con `RAMA` y la ejecución de GitHub, que no puede ser una anterior al lanzamiento (35 a 40).
-- **Pasada previa:** con `--permisiva`, sobre una copia en la que `uso()` y `fallo()` no salen, basta una respuesta distinta de `200` para t1, las consultas al origen no verifican el certificado y la ejecución de GitHub se toma sin mirar su hora. Tienen que fallar todos los casos de fallo inyectado.
+  - C, la caída y t1 (28 a 34 y 48):
+    - el orden de t0, el escalado y las consultas;
+    - la racha que se reinicia con un `200`;
+    - el ritmo de una consulta por segundo;
+    - el certificado verificado con `letsencrypt-prod`;
+    - el kubeconfig temporal;
+    - y, en el 48, la misma secuencia de respuestas en los dos modos, que da la misma forma: los mismos códigos, t1 en la misma consulta y la misma caída;
+  - D, el lanzamiento y el registro (35 a 40, 47 y 49):
+    - las entradas del workflow y `--ref` con `RAMA`;
+    - la ejecución de GitHub, que no puede ser una anterior al lanzamiento;
+    - el modo manual, con t1 marcada, ninguna llamada a `gh` y el registro sin lanzamiento;
+    - el modo por defecto, que es `workflow`.
+- **Criterio de los casos:**
+  - **Fallo:** el caso es de fallo solo si la versión permisiva lo tumba porque una desactivación le quita la guarda que prueba. Por eso su caída es evidencia.
+  - **Control:** si la pasa, es un control.
+  - **Control que también cae:** cuando la desactivación rompe la premisa del caso y no la propiedad que mide. Entonces no prueba nada en ninguna dirección. Son tres, todos por la desactivación 2:
+    - 29: la respuesta `000` sigue contando como caída, pero el caso necesita tres consultas y hay una;
+    - 31: los intervalos siguen entre 0,9 y 1,2 s, pero el caso necesita cuatro y hay dos;
+    - 48: los dos modos siguen dando la misma forma, pero ya no es la del caso 30.
+- **Pasada previa:** con `--permisiva`, sobre una copia con cinco desactivaciones:
+  1. `uso()` y `fallo()` no salen;
+  2. basta una respuesta distinta de `200` para t1;
+  3. las consultas al origen no verifican el certificado, tampoco con `letsencrypt-prod`;
+  4. la ejecución de GitHub se toma sin mirar su hora;
+  5. la recuperación manual lanza el workflow igual: su bloque no salta.
+
+  Tienen que fallar todos los casos de fallo inyectado. Sin la quinta, el caso 47 pasaría la previa sin probar nada.
 - **Registro:** el archivo del argumento; sin él, solo el resumen. Si ya existe, no se sobrescribe y el arnés termina con `2`. La cabecera lleva los blobs del script, del arnés y de sus dobles, el commit y los cambios locales, las herramientas, el modo, la fecha y los recuentos.
 - **Código de salida:** `0` si todos los casos dan lo esperado (con `--permisiva`, si fallan todos los de fallo); `1` si alguno no; `2` si falta algo para empezar o el registro ya existe.
 
