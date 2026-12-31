@@ -23,6 +23,7 @@ La capa de entorno lee las salidas de la capa base con `terraform_remote_state` 
   - `runbook-arranque-capa-base.md`: arranque y aplicación de la capa base, paso a paso;
   - `runbook-capa-entorno.md`: crear, verificar y destruir un entorno, con sus dos configuraciones (infraestructura y aplicación);
   - `runbook-recuperacion.md`: la recuperación de prod en AWS con código, del desastre a la destrucción, con sus marcas;
+  - `runbook-recuperacion-manual.md`: la misma recuperación a mano, sin IaC, que es su línea base. Empieza por la frontera entre procedimiento e instrumento;
   - `convencion-etiquetas.md`: etiquetas de todos los recursos.
 
 ## Capa base
