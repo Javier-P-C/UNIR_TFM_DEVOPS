@@ -8,6 +8,9 @@
 # - API server público y privado, como en Azure.
 # - Los complementos vpc-cni, kube-proxy y coredns los instala EKS con la versión de cada versión
 #   de Kubernetes. Solo el agente de Pod Identity es un complemento administrado aquí.
+# - Dos barridos al destruir (barrido.sh), para lo que EKS y el CNI crean en la VPC sin Terraform y a
+#   veces dejan: las interfaces huérfanas del CNI, después de los nodos y antes del clúster, y el
+#   grupo de seguridad del clúster, después del clúster y antes de la VPC. Al crear no hacen nada.
 
 # ---- Rol del clúster ----
 data "aws_iam_policy_document" "confianza_eks" {
@@ -32,7 +35,7 @@ resource "aws_iam_role_policy_attachment" "cluster" {
 
 # ---- Clúster ----
 resource "aws_eks_cluster" "entorno" {
-  name     = "eks-${local.nombre}"
+  name     = local.cluster_nombre
   version  = var.version_kubernetes
   role_arn = aws_iam_role.cluster.arn
 
@@ -55,7 +58,8 @@ resource "aws_eks_cluster" "entorno" {
     support_type = "STANDARD"
   }
 
-  depends_on = [aws_iam_role_policy_attachment.cluster]
+  # El barrido del grupo de seguridad va después del clúster al destruir
+  depends_on = [aws_iam_role_policy_attachment.cluster, terraform_data.grupo_seguridad_eks]
 }
 
 resource "aws_eks_access_entry" "administrador" {
@@ -123,11 +127,13 @@ resource "aws_eks_node_group" "nodos" {
     max_unavailable = 1
   }
 
-  # Los nodos necesitan salida (NAT) para unirse al clúster y descargar imágenes
+  # Los nodos necesitan salida (NAT) para unirse al clúster y descargar imágenes. El barrido de las
+  # interfaces del CNI va después de los nodos al destruir
   depends_on = [
     aws_iam_role_policy_attachment.nodos,
     aws_route_table_association.cluster,
     aws_nat_gateway.entorno,
+    terraform_data.interfaces_cni,
   ]
 }
 
@@ -139,4 +145,50 @@ resource "aws_eks_addon" "pod_identity" {
   cluster_name = aws_eks_cluster.entorno.name
   addon_name   = "eks-pod-identity-agent"
   depends_on   = [aws_eks_node_group.nodos]
+}
+
+# ---- Barridos de la destrucción (barrido.sh) ----
+# Solo actúan al destruirse. Al crear no hacen nada, pero ocupan su sitio en el orden: el de las
+# interfaces se crea entre el clúster y los nodos, y el del grupo, con la VPC.
+
+# Interfaces huérfanas del CNI. Toma el nombre del clúster del propio clúster, y el grupo de nodos
+# depende de él: al destruir, corre con los nodos ya terminados y antes de que EKS borre el clúster
+# y su grupo de seguridad, que una interfaz huérfana dejaría retenido.
+resource "terraform_data" "interfaces_cni" {
+  input = {
+    region  = var.region
+    vpc     = aws_vpc.entorno.id
+    cluster = aws_eks_cluster.entorno.name
+  }
+
+  provisioner "local-exec" {
+    when    = destroy
+    command = "bash ${path.module}/barrido.sh interfaces"
+    environment = {
+      REGION  = self.input.region
+      VPC     = self.input.vpc
+      CLUSTER = self.input.cluster
+    }
+  }
+}
+
+# Grupo de seguridad del clúster, si EKS no pudo borrarlo. El clúster depende de él: al destruir,
+# corre después del clúster y antes de la VPC. El nombre va como texto, del local: tomarlo del
+# clúster invertiría el orden.
+resource "terraform_data" "grupo_seguridad_eks" {
+  input = {
+    region  = var.region
+    vpc     = aws_vpc.entorno.id
+    cluster = local.cluster_nombre
+  }
+
+  provisioner "local-exec" {
+    when    = destroy
+    command = "bash ${path.module}/barrido.sh grupo"
+    environment = {
+      REGION  = self.input.region
+      VPC     = self.input.vpc
+      CLUSTER = self.input.cluster
+    }
+  }
 }

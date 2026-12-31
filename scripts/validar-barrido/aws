@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Doble de aws para scripts/validar-barrido.sh: lo que consulta y borra
+# terraform/recuperacion/aws/infraestructura/barrido.sh. Las respuestas salen de archivos en $FALSO:
+#   ec2 describe-network-interfaces   con los filtros del barrido, interfaces-<n>.json en la llamada n
+#                                     (1, 2…), o el de la última llamada que lo tenga; con el filtro
+#                                     group-id (lo que retiene un grupo), retienen-interfaces.json
+#   ec2 describe-security-groups      con los filtros del barrido, grupos-<n>.json igual; con el filtro
+#                                     ip-permission.group-id o egress.ip-permission.group-id,
+#                                     retienen-grupos.json
+#   ec2 delete-network-interface y    la línea siguiente de borrar-<identificador>: ok, o error:<código>;
+#   ec2 delete-security-group         sin archivo, o acabado, ok
+# Sin archivo, una lista vacía. Con FALSO_CONSULTA_FALLA=<código>, las consultas del barrido fallan con
+# ese código (las de lo que retiene un grupo, no).
+# Los errores tienen la forma de la CLI 2.44.9 («aws: [ERROR]: An error occurred (<código>) when calling
+# the <operación> operation: …», contrastada el 31-12-2026) y salen con 254. Los mensajes de los códigos
+# conocidos son los de CloudTrail del 31-12-2026 (InvalidParameterValue, DependencyViolation) o los de la
+# CLI (InvalidNetworkInterfaceID.NotFound). Cada llamada queda en $LLAMADAS: hora, herramienta y argumentos.
+printf '%s\taws\t%s\n' "$(date +%s%6N)" "$*" >>"$LLAMADAS"
+
+error() {  # código operación recurso
+  local m
+  case "$1" in
+    InvalidParameterValue) m="Network interface '$3' is currently in use." ;;
+    DependencyViolation) m="resource $3 has a dependent object" ;;
+    InvalidGroup.NotFound) m="The security group '$3' does not exist" ;;
+    InvalidNetworkInterfaceID.NotFound) m="The networkInterface ID '$3' does not exist" ;;
+    *) m="error del doble" ;;
+  esac
+  printf '\naws: [ERROR]: An error occurred (%s) when calling the %s operation: %s\n' "$1" "$2" "$m" >&2
+  exit 254
+}
+# Valor de una opción: valor --group-id
+valor() {
+  local nombre=$1; shift
+  while [ $# -gt 0 ]; do
+    if [ "$1" = "$nombre" ]; then echo "${2:-}"; return; fi
+    shift
+  done
+}
+# ¿Lleva un filtro con este nombre?
+filtro() {
+  local nombre=$1; shift
+  local a
+  for a in "$@"; do
+    case "$a" in "Name=$nombre,"*) return 0 ;; esac
+  done
+  return 1
+}
+# La respuesta n-ésima de una serie: <base>-<n>.json, o la última que haya antes de n
+serie() {  # base vacío
+  local contador="$FALSO/.n-$1" n i
+  n=$(( $(cat "$contador" 2>/dev/null || echo 0) + 1 ))
+  echo "$n" >"$contador"
+  for ((i = n; i >= 1; i--)); do
+    if [ -f "$FALSO/$1-$i.json" ]; then cat "$FALSO/$1-$i.json"; exit 0; fi
+  done
+  echo "$2"
+  exit 0
+}
+fijo() {  # archivo vacío
+  if [ -f "$FALSO/$1" ]; then cat "$FALSO/$1"; else echo "$2"; fi
+  exit 0
+}
+borrar() {  # identificador operación
+  local archivo="$FALSO/borrar-$1" contador="$FALSO/.b-$1" n linea
+  n=$(( $(cat "$contador" 2>/dev/null || echo 0) + 1 ))
+  echo "$n" >"$contador"
+  linea=$(sed -n "${n}p" "$archivo" 2>/dev/null)
+  case "$linea" in
+    "" | ok) exit 0 ;;
+    error:*) error "${linea#error:}" "$2" "$1" ;;
+    *) echo "doble de aws: línea no prevista en $archivo: $linea" >&2; exit 252 ;;
+  esac
+}
+
+case "${1:-} ${2:-}" in
+  "ec2 describe-network-interfaces")
+    if filtro group-id "$@"; then fijo retienen-interfaces.json '{"NetworkInterfaces": []}'; fi
+    [ -z "${FALSO_CONSULTA_FALLA:-}" ] || error "$FALSO_CONSULTA_FALLA" DescribeNetworkInterfaces -
+    serie interfaces '{"NetworkInterfaces": []}'
+    ;;
+  "ec2 describe-security-groups")
+    if filtro ip-permission.group-id "$@" || filtro egress.ip-permission.group-id "$@"; then
+      fijo retienen-grupos.json '{"SecurityGroups": []}'
+    fi
+    [ -z "${FALSO_CONSULTA_FALLA:-}" ] || error "$FALSO_CONSULTA_FALLA" DescribeSecurityGroups -
+    serie grupos '{"SecurityGroups": []}'
+    ;;
+  "ec2 delete-network-interface") borrar "$(valor --network-interface-id "$@")" DeleteNetworkInterface ;;
+  "ec2 delete-security-group") borrar "$(valor --group-id "$@")" DeleteSecurityGroup ;;
+  *) echo "doble de aws: llamada no prevista: $*" >&2; exit 252 ;;
+esac

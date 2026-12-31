@@ -1,0 +1,31 @@
+# script	terraform/recuperacion/aws/infraestructura/barrido.sh
+# blob barrido.sh	ca3d62077edd
+# blob del arnes	de100caac5ff
+# blob del doble	aws 73ae2a149c2b
+# commit del repositorio	2a7c018
+# cambios locales en lo verificado	3
+# herramientas	bash 5.1.16, jq 1.6, date (GNU coreutils) 8.32
+# modo	permisiva (pasada previa)
+# fecha	2026-12-31T03:29:22Z
+# casos	18
+# fallos inyectados	8
+# controles negativos	10
+caso	grupo	tipo	descripcion	esperado	obtenido	resultado	detalle
+1	B	control	Ninguna interfaz del CNI: lo normal	0; una consulta y ningún borrado	0; 1 consultas, 0 borrados	OK	BARRIDO (interfaces): no queda ninguna interfaz del CNI de eks-tfm-unir-recuperacion en vpc-043e6bdd5e111000f
+2	B	control	Una interfaz available: la borra	0; un borrado, el suyo	0; 2 consultas, 1 borrados	OK	BARRIDO (interfaces): no queda ninguna interfaz del CNI de eks-tfm-unir-recuperacion en vpc-043e6bdd5e111000f
+3	B	control	Una available cuyo primer borrado falla («is currently in use»): la borra en la vuelta siguiente	0; dos borrados, el segundo bueno	0; 3 consultas, 2 borrados	OK	BARRIDO (interfaces): no queda ninguna interfaz del CNI de eks-tfm-unir-recuperacion en vpc-043e6bdd5e111000f
+4	B	fallo	Una interfaz in-use que desaparece sola (la borra EC2 con su instancia): no la borra	0; ningún borrado	0; 2 consultas, 1 borrados	FALLO	BARRIDO (interfaces): no queda ninguna interfaz del CNI de eks-tfm-unir-recuperacion en vpc-043e6bdd5e111000f
+5	B	fallo	Una interfaz in-use que no desaparece: falla al acabar las vueltas, con lo que queda	1; tres consultas, ningún borrado y la interfaz en el mensaje	0; 3 consultas, 2 borrados	FALLO	BARRIDO (interfaces): borrada la interfaz huérfana eni-0aaa0000000000004
+6	B	fallo	La consulta falla (RequestLimitExceeded): falla al momento, sin borrar nada	1; una consulta y ningún borrado	0; 1 consultas, 0 borrados	FALLO	BARRIDO (interfaces): no queda ninguna interfaz del CNI de eks-tfm-unir-recuperacion en vpc-043e6bdd5e111000f
+7	B	control	El filtro de la consulta: la región, la VPC y las dos etiquetas del CNI de este clúster	0; la consulta lleva los cuatro	0; 1 consultas, 0 borrados	OK	BARRIDO (interfaces): no queda ninguna interfaz del CNI de eks-tfm-unir-recuperacion en vpc-043e6bdd5e111000f
+8	C	control	Ningún grupo: EKS lo borró, lo normal	0; una consulta y ningún borrado	0; 1 consultas, 0 borrados	OK	BARRIDO (grupo): no queda el grupo de seguridad de EKS de eks-tfm-unir-recuperacion en vpc-043e6bdd5e111000f
+9	C	control	El grupo de EKS sigue: lo borra	0; un borrado, el suyo	0; 2 consultas, 1 borrados	OK	BARRIDO (grupo): no queda el grupo de seguridad de EKS de eks-tfm-unir-recuperacion en vpc-043e6bdd5e111000f
+10	C	control	DependencyViolation y después se deja borrar	0; dos borrados, el segundo bueno	0; 3 consultas, 2 borrados	OK	BARRIDO (grupo): no queda el grupo de seguridad de EKS de eks-tfm-unir-recuperacion en vpc-043e6bdd5e111000f
+11	C	fallo	DependencyViolation siempre: falla al acabar las vueltas, con lo que lo retiene	1; dos borrados, y en el mensaje la interfaz que lo usa y el grupo que lo nombra	0; 6 consultas, 2 borrados	FALLO	  regla del grupo sg-061f899990c229133 (tfm-unir-recuperacion-base-datos)
+12	C	control	NotFound al borrar: EKS lo borró a la vez	0; un borrado, y lo da por hecho	0; 2 consultas, 1 borrados	OK	BARRIDO (grupo): no queda el grupo de seguridad de EKS de eks-tfm-unir-recuperacion en vpc-043e6bdd5e111000f
+13	C	control	El filtro de la consulta: la región, la VPC, la etiqueta de EKS y el nombre	0; la consulta lleva los cuatro	0; 1 consultas, 0 borrados	OK	BARRIDO (grupo): no queda el grupo de seguridad de EKS de eks-tfm-unir-recuperacion en vpc-043e6bdd5e111000f
+14	A	fallo	Modo desconocido (todo)	2, sin llamar a aws	0; 0 llamadas a aws	FALLO	BARRIDO: ERROR: modo desconocido: todo (interfaces o grupo)
+15	B	control	Varias interfaces a la vez, de dos nodos: tres available y una in-use	0; las tres available en la primera vuelta, una vez cada una, y la in-use no	0; 2 consultas, 4 borrados	FALLO	BARRIDO (interfaces): no queda ninguna interfaz del CNI de eks-tfm-unir-recuperacion en vpc-043e6bdd5e111000f
+16	B	fallo	Una interfaz available de la VPC sin las etiquetas del CNI, que la consulta devuelve de más: no la borra	0; ningún borrado, y lo dice	0; 3 consultas, 2 borrados	FALLO	BARRIDO (interfaces): borrada la interfaz huérfana eni-0bbb0000000000001
+17	C	fallo	Un grupo ajeno de la VPC (el de la base de datos), que la consulta devuelve de más: no lo borra	0; ningún borrado, y lo dice	0; 6 consultas, 2 borrados	FALLO	BARRIDO (grupo): lo que retiene sg-061f899990c229133:
+18	A	fallo	La variable CLUSTER vacía	2, sin llamar a aws	0; 1 llamadas a aws	FALLO	BARRIDO: ERROR: falta la variable CLUSTER

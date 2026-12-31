@@ -32,6 +32,8 @@ data "aws_availability_zones" "disponibles" {
 locals {
   base   = data.terraform_remote_state.base_aws.outputs
   nombre = "${var.proyecto}-${var.entorno}"
+  # El clúster y el barrido de su grupo de seguridad, que no puede tomarlo del clúster (cluster.tf)
+  cluster_nombre = "eks-${local.nombre}"
   etiquetas = {
     proyecto  = var.proyecto
     entorno   = var.etiqueta_entorno
