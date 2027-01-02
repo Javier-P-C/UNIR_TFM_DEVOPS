@@ -128,7 +128,8 @@ export NODOS=$(sed -n 's/^nodos.*cantidad *= *\([0-9]*\).*/\1/p' $RAIZ/terraform
 ```bash
 # La misma línea que la función marca del workflow
 marca() { printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$EJECUCION" recuperacion "$*" | tee -a $TRABAJO/marcas.tsv; }
-# Exporta un identificador y lo deja en ids.env, que lee la destrucción; falla fuerte si viene vacío
+# Exporta un valor y lo deja en ids.env, lo que necesita la destrucción: los identificadores, KUBECONFIG y, de P1, APPCS y HOST_PUBLICO.
+# Lo carga la terminal nueva de D. Falla fuerte si viene vacío
 guardar() { if [ -z "$2" ] || [ "$2" = None ]; then echo "FALLO: $1 sin valor"; return 1; fi
             export "$1=$2"; echo "export $1=$2" >> $TRABAJO/ids.env; }
 # La misma función comprobar del workflow (funciones.sh): cuenta los fallos en $fallos
@@ -216,10 +217,10 @@ export CLUSTER=$(terraform output -raw cluster_nombre)
 export PG_HOST=$(terraform output -raw postgresql_fqdn)
 SECRETO=$(terraform output -json secreto_base_datos)
 export NAMESPACE=$(jq -r .namespace <<<"$SECRETO") SECRETO_NOMBRE=$(jq -r .nombre <<<"$SECRETO") SECRETO_CLAVE=$(jq -r .clave <<<"$SECRETO")
-export APPCS=$(terraform -chdir=$RAIZ/terraform/base/azure output -json app_configuration | jq -r .nombre)
+guardar APPCS "$(terraform -chdir=$RAIZ/terraform/base/azure output -json app_configuration | jq -r .nombre)"          # lo lee D.4
 valor_prod() { az appconfig kv show -n $APPCS --key $1 --label prod --auth-mode login --query value -o tsv; }
 export PG_PUERTO=$(valor_prod DB_PORT) DB_USUARIO=$(valor_prod DB_USER) DB_NOMBRE=$(valor_prod DB_NAME)
-export HOST_PUBLICO=$(valor_prod CORS_ALLOWED_ORIGINS | sed 's|^https://||; s|/$||')
+guardar HOST_PUBLICO "$(valor_prod CORS_ALLOWED_ORIGINS | sed 's|^https://||; s|/$||')"                             # lo lee D.4
 cd $RAIZ
 git -C $RAIZ status --short terraform/entorno                            # vacío
 comprobar_variables SUSCRIPCION GRUPO_RECURSOS CLUSTER PG_HOST NAMESPACE SECRETO_NOMBRE SECRETO_CLAVE APPCS PG_PUERTO DB_USUARIO DB_NOMBRE HOST_PUBLICO
@@ -442,7 +443,7 @@ Las mismas comprobaciones que el paso 6 del workflow, con su misma función `com
 ```bash
 marca "6 inicio"
 fallos=0
-export KUBECONFIG=$TRABAJO/kubeconfig                  # sin credenciales: pide el token con aws eks get-token
+guardar KUBECONFIG $TRABAJO/kubeconfig                 # sin credenciales: pide el token con aws eks get-token; lo lee D1
 aws eks update-kubeconfig --region $AWS_REGION --name $CLUSTER_AWS --kubeconfig $KUBECONFIG >/dev/null
 listos=$(kubectl get nodes -o json | jq '[.items[] | select(any(.status.conditions[]; .type == "Ready" and .status == "True"))] | length')
 comprobar "$NODOS nodos Ready" [ "$listos" = "$NODOS" ]
