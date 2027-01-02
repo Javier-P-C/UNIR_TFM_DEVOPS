@@ -95,7 +95,7 @@ Son las definiciones de la línea base de Azure, para que las dos líneas base s
 - **El bucle del balanceador:** tiene que ser idéntico al del workflow, porque es lo único que acredita que t4 se espera igual en los dos procedimientos. Lo compara una de las comprobaciones de 0.3, en cada ejecución; no hay otra copia de esa orden.
 
 ### Certificado
-El emisor de AWS es `EMISOR_RECUPERACION`: `letsencrypt-staging` en los ensayos. El de las ejecuciones medidas se fija al planificar la serie, por el límite de cinco certificados duplicados por semana de `letsencrypt-prod`.
+El emisor de AWS es `EMISOR_RECUPERACION`: `letsencrypt-staging` en los ensayos y en la serie manual, y `letsencrypt-prod` solo en la ejecución de validación declarada. El origen va siempre con `letsencrypt-staging` (P1). El criterio y su razón, que el cupo de `letsencrypt-prod` es el mismo que necesitaría una recuperación real, están en «Certificado» de `terraform/docs/runbook-recuperacion.md`.
 
 ## 0. Preparación (fuera de la medición)
 **0.0 Grabación de la terminal.** Es el equivalente manual del registro que GitHub le da al workflow: cada orden y su salida, también los comandos de la CLI, que si no solo quedarían en la pantalla. `script` abre un shell nuevo. A él pasan las variables exportadas, pero no las funciones ni `pipefail`: por eso va antes de 0.1 y 0.2.
@@ -726,7 +726,10 @@ gh run watch $RUN_ORIGEN_D
   az group exists -n rg-tfm-unir-prod                                                          # false
   az appconfig kv list -n $APPCS --key DB_HOST --label prod --auth-mode login --query '[].key' -o tsv   # vacío
   terraform -chdir=$RAIZ/terraform/entorno/azure/infraestructura/prod state list               # vacío
+  aws route53 list-resource-record-sets --hosted-zone-id $(terraform -chdir=$RAIZ/terraform/base/aws output -raw zona_dns_id) --output json \
+    | jq -r --arg n "${HOST_PUBLICO,,}." '.ResourceRecordSets[] | select(.Name == $n and .Type == "A") | "A \(.AliasTarget.DNSName // (.ResourceRecords | map(.Value) | join(",")))"'   # vacío
   ```
+- **El registro A del nombre de prod** se comprueba aquí porque el destroy puede terminar sin error y dejarlo, y ningún inventario lo mira. Si sale una línea `A …`, quedó: se borra como dice «D.2 Origen» en `terraform/docs/runbook-recuperacion.md`, que explica también la causa.
 
 ## Registro de la sesión
 ```bash

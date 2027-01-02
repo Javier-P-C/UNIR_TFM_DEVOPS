@@ -27,6 +27,17 @@ El paso 11, la conmutación del tráfico, todavía no está escrito. Hasta enton
 - **t1:** lo confirma un bucle automático, segundos después de t0. No hay un tiempo de detección.
 - **Pérdida de datos:** la mide el contraste del paso R, con las fronteras `respaldo inicio` y t0.
 
+### Certificado
+- **El emisor de AWS es `EMISOR_RECUPERACION`:**
+  - `letsencrypt-staging` en los ajustes, en los ensayos y en las dos series medidas, la del workflow y la manual;
+  - `letsencrypt-prod` solo en la ejecución de validación declarada después de la etiqueta;
+  - el origen va siempre con `letsencrypt-staging` (P1) y no gasta cupo.
+- **Por qué la serie no usa `letsencrypt-prod`:**
+  - su límite es de cinco certificados por conjunto exacto de nombres, y se recupera a razón de uno cada 34 h. Es global, lo comparten todas las cuentas ACME, y no admite excepciones («Rate Limits», https://letsencrypt.org/docs/rate-limits/, consultada el 02-01-2027);
+  - el certificado de AWS es para el nombre de prod, el mismo del origen, así que ese cupo es el mismo que necesitaría una recuperación real. Una serie con `letsencrypt-prod` dejaría una recuperación real sin certificado durante días, y fallaría en el paso 9, que espera al certificado;
+  - ninguna medida depende del emisor: el certificado se emite antes de t4.
+- **Lo que añade la ejecución de validación:** la única verificación sin `--inseguro`, la de que un cliente que confía solo en las raíces públicas es servido, y un punto de comparación de la emisión de `letsencrypt-prod` dentro de t4 − t3.
+
 ## 0. Requisitos (fuera de la medición)
 **0.1 Variables de la sesión:**
 ```bash
@@ -37,7 +48,7 @@ set -o pipefail
 export AWS_REGION=us-east-1 AWS_PAGER=""
 export TAG_IMAGENES=<etiqueta>                    # la que se despliega en el origen, replicada en ECR
 export EMISOR_CERTIFICADO=letsencrypt-staging     # el del origen
-export EMISOR_RECUPERACION=letsencrypt-prod       # el de AWS; letsencrypt-staging en las ejecuciones de ajuste
+export EMISOR_RECUPERACION=letsencrypt-staging    # el de AWS: letsencrypt-prod solo en la ejecución de validación («Certificado»)
 export BUCKET=$(terraform -chdir=$RAIZ/terraform/base/aws output -raw bucket_respaldos)
 export PREFIJO_PARAMETROS=$(terraform -chdir=$RAIZ/terraform/base/aws output -raw prefijo_parametros)
 export PREFIJO_SECRETOS=tfm-unir/recuperacion
@@ -239,6 +250,19 @@ gh run watch $RUN_ORIGEN_D
   az group exists -n rg-tfm-unir-prod                                                          # false
   az appconfig kv list -n $APPCS --key DB_HOST --label prod --auth-mode login --query '[].key' -o tsv   # vacío
   terraform -chdir=$RAIZ/terraform/entorno/azure/infraestructura/prod state list               # vacío
+  aws route53 list-resource-record-sets --hosted-zone-id $(terraform -chdir=$RAIZ/terraform/base/aws output -raw zona_dns_id) --output json \
+    | jq -r --arg n "${HOST_PUBLICO,,}." '.ResourceRecordSets[] | select(.Name == $n and .Type == "A") | "A \(.AliasTarget.DNSName // (.ResourceRecords | map(.Value) | join(",")))"'   # vacío
+  ```
+- **El registro A del nombre de prod:**
+  - lo borra la destrucción de la aplicación del origen, y `inventario-recursos.sh` no mira los registros de Route 53;
+  - si Route 53 rechaza ese borrado con `InvalidChangeBatch`, el proveedor de AWS da el destroy por bueno (`internal/service/route53/record.go:784-786`, en la versión 6.74.0 de `terraform/entorno/azure/aplicacion/prod/.terraform.lock.hcl`). El destroy termina sin error y el registro queda. Por eso se comprueba aquí;
+  - el nombre de prod es el vértice de la zona, donde siempre están `NS` y `SOA`: la consulta filtra por el tipo `A`.
+- **Si sale una línea `A …`:** el registro quedó. Se borra con sus valores actuales, como lo haría el proveedor, y se repite la comprobación:
+  ```bash
+  Z=$(terraform -chdir=$RAIZ/terraform/base/aws output -raw zona_dns_id)
+  aws route53 list-resource-record-sets --hosted-zone-id $Z --output json \
+    | jq --arg n "${HOST_PUBLICO,,}." '{Changes: [.ResourceRecordSets[] | select(.Name == $n and .Type == "A") | {Action: "DELETE", ResourceRecordSet: .}]}' > $TRABAJO/borrar-registro.json
+  aws route53 change-resource-record-sets --hosted-zone-id $Z --change-batch file://$TRABAJO/borrar-registro.json
   ```
 - **Si falla en otro paso,** no es el resultado esperado: el log del job dice cuál.
 
