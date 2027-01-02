@@ -81,7 +81,7 @@ La comparación con el workflow cambia una sola variable: el procedimiento.
 
 ### Paso manual, error y repetición que no llega
 Son las definiciones de la línea base de Azure, para que las dos líneas base se cuenten igual:
-- **Cómo se ejecuta:** los comandos de cada bloque se pegan de uno en uno, y si uno falla no se sigue con el siguiente. La marca `fin` de cada paso se pega solo si se cumple su «Comprobar». Los tres hitos con instrumento la llevan atada: en el paso 6, en el 7 y en el 10, `marca "N fin"` va detrás de `&&`, y solo se escribe si el instrumento termina con 0, como en el workflow.
+- **Cómo se ejecuta:** los comandos de cada bloque se pegan de uno en uno, y si uno falla no se sigue con el siguiente. Un paso puede tener varios bloques, cada uno con su «Comprobar», y un bloque se empieza solo si se cumple el del anterior. La marca `fin` de cada paso se pega solo si se cumple su «Comprobar». Los tres hitos con instrumento la llevan atada: en el paso 6, en el 7 y en el 10, `marca "N fin"` va detrás de `&&`, y solo se escribe si el instrumento termina con 0, como en el workflow.
 - **Paso manual:** cada comando tecleado o pegado y ejecutado, incluidos los de comprobación. Un comando partido en varias líneas con `\`, una tubería o un bucle cuentan como uno. Las llamadas a `marca` no cuentan.
 - **Error:** un comando que falla, o una comprobación que no pasa, y que obliga a una acción no prevista. Se anotan el paso, el mensaje y la acción. Un fallo que el runbook prevé y resuelve con su instrucción también se anota como error, porque obligó a hacer algo que el camino normal no incluye.
 - **Repetición que no llega a t4:**
@@ -98,11 +98,17 @@ Son las definiciones de la línea base de Azure, para que las dos líneas base s
 El emisor de AWS es `EMISOR_RECUPERACION`: `letsencrypt-staging` en los ensayos. El de las ejecuciones medidas se fija al planificar la serie, por el límite de cinco certificados duplicados por semana de `letsencrypt-prod`.
 
 ## 0. Preparación (fuera de la medición)
+**0.0 Grabación de la terminal.** Es el equivalente manual del registro que GitHub le da al workflow: cada orden y su salida, también los comandos de la CLI, que si no solo quedarían en la pantalla. `script` abre un shell nuevo. A él pasan las variables exportadas, pero no las funciones ni `pipefail`: por eso va antes de 0.1 y 0.2.
+```bash
+export EJECUCION=DD-MM-AAAA-x                     # nueva: es el prefijo del respaldo, que no se reutiliza
+export TRABAJO=~/mediciones/$EJECUCION; mkdir -p $TRABAJO
+script -q -f $TRABAJO/sesion.log                  # abre el shell de la sesión: todo lo demás va dentro
+```
+- **Se cierra con `exit`** en «Registro de la sesión». Si la ejecución se aborta, también, después de D: la siguiente, con otra `EJECUCION`, empieza otra vez aquí.
+
 **0.1 Variables de la sesión:**
 ```bash
 export RAIZ=$(git rev-parse --show-toplevel)
-export EJECUCION=DD-MM-AAAA-x                     # nueva: es el prefijo del respaldo, que no se reutiliza
-export TRABAJO=~/mediciones/$EJECUCION; mkdir -p $TRABAJO
 set -o pipefail
 export AWS_REGION=us-east-1 AWS_PAGER=""
 export TAG_IMAGENES=<etiqueta>                    # la que se despliega en el origen, replicada en ECR
@@ -150,15 +156,27 @@ aplicar_resto() { jq -c '{apiVersion: "v1", kind: "List", items: [.items[] | sel
                     $TRABAJO/aplicacion.json | kubectl apply -f -; }
 ```
 
-**0.3 Comprobaciones:**
+**0.3 Comprobaciones.** La sesión:
 ```bash
 comprobar_variables RAIZ EJECUCION TRABAJO AWS_REGION TAG_IMAGENES EMISOR_CERTIFICADO EMISOR_RECUPERACION BUCKET \
   PREFIJO_PARAMETROS PREFIJO_SECRETOS CLUSTER_AWS NAMESPACE_AWS NOMBRE IMAGEN ESPERA_BALANCEADOR_S NODOS ETIQUETAS_LISTA ETIQUETAS_MAPA
+echo "NODOS=$NODOS"
 # EJECUCION tiene que estar sustituida: con el marcador, la sesión quemaría el prefijo del respaldo, que no se reutiliza
 [[ $EJECUCION =~ ^[0-9]{2}-[0-9]{2}-[0-9]{4}-[a-z]$ ]] && echo "EJECUCION con formato"
+# La terminal se graba: el shell de la sesión es el que abrió script en 0.0
+[ "$(ps -o comm= -p $PPID)" = script ] && echo "dentro de script"
 # El bucle del balanceador del paso 10, idéntico al del workflow: es lo que acredita que t4 se espera igual
 diff <(sed -n '/^          ip=""$/,/^          cat "\$TRABAJO\/ips-nlb.txt"$/p' $RAIZ/.github/workflows/recuperacion.yml | sed 's/^          //') \
      <(sed -n '/^ip=""$/,/^cat "\$TRABAJO\/ips-nlb.txt"$/p' $RAIZ/terraform/docs/runbook-recuperacion-manual.md) && echo "bucle idéntico"
+```
+- **Comprobar:**
+  - `VARIABLES: las 18 tienen valor`, y `NODOS=2`;
+  - `EJECUCION con formato`. Si no sale, `EJECUCION` sigue con el marcador o está mal escrita: no se sigue. Se sale con `exit` y se vuelve a 0.0;
+  - `dentro de script`. Si no sale, la terminal no se está grabando: se vuelve a 0.0;
+  - `bucle idéntico`. Si sale una diferencia, el bucle de t4 no es el del workflow y la medición no sería comparable: no se sigue.
+
+El repositorio, las imágenes, las herramientas y las sesiones:
+```bash
 for r in backend frontend; do aws ecr describe-images --repository-name tfm-unir/$r --image-ids imageTag=$TAG_IMAGENES --query 'imageDetails[0].imageDigest' --output text; done
 git -C $RAIZ fetch -q && [ "$(git -C $RAIZ rev-parse HEAD)" = "$(git -C $RAIZ rev-parse origin/master)" ] && echo "HEAD = origin/master"
 git -C $RAIZ status --short                                                          # vacío
@@ -168,9 +186,6 @@ az account show --query name -o tsv; aws sts get-caller-identity --query Arn --o
 [ ! -e $TRABAJO/ids.env ] && echo "ids.env nuevo"
 ```
 - **Comprobar:**
-  - `VARIABLES: las 18 tienen valor`, con `NODOS` igual a `2`;
-  - `EJECUCION con formato`. Si no sale, `EJECUCION` sigue con el marcador o está mal escrita: no se sigue;
-  - `bucle idéntico`. Si sale una diferencia, el bucle de t4 no es el del workflow y la medición no sería comparable: no se sigue;
   - dos digests;
   - `HEAD = origin/master` y nada en `git status`;
   - la congelación termina con `0`: con etiqueta, «idéntico»; sin ella, ajuste;
@@ -208,6 +223,7 @@ export HOST_PUBLICO=$(valor_prod CORS_ALLOWED_ORIGINS | sed 's|^https://||; s|/$
 cd $RAIZ
 git -C $RAIZ status --short terraform/entorno                            # vacío
 comprobar_variables SUSCRIPCION GRUPO_RECURSOS CLUSTER PG_HOST NAMESPACE SECRETO_NOMBRE SECRETO_CLAVE APPCS PG_PUERTO DB_USUARIO DB_NOMBRE HOST_PUBLICO
+echo "NAMESPACE=$NAMESPACE"
 curl -sk https://$HOST_PUBLICO/api/v1/muscle-groups/ | jq length
 ```
 - **Comprobar:**
@@ -262,9 +278,9 @@ RECUPERACION=manual bash $RAIZ/scripts/recuperacion/desastre.sh 2>&1 | tee $TRAB
 **Consecuencia del desastre:** con la aplicación del origen a 0 réplicas, la destrucción del origen (paso D.4) se lanza siempre con `sin_refresco`. No es una opción.
 
 ## 2. Valores y red
+**Los valores**, los que Terraform lee de la capa base y de Parameter Store:
 ```bash
 marca "2 inicio"
-# Lo que Terraform lee de la capa base y de Parameter Store
 B=$RAIZ/terraform/base/aws
 export CUENTA=$(terraform -chdir=$B output -raw cuenta_aws) ZONA_DNS_ID=$(terraform -chdir=$B output -raw zona_dns_id)
 export ROL_GITHUB_ARN=$(terraform -chdir=$B output -raw rol_github_arn) ADMINISTRADOR_ARN=$(terraform -chdir=$B output -raw administrador_cluster_arn)
@@ -275,13 +291,29 @@ export RDS_BASE=$(valor_aws DB_NAME) RDS_USUARIO=$(valor_aws DB_USER) RDS_PUERTO
 export HOST_AWS=$(valor_aws CORS_ALLOWED_ORIGINS | sed 's|^https://||; s|/$||')
 read ZONA_A ZONA_B < <(aws ec2 describe-availability-zones --filters Name=state,Values=available \
   --query "AvailabilityZones[?ZoneId!='use1-az3'].ZoneName" --output text | tr '\t' '\n' | sort | head -n 2 | xargs); export ZONA_A ZONA_B
-# El respaldo, como el workflow al empezar su paso 2: una sola versión del manifiesto, de esta ejecución
+comprobar_variables CUENTA ZONA_DNS_ID ROL_GITHUB_ARN ADMINISTRADOR_ARN SECRETOS_ARN ECR_BACKEND ECR_FRONTEND RDS_BASE RDS_USUARIO RDS_PUERTO HOST_AWS ZONA_A ZONA_B
+echo "zonas: $ZONA_A $ZONA_B"
+[ "$HOST_AWS" = "$HOST_PUBLICO" ] && echo "HOST_AWS = HOST_PUBLICO"
+```
+- **Comprobar:** `VARIABLES: las 13 tienen valor`, `zonas: us-east-1a us-east-1b` y `HOST_AWS = HOST_PUBLICO`.
+
+**El respaldo**, como el workflow al empezar su paso 2: una sola versión del manifiesto, de esta ejecución:
+```bash
 aws s3api list-object-versions --bucket $RESPALDO_BUCKET --prefix $RESPALDO_MANIFIESTO_CLAVE --output json \
   | jq -c --arg k $RESPALDO_MANIFIESTO_CLAVE '[([.Versions[]? | select(.Key == $k)] | length), ([.DeleteMarkers[]? | select(.Key == $k)] | length)]'
 aws s3api get-object --bucket $RESPALDO_BUCKET --key $RESPALDO_MANIFIESTO_CLAVE --version-id $RESPALDO_MANIFIESTO_VERSION $TRABAJO/manifiesto.json >/dev/null
 jq -r '[.ejecucion, .conteos.bucket] | @tsv' $TRABAJO/manifiesto.json
 guardar CONTEOS_CLAVE "$(jq -r .conteos.clave $TRABAJO/manifiesto.json)"; guardar CONTEOS_VERSION "$(jq -r .conteos.version $TRABAJO/manifiesto.json)"
-# Red: los valores de terraform.tfvars y red.tf
+comprobar_variables RESPALDO_BUCKET RESPALDO_MANIFIESTO_CLAVE RESPALDO_MANIFIESTO_VERSION CONTEOS_CLAVE CONTEOS_VERSION
+[ "$RESPALDO_BUCKET" = "$BUCKET" ] && echo "RESPALDO_BUCKET = BUCKET"
+```
+- **Comprobar:**
+  - `[1,0]`: una versión del manifiesto y ninguna marca de borrado;
+  - la ejecución es `$EJECUCION`, y el bucket de los conteos es `$RESPALDO_BUCKET`;
+  - `VARIABLES: las 5 tienen valor` y `RESPALDO_BUCKET = BUCKET`.
+
+**La red**, con los valores de `terraform.tfvars` y `red.tf`:
+```bash
 guardar VPC $(aws ec2 create-vpc --cidr-block 10.20.0.0/16 --tag-specifications "$(etiquetas vpc vpc-$NOMBRE)" --query Vpc.VpcId --output text)
 aws ec2 modify-vpc-attribute --vpc-id $VPC --enable-dns-hostnames '{"Value":true}'
 guardar IGW $(aws ec2 create-internet-gateway --tag-specifications "$(etiquetas internet-gateway igw-$NOMBRE)" --query InternetGateway.InternetGatewayId --output text)
@@ -306,18 +338,10 @@ $RT_CL $SUB_CL_B
 $RT_BD $SUB_BD_A
 $RT_BD $SUB_BD_B
 EOF
-# Las variables del paso, y las dos que tienen que coincidir
-comprobar_variables CUENTA ZONA_DNS_ID ROL_GITHUB_ARN ADMINISTRADOR_ARN SECRETOS_ARN ECR_BACKEND ECR_FRONTEND RDS_BASE RDS_USUARIO RDS_PUERTO \
-  HOST_AWS ZONA_A ZONA_B RESPALDO_BUCKET RESPALDO_MANIFIESTO_CLAVE RESPALDO_MANIFIESTO_VERSION CONTEOS_CLAVE CONTEOS_VERSION \
-  VPC IGW SUB_PUB_A SUB_PUB_B SUB_CL_A SUB_CL_B SUB_BD_A SUB_BD_B EIP NAT RT_PUB RT_CL RT_BD
-[ "$RESPALDO_BUCKET" = "$BUCKET" ] && [ "$HOST_AWS" = "$HOST_PUBLICO" ] && echo "RESPALDO_BUCKET = BUCKET y HOST_AWS = HOST_PUBLICO"
+comprobar_variables VPC IGW SUB_PUB_A SUB_PUB_B SUB_CL_A SUB_CL_B SUB_BD_A SUB_BD_B EIP NAT RT_PUB RT_CL RT_BD
 marca "2 fin"
 ```
-- **Comprobar:**
-  - `[1,0]`: una versión del manifiesto y ninguna marca de borrado;
-  - la ejecución es `$EJECUCION`, y el bucket de los conteos es `$RESPALDO_BUCKET`;
-  - las zonas son `us-east-1a` y `us-east-1b`;
-  - `VARIABLES: las 31 tienen valor`, y la línea de las dos igualdades.
+- **Comprobar:** `VARIABLES: las 13 tienen valor`, y ningún error en los `modify-vpc-attribute`, `attach-internet-gateway` y `create-route` ni en el bucle de las asociaciones.
 - **Si un `guardar` dice `FALLO … sin valor`:** el comando anterior falló. El mensaje de la CLI dice por qué; se corrige y se repite ese comando (error).
 
 ## 3. Identidades de IAM
@@ -348,6 +372,8 @@ marca "3 fin"
 
 ## 4. Clúster y base de datos, lanzados
 El clúster y RDS se crean a la vez (diferencia declarada 1). Este paso termina con el grupo de nodos lanzado.
+
+**El clúster y RDS, lanzados:**
 ```bash
 marca "4 inicio"
 aws eks create-cluster --name $CLUSTER_AWS --kubernetes-version 1.36 --role-arn $ROL_CLUSTER \
@@ -366,6 +392,12 @@ aws secretsmanager get-secret-value --secret-id $PREFIJO_SECRETOS/DB_PASSWORD --
       PubliclyAccessible: false, MultiAZ: false, BackupRetentionPeriod: 7, AutoMinorVersionUpgrade: true,
       Tags: [{Key: "proyecto", Value: "tfm-unir"}, {Key: "entorno", Value: "recuperacion"}, {Key: "ejecucion", Value: $x}]}' > $F
 aws rds create-db-instance --cli-input-json file://$F --query DBInstance.DBInstanceStatus --output text; rm -f $F
+```
+- **Comprobar:** `CREATING` (clúster), `guardar` sin `FALLO` para `SG_BD`, ningún error en `create-db-subnet-group`, y `creating` (RDS).
+- **Si `create-cluster` falla con «role … cannot be assumed»:** es la propagación de IAM. Se repite a los 10 s (error).
+
+**Las esperas, los administradores y los nodos:**
+```bash
 aws ec2 wait nat-gateway-available --nat-gateway-ids $NAT
 aws ec2 create-route --route-table-id $RT_CL --destination-cidr-block 0.0.0.0/0 --nat-gateway-id $NAT >/dev/null
 aws eks wait cluster-active --name $CLUSTER_AWS
@@ -387,10 +419,10 @@ guardar REGLA_BD $(aws ec2 authorize-security-group-ingress --group-id $SG_BD --
 marca "4 fin"
 ```
 - **Comprobar:**
-  - `CREATING` (clúster), `creating` (RDS) y `CREATING` (nodos);
+  - los dos `wait` terminan sin error, y ningún error en las entradas de acceso;
+  - `CREATING` (nodos);
   - dos identificadores de asociación;
-  - `guardar` sin `FALLO` para `SG_BD`, `SG_CLUSTER` y `REGLA_BD`.
-- **Si `create-cluster` falla con «role … cannot be assumed»:** es la propagación de IAM. Se repite a los 10 s (error).
+  - `guardar` sin `FALLO` para `SG_CLUSTER` y `REGLA_BD`.
 
 ## 5. Nodos, agente y `DB_HOST`
 ```bash
@@ -431,12 +463,19 @@ done
 
 ## 7. Restauración a mano y su aceptación (t3)
 La restauración es la del paso 9B de la línea base de Azure, con las comprobaciones de `restaurar.sh`: el volcado por su versión, y su sha256 y su tamaño contra el manifiesto. La aceptación es `restaurar.sh`, que ve el esquema, no restaura y compara.
+**El volcado, descargado y comprobado:**
 ```bash
 marca "7 inicio"
 read V_CLAVE V_VERSION V_SHA V_BYTES < <(jq -r '.volcado | [.clave, .version, .sha256, .bytes] | @tsv' $TRABAJO/manifiesto.json)
 D=$(mktemp -d)   # fuera de $TRABAJO: el volcado lleva el hash de la contraseña del superusuario
 aws s3api get-object --bucket $RESPALDO_BUCKET --key $V_CLAVE --version-id $V_VERSION $D/respaldo.dump >/dev/null
 echo "$(sha256sum < $D/respaldo.dump | cut -d' ' -f1) $(stat -c %s $D/respaldo.dump)"; echo "$V_SHA $V_BYTES"
+```
+- **Comprobar:** las dos líneas del sha256 y del tamaño son iguales.
+- **Si el sha256 no coincide:** no se restaura. Es un error del respaldo, y la ejecución se aborta.
+
+**La restauración a mano:**
+```bash
 aws secretsmanager get-secret-value --secret-id $PREFIJO_SECRETOS/DB_PASSWORD --query SecretString --output json | jq -j . \
   | kubectl create secret generic pg-herramientas -n default --from-file=PGPASSWORD=/dev/stdin
 kubectl apply -f - <<EOF
@@ -462,30 +501,40 @@ EOF
 kubectl wait pod/pg-herramientas -n default --for=condition=Ready --timeout=3m
 kubectl exec -i pg-herramientas -n default -- pg_restore --no-owner --no-acl --single-transaction --exit-on-error -d $RDS_BASE < $D/respaldo.dump
 kubectl delete pod pg-herramientas -n default --wait=false; kubectl delete secret pg-herramientas -n default; rm -rf $D
+```
+- **Comprobar:** el pod `condition met`, `pg_restore` termina sin errores, y el pod y el Secret borrados.
+- **Si `pg_restore` falla:**
+  - va en una sola transacción, así que la base queda sin nada restaurado;
+  - se borran igualmente el pod y el Secret, que llevan la contraseña;
+  - no se sigue con la aceptación: sin el esquema, `restaurar.sh` restaura él, por el camino del workflow, y t3 ya no mediría este procedimiento.
+
+**La aceptación (t3):**
+```bash
 bash $RAIZ/scripts/recuperacion/restaurar.sh 2>&1 | tee $TRABAJO/restaurar.txt && marca "7 fin"
 ```
-- **Comprobar:**
-  - las dos líneas del sha256 y del tamaño son iguales;
-  - `pg_restore` termina sin errores;
-  - `restaurar.sh` dice «GUARDA: … se compara con el manifiesto», «COINCIDE» y «RESTAURACIÓN: la base coincide con el manifiesto», y le sigue la marca `7 fin`. Con `pipefail`, la marca depende del código de `restaurar.sh`, no del de `tee`.
-- **Si el sha256 no coincide:** no se restaura. Es un error del respaldo, y la ejecución se aborta.
-- **Si `pg_restore` falla:** va en una sola transacción, así que la base queda sin nada restaurado. Se borran igualmente el pod y el Secret, que llevan la contraseña.
+- **Comprobar:** `restaurar.sh` dice «GUARDA: … se compara con el manifiesto», «COINCIDE» y «RESTAURACIÓN: la base coincide con el manifiesto», y le sigue la marca `7 fin`. Con `pipefail`, la marca depende del código de `restaurar.sh`, no del de `tee`.
 
 ## 8. Controladores
 Las mismas versiones y valores que `controladores.tf`, y los mismos manifiestos de `manifiestos/`.
+**Envoy Gateway:**
 ```bash
 marca "8 inicio"
 helm install eg oci://docker.io/envoyproxy/gateway-helm --version v1.9.3 -n envoy-gateway-system --create-namespace --wait=legacy --timeout 5m
 sed -e "s/<proyecto>/tfm-unir/g; s/<etiqueta_entorno>/recuperacion/g; s/<ejecucion>/$EJECUCION/g" \
   $RAIZ/terraform/recuperacion/aws/manifiestos/gatewayclass-envoyproxy.yaml | kubectl apply -f -
 kubectl wait gatewayclass/envoy --for=condition=Accepted --timeout=5m
+```
+- **Comprobar:** `helm install` termina con `STATUS: deployed`, y el `wait` con `condition met`.
+
+**cert-manager y los emisores:**
+```bash
 helm install cert-manager oci://quay.io/jetstack/charts/cert-manager --version v1.21.3 -n cert-manager --create-namespace \
   --set crds.enabled=true --set config.gatewayAPI.enabled=true --wait=legacy --timeout 5m
 sed "s/<zona-dns-id>/$ZONA_DNS_ID/g" $RAIZ/terraform/recuperacion/aws/manifiestos/clusterissuer-letsencrypt-dns01.yaml | kubectl apply -f -
 kubectl wait clusterissuer/letsencrypt-staging clusterissuer/letsencrypt-prod --for=condition=Ready --timeout=5m
 marca "8 fin"
 ```
-- **Comprobar:** los dos `helm install` terminan con `STATUS: deployed`, y los dos `wait` con `condition met`.
+- **Comprobar:** `helm install` termina con `STATUS: deployed`, y el `wait` de los dos emisores con `condition met`.
 - **Si el `apply` de los emisores falla porque el webhook de cert-manager no responde:** se repite a los pocos segundos (error). Terraform lo reintenta por sí solo.
 
 ## 9. Aplicación
@@ -498,6 +547,8 @@ Los mismos marcadores que `aplicacion.tf`, y el mismo orden:
 6. los Deployments.
 
 El paso termina con el certificado emitido, como el apply de Terraform.
+
+**El render:**
 ```bash
 marca "9 inicio"
 jq -n --arg k8s $RAIZ/k8s --arg capa $RAIZ/terraform/recuperacion/aws/kustomize --arg tag $TAG_IMAGENES --arg host $HOST_AWS \
@@ -507,6 +558,12 @@ jq -n --arg k8s $RAIZ/k8s --arg capa $RAIZ/terraform/recuperacion/aws/kustomize 
     "<emisor>": $emisor, "<ecr_backend>": $eb, "<ecr_frontend>": $ef, "<region>": $region, "<prefijo_secretos>": $ps, "<prefijo_parametros>": $pp} | tojson)}' \
   | bash $RAIZ/terraform/recuperacion/aws/kustomize/renderizar.sh > $TRABAJO/aplicacion-render.json
 jq -r .manifiestos $TRABAJO/aplicacion-render.json | kubectl create --dry-run=client -o json -f - > $TRABAJO/aplicacion.json
+jq -r .kind $TRABAJO/aplicacion.json
+```
+- **Comprobar:** `renderizar.sh` no se queja de marcadores sin valor, y `aplicacion.json` es una `List`.
+
+**Los objetos, en el orden de `aplicacion.tf`:**
+```bash
 aplicar Namespace
 jq -r .certificado $TRABAJO/aplicacion-render.json | kubectl apply -f -
 aplicar_resto
@@ -518,10 +575,7 @@ aplicar Deployment
 kubectl wait certificate/gymscreen-tls -n gymscreen --for=condition=Ready --timeout=15m
 marca "9 fin"
 ```
-- **Comprobar:**
-  - `renderizar.sh` no se queja de marcadores sin valor;
-  - `aplicacion.json` es una `List` (`jq -r .kind $TRABAJO/aplicacion.json`);
-  - los tres `wait` terminan con `condition met`.
+- **Comprobar:** los tres `wait` terminan con `condition met`.
 
 ## 10. Verificación funcional (t4)
 La de `recuperacion.yml`: el bucle del balanceador, copiado línea a línea, y `verificar-funcional.sh --resolver` con los conteos del manifiesto.
@@ -587,7 +641,10 @@ En el orden inverso, con los dos barridos donde los pone `cluster.tf`:
 - **El del grupo de seguridad** va después del clúster y antes de la VPC.
 - **La regla de RDS que nombra el grupo del clúster** se revoca antes de borrar el clúster: si no, EKS no puede borrar su grupo.
 
-Si la terminal es otra, antes de nada: `. $TRABAJO/ids.env`, con las variables de 0.1 y las funciones de 0.2.
+Si la terminal es otra, antes de nada:
+1. 0.0 con la misma `EJECUCION`, y `script -a -q -f $TRABAJO/sesion.log`: con `-a`, la grabación sigue en el mismo archivo;
+2. las variables de 0.1 y las funciones de 0.2;
+3. `. $TRABAJO/ids.env`.
 
 **D1. Aplicación**
 ```bash
@@ -604,7 +661,7 @@ marca "D1 fin"
 ```
 - **Comprobar:** `Service LoadBalancer: ninguno`, y la consulta de los balanceadores de la VPC no devuelve nada.
 
-**D2. Infraestructura**
+**D2. Infraestructura.** Hasta el barrido de las interfaces:
 ```bash
 marca "D2 inicio"
 aws rds delete-db-instance --db-instance-identifier psql-$NOMBRE --skip-final-snapshot --delete-automated-backups --query DBInstance.DBInstanceStatus --output text
@@ -614,9 +671,19 @@ for a in $(aws eks list-pod-identity-associations --cluster-name $CLUSTER_AWS --
 aws eks delete-addon --cluster-name $CLUSTER_AWS --addon-name eks-pod-identity-agent >/dev/null
 aws eks delete-nodegroup --cluster-name $CLUSTER_AWS --nodegroup-name nodos >/dev/null && aws eks wait nodegroup-deleted --cluster-name $CLUSTER_AWS --nodegroup-name nodos
 REGION=$AWS_REGION VPC=$VPC CLUSTER=$CLUSTER_AWS bash $RAIZ/terraform/recuperacion/aws/infraestructura/barrido.sh interfaces
+```
+- **Comprobar:** `deleting` (RDS), ningún `delete` ni `wait` falla, y el barrido termina con «no queda ninguna interfaz del CNI …».
+
+Hasta el barrido del grupo de seguridad:
+```bash
 aws ec2 revoke-security-group-ingress --group-id $SG_BD --security-group-rule-ids $REGLA_BD >/dev/null
 aws eks delete-cluster --name $CLUSTER_AWS >/dev/null && aws eks wait cluster-deleted --name $CLUSTER_AWS
 REGION=$AWS_REGION VPC=$VPC CLUSTER=$CLUSTER_AWS bash $RAIZ/terraform/recuperacion/aws/infraestructura/barrido.sh grupo
+```
+- **Comprobar:** la revocación y el borrado del clúster sin error, y el barrido termina con «no queda el grupo de seguridad de EKS …».
+
+El resto: RDS, la red y las identidades:
+```bash
 aws rds wait db-instance-deleted --db-instance-identifier psql-$NOMBRE
 aws rds delete-db-subnet-group --db-subnet-group-name $NOMBRE-base-datos
 aws ec2 delete-security-group --group-id $SG_BD
@@ -633,7 +700,7 @@ aws iam delete-role-policy --role-name $NOMBRE-backend --policy-name configuraci
 aws iam delete-role-policy --role-name $NOMBRE-cert-manager --policy-name desafio-dns01 && aws iam delete-role --role-name $NOMBRE-cert-manager
 marca "D2 fin"
 ```
-- **Comprobar:** los dos barridos terminan con su línea «no queda …», y ningún `delete` falla.
+- **Comprobar:** ningún `delete`, `release`, `detach` ni `wait` falla.
 - **Si un barrido falla, o un borrado da `DependencyViolation`:** «Si la destrucción de AWS se atasca», en `terraform/docs/runbook-recuperacion.md`. Las causas son las mismas.
 
 **D3. Residuos**, el criterio de «no queda nada», con los reintentos del workflow:
@@ -663,9 +730,13 @@ gh run watch $RUN_ORIGEN_D
 ```bash
 gh run download $RUN_ORIGEN_D -n mediciones-$EJECUCION -D $TRABAJO/origen
 cut -f1,4 $TRABAJO/marcas.tsv
+exit                                               # cierra la grabación de 0.0
+# La copia legible: col -b sola deja restos de las secuencias de escape de la terminal, y los superpone a la salida
+sed -E 's/\x1b\][^\x07]*\x07//g; s/\x1b\[[0-?]*[ -/]*[@-~]//g; s/\x1b[()][0-9A-Za-z]//g; s/\x1b[=>78]//g' $TRABAJO/sesion.log | col -bx > $TRABAJO/sesion.txt
 ```
 - **El registro, entero en `$TRABAJO`:**
   - `marcas.tsv`, el único, con un solo reloj;
+  - `sesion.log`, la grabación de la terminal desde 0.0: el equivalente manual del registro que GitHub le da al workflow. `sesion.txt` es su copia legible. La cabecera y el cierre que escribe `script` llevan la hora local con su desfase; las horas de la medición son las de `marcas.tsv`;
   - `ids.env`;
   - `desastre.txt` y `desastre.json`;
   - `restaurar.txt` y `restauracion/`;
@@ -673,7 +744,7 @@ cut -f1,4 $TRABAJO/marcas.tsv
   - `versiones.txt`, `herramientas.txt` y `contraste.txt`;
   - los `residuos-<n>`, `aplicacion-render.json`, `aplicacion.json`, `iam/` y `manifiesto.json`;
   - el artefacto del origen, en `origen/`.
-- **Lo que no hay:** ningún archivo lleva contraseñas. El volcado y el archivo de RDS van a temporales que se borran.
+- **Lo que no hay:** ningún archivo lleva contraseñas, tampoco `sesion.log`: las dos lecturas del secreto, en los pasos 4 y 7, van por tubería a un temporal o a `kubectl`, sin pasar por la pantalla. El volcado y el archivo de RDS van a temporales que se borran.
 - **Comprobar:**
   - una sola línea de cada una de `t0`, `1 fin`, `6 fin`, `7 fin` y `10 fin`;
   - ninguna `abortada`;
