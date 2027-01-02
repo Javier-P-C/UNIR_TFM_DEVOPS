@@ -504,9 +504,11 @@ kubectl delete pod pg-herramientas -n default --wait=false; kubectl delete secre
 ```
 - **Comprobar:** el pod `condition met`, `pg_restore` termina sin errores, y el pod y el Secret borrados.
 - **Si `pg_restore` falla:**
-  - va en una sola transacción, así que la base queda sin nada restaurado;
+  - va en una sola transacción, así que la base queda vacía, igual que estaba, y el reintento arranca limpio;
   - se borran igualmente el pod y el Secret, que llevan la contraseña;
-  - no se sigue con la aceptación: sin el esquema, `restaurar.sh` restaura él, por el camino del workflow, y t3 ya no mediría este procedimiento.
+  - no se sigue con la aceptación: sin el esquema, `restaurar.sh` restaura él, por el camino del workflow, y t3 ya no mediría este procedimiento;
+  - se repite la restauración a mano entera, no solo el `kubectl exec`: el pod, el Secret y también el volcado ya están borrados, por el `rm -rf $D`. Se empieza en `D=$(mktemp -d)`, en el bloque del volcado, con su descarga y su comprobación, y sin volver a marcar `7 inicio`. Cuenta como error;
+  - si el segundo intento también falla, la ejecución se aborta: un fallo que se reproduce ya no es un tropiezo.
 
 **La aceptación (t3):**
 ```bash
