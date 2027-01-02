@@ -15,9 +15,15 @@
 # ventana de escrituras durante el respaldo: una transacción bloquea 12 s una tabla de espera, así que
 # el estado y pg_dump esperan dentro de la instantánea ya exportada mientras el sondeo sigue escribiendo.
 # Si aun así no hubiera escrituras en esa ventana, el caso no es concluyente.
+# Un caso es de fallo solo si la versión permisiva (--permisiva) lo tumba porque una desactivación le
+# quita la guarda que prueba: por eso su caída es evidencia. Si la pasa, es un control. El 20 y el 21
+# del grupo B son de fallo: comprueban los valores que calcula el contraste, y la copia no calcula
+# ninguno. Un control también podría caer, si la desactivación rompiera su premisa y no la propiedad
+# que mide; aquí no cae ninguno.
 #
 # Uso: scripts/validar-recuperacion-datos.sh [--permisiva] [<registro.tsv>]
-#   <registro.tsv>  dónde escribir el registro; sin él, solo el resumen en la salida.
+#   <registro.tsv>  dónde escribir el registro; si ya existe, no se sobrescribe y sale con 2. Sin él,
+#                   solo el resumen en la salida.
 #   --permisiva     pasada previa contra una copia de scripts/recuperacion/ que lo acepta todo:
 #                   comparar-estado.sh y contrastar-filas.sh salen siempre con 0; uso() y fallo() no
 #                   salen; sin el aviso de margen de sondeo.sh, sin la guarda de la tabla con filas del
@@ -27,7 +33,8 @@
 # Requisitos: bash, jq, docker con la imagen postgres:18, openssl, timeout, base64 y las coreutils de
 # GNU. No usa ninguna nube.
 # Código de salida: 0 si todos los casos dan lo esperado (con --permisiva, si fallan todos los casos de
-# fallo); 1 si no; 3 si ninguno falla pero alguno no es concluyente; 2 si falta algo para empezar.
+# fallo); 1 si no; 3 si ninguno falla pero alguno no es concluyente; 2 si falta algo para empezar o el
+# registro ya existe.
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -44,6 +51,10 @@ for a in "$@"; do
     *) registro=$a ;;
   esac
 done
+if [ -n "$registro" ] && [ -e "$registro" ]; then
+  echo "Ya existe $registro: el registro no se sobrescribe" >&2
+  exit 2
+fi
 for h in jq docker openssl timeout base64 sha256sum git; do
   command -v "$h" >/dev/null 2>&1 || { echo "Falta la herramienta: $h" >&2; exit 2; }
 done
@@ -209,11 +220,11 @@ if [ "$codigo" = 0 ] && jq -e --argjson obs "$obs" --argjson marcas "$marcas" --
      and .cota_us == $cota and (.resolucion_us | fabs) < 1000000' "$d/resultado.json" >/dev/null 2>&1; then
   cumple=si
 fi
-anotar 20 B control "Caso normal con valores conocidos: k, n, no recuperadas, las dos pérdidas, desfase, parada, frontera y el desglose (latencias 0,250 s y bordes 0,200 s con los relojes desfasados 0,3 s)" \
+anotar 20 B fallo "Caso normal con valores conocidos: k, n, no recuperadas, las dos pérdidas, desfase, parada, frontera y el desglose (latencias 0,250 s y bordes 0,200 s con los relojes desfasados 0,3 s)" \
   "0 y los valores" "$codigo" "$(veredicto $cumple)" "$(jq -c '{perdida_observada_us, perdida_marcas_s, diferencia_us, resolucion_us, latencias_us, bordes_us, cota_us}' "$d/resultado.json" 2>/dev/null)"
 
 d="$B/21"; construir_b "$d" 25 25 400000 -600000
-caso_b 21 control "n = k: ninguna fila sin recuperar" 0 "no recuperadas: ninguna" "$d"
+caso_b 21 fallo "n = k: ninguna fila sin recuperar" 0 "no recuperadas: ninguna" "$d"
 d="$B/22"; construir_b "$d" 25 60 400000 -300000000
 caso_b 22 fallo "Sondeo muerto a mitad de la ventana: escrito_en(n) 300 s antes de t0" 1 "el sondeo dejó de escribir 300,000 s antes de t0" "$d"
 d="$B/23"; construir_b "$d" 25 60 400000 -2000000
@@ -746,8 +757,8 @@ controles=$(awk -F'\t' '$3 == "control"' "$CASOS" | wc -l)
 no_ok=$(awk -F'\t' '$7 == "FALLO"' "$CASOS" | wc -l)
 no_conc=$(awk -F'\t' '$7 == "NO CONCLUYENTE"' "$CASOS" | wc -l)
 blob() { git -C "$RAIZ" hash-object "$1" 2>/dev/null | cut -c1-12; }
-if [ -n "$registro" ]; then
-  {
+# Con noclobber (set -C): si el registro apareció mientras corrían los casos, tampoco se sobrescribe
+if [ -n "$registro" ] && ! (set -C; {
     printf '# scripts\tscripts/recuperacion/\n'
     for f in "$ORIGINALES"/*; do printf '# blob %s\t%s\n' "$(basename "$f")" "$(blob "$f")"; done
     printf '# blob del arnes\t%s\n' "$(blob "${BASH_SOURCE[0]}")"
@@ -762,7 +773,9 @@ if [ -n "$registro" ]; then
     printf '# casos\t%s\n# fallos inyectados\t%s\n# controles negativos\t%s\n' "$total" "$fallos_iny" "$controles"
     printf 'caso\tgrupo\ttipo\tdescripcion\tesperado\tobtenido\tresultado\tdetalle\n'
     sort -t$'\t' -k1,1n "$CASOS"
-  } >"$registro"
+  } >"$registro"); then
+  echo "Ya existe $registro: el registro no se sobrescribe" >&2
+  exit 2
 fi
 echo
 if [ "$permisiva" = si ]; then

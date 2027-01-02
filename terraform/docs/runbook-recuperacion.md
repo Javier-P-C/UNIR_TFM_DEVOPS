@@ -157,7 +157,16 @@ El job «Recuperar en AWS» (apartado 9 de `runbook-workflows.md`):
 - **Si falla un paso medido:** su marca es `abortada <paso>`. El entorno de AWS queda a medias, y se destruye con el paso D.1.
 
 ## 11. Conmutación del tráfico
-Sin escribir todavía.
+Sin escribir todavía. Decisiones ya fijadas:
+- **Qué conmuta:** el registro A del nombre de prod, que es el vértice de la zona de la capa base. Lo crea la aplicación de Azure (`modulos/publicacion`), con la IP de su Gateway y un TTL de 60 s.
+- **Cómo:** un solo lote de Route 53, que se aplica entero o nada. Hace DELETE del A exacto que hay y CREATE de un ALIAS al NLB de AWS.
+  - El DELETE exacto es también una guarda: si el registro no es el leído, el lote falla y no cambia nada.
+  - ALIAS, porque en el vértice no cabe un CNAME, y porque el nombre del NLB solo publica los nodos con destinos sanos: una sola IP en los dos ajustes. Un A con esa IP copiada se rompería si el pod de Envoy cambiara de zona.
+- **`EvaluateTargetHealth` en `false`, como decisión:**
+  - con un registro de política simple no tiene efecto: Route 53 responde con el registro esté sano o no su destino («Values specific for simple alias records», guía de Route 53);
+  - en `true` sugeriría una conmutación por salud que no existe. Solo actúa cuando hay otro registro al que desviar: políticas failover, weighted, latency o geolocation;
+  - la salud ya la filtra el NLB, con el nombre que publica;
+  - `true` tendría sentido en una conmutación automática: un par failover, con Azure de primario y una comprobación de salud, y el ALIAS de secundario. Es otro diseño. Quita al operador de t5, y obliga a cambiar el registro de Azure, que está en la congelación de `ciclo-automatizado`.
 
 ## R. Contraste (fuera de la medición)
 Con los dos entornos en pie: lee todas las filas del sondeo en la base de origen y en RDS.
